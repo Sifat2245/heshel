@@ -24,7 +24,7 @@ export default function PostPage() {
     setError("");
     setOpen(true);
     postsApi
-      .getPostById(id, session?.session?.token, user?.id)
+      .getPostById(id, session?.session?.token, user?.id, commentId)
       .then((data) => {
         if (active) setPost(data);
       })
@@ -34,7 +34,7 @@ export default function PostPage() {
     return () => {
       active = false;
     };
-  }, [id, session?.session?.token, user?.id]);
+  }, [id, session?.session?.token, user?.id, commentId]);
   useEffect(() => {
     if (commentId) setOpen(true);
   }, [commentId]);
@@ -71,7 +71,7 @@ export default function PostPage() {
               onClose={() => setOpen(false)}
               onPostUpdated={() =>
                 postsApi
-                  .getPostById(id, session?.session?.token, user?.id)
+                  .getPostById(id, session?.session?.token, user?.id, commentId)
                   .then(setPost)
               }
               onRequireAuth={() => navigate("/login")}

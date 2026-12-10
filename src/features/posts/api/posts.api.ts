@@ -3,6 +3,8 @@ import { apolloClient } from "../../../lib/graphql/client";
 import {
   FEED_QUERY,
   POST_QUERY,
+  POST_COMMENTS_QUERY,
+  POLL_VOTERS_QUERY,
   TRASH_QUERY,
 } from "../../../lib/graphql/queries";
 import {
@@ -29,7 +31,7 @@ import {
   UNHIDE_POST_MUTATION,
 } from "../../../lib/mutations/feed.mutations";
 import { optimizeImageForUpload } from "../../../lib/media-preferences";
-import { Post, CreatePostPayload, PostFilterParams } from "../types/post.types";
+import { Post, CommentPage, CreatePostPayload, PostFilterParams } from "../types/post.types";
 import {
   localPost,
   readSocial,
@@ -111,7 +113,7 @@ export const postsApi = {
           groupId: params.groupId,
           filter: params.filter,
         },
-        fetchPolicy: "network-only",
+        fetchPolicy: "no-cache",
       });
       const remote = (data?.feed?.edges || []).map((e: any) => e.node);
       const posts = uniqueRecent([
@@ -148,7 +150,7 @@ export const postsApi = {
           groupId: params.groupId || undefined,
           filter: params.filter || undefined,
         },
-        fetchPolicy: "network-only",
+        fetchPolicy: "no-cache",
         errorPolicy: "none",
         context: signal ? { fetchOptions: { signal } } : undefined,
       });
@@ -185,6 +187,7 @@ export const postsApi = {
     postId: string,
     token: string | null = null,
     actorId?: string,
+    focusCommentId?: string | null,
   ): Promise<Post> => {
     const local = localPost(postId, actorId);
     if (local) {
@@ -198,7 +201,7 @@ export const postsApi = {
 
     const { data } = await apolloClient.query({
       query: POST_QUERY,
-      variables: { id: postId },
+      variables: { id: postId, focusCommentId },
       fetchPolicy: "network-only",
     });
 
@@ -207,6 +210,26 @@ export const postsApi = {
     if (!visible)
       throw new Error("This post is not available to this audience.");
     return visible;
+  },
+
+  getPostComments: async (
+    postId: string,
+    actorId?: string,
+    after?: string,
+    focusCommentId?: string | null,
+    signal?: AbortSignal,
+  ): Promise<CommentPage> => {
+    const local = localPost(postId, actorId);
+    if (local) return { nodes: local.comments || [] };
+
+    const { data } = await apolloClient.query<{ postComments: CommentPage }>({
+      query: POST_COMMENTS_QUERY,
+      variables: { postId, after, focusCommentId },
+      fetchPolicy: "no-cache",
+      errorPolicy: "none",
+      context: signal ? { fetchOptions: { signal } } : undefined,
+    });
+    return data.postComments;
   },
 
   createPost: async (
@@ -281,6 +304,16 @@ export const postsApi = {
     });
 
     return data?.createPost;
+  },
+
+  getPollVoters: async (pollId: string): Promise<Person[]> => {
+    const { data } = await apolloClient.query({
+      query: POLL_VOTERS_QUERY,
+      variables: { pollId },
+      fetchPolicy: "no-cache",
+      errorPolicy: "none",
+    });
+    return data.pollVoters;
   },
 
   votePoll: async (pollId: string, optionId: string) => {

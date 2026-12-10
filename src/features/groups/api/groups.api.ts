@@ -2,6 +2,7 @@ import { apolloClient } from "../../../lib/graphql/client";
 import {
   GROUPS_QUERY,
   GROUP_QUERY,
+  GROUP_MEMBERS_QUERY,
   GROUP_JOIN_REQUESTS_QUERY,
   GROUP_PENDING_INVITATIONS_QUERY,
   GROUP_INVITE_LINK_QUERY,
@@ -26,7 +27,7 @@ import {
   TRANSFER_GROUP_OWNERSHIP_MUTATION,
   UPDATE_GROUP_LIFECYCLE_MUTATION,
 } from "../../../lib/mutations/group.mutations";
-import { Group, CreateGroupPayload } from "../types/group.types";
+import { Group, GroupMembersPage, CreateGroupPayload } from "../types/group.types";
 
 export const groupsApi = {
   getGroups: async (
@@ -47,6 +48,7 @@ export const groupsApi = {
       query: GROUPS_QUERY,
       variables: { search, myGroups },
       fetchPolicy: "network-only",
+      errorPolicy: "none",
       context: token
         ? {
             headers: {
@@ -62,10 +64,11 @@ export const groupsApi = {
   getGroupBySlug: async (
     slug: string,
     token: string | null = null,
+    memberLimit?: number,
   ): Promise<Group> => {
     const { data } = await apolloClient.query({
       query: GROUP_QUERY,
-      variables: { slug },
+      variables: { slug, memberLimit },
       fetchPolicy: "network-only",
       context: token
         ? {
@@ -76,6 +79,20 @@ export const groupsApi = {
         : undefined,
     });
     return data?.group;
+  },
+
+  getMembers: async (
+    params: { groupId: string; after?: string; search?: string; role?: "ADMIN" | "MODERATOR" },
+    signal?: AbortSignal,
+  ): Promise<GroupMembersPage> => {
+    const { data } = await apolloClient.query<{ groupMembers: GroupMembersPage }>({
+      query: GROUP_MEMBERS_QUERY,
+      variables: params,
+      fetchPolicy: "no-cache",
+      errorPolicy: "none",
+      context: signal ? { fetchOptions: { signal } } : undefined,
+    });
+    return data.groupMembers;
   },
 
   createGroup: async (

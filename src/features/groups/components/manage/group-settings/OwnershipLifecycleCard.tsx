@@ -1,11 +1,13 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router";
-import { Crown, PauseCircle, AlertTriangle, X } from "lucide-react";
+import { ArchiveRestore, Crown, PauseCircle, AlertTriangle, X } from "lucide-react";
 import Button from "../../../../../components/ui/Button";
 import Modal from "../../../../../components/ui/Modal";
 import { useToast } from "../../../../../context/ToastContext";
 import { useAuth } from "../../../../../context/AuthContext";
 import groupsApi from "../../../api/groups.api";
+import { useInvalidateGroupQueries } from "../../../hooks/useGroupQueries";
+import { useInvalidateFeedQueries } from "../../../../posts/hooks/useFeedQueries";
 
 interface OwnershipLifecycleCardProps {
   group: any;
@@ -21,6 +23,8 @@ export const OwnershipLifecycleCard: React.FC<OwnershipLifecycleCardProps> = ({
   const { user } = useAuth();
   const { notify } = useToast();
   const navigate = useNavigate();
+  const { invalidateAllGroups, invalidateGroupPosts, invalidateGroupFeed } = useInvalidateGroupQueries();
+  const { invalidateFeed } = useInvalidateFeedQueries();
 
   const [transferTargetId, setTransferTargetId] = useState("");
   const [transferring, setTransferring] = useState(false);
@@ -33,6 +37,9 @@ export const OwnershipLifecycleCard: React.FC<OwnershipLifecycleCardProps> = ({
   const effectiveOwnerId = group.ownerId || group.createdById;
   const isOwner = Boolean(user?.id && user.id === effectiveOwnerId);
   const isPaused = group.status === "PAUSED";
+  const isArchived = group.status === "ARCHIVED";
+  const resume = isPaused || isArchived;
+  const lifecycleLabel = isArchived ? "Unarchive group" : isPaused ? "Resume group" : "Pause group";
 
   const transferCandidates = (group.members || []).filter((m: any) => {
     const uid = m.userId || m.user?.id;
@@ -67,14 +74,17 @@ export const OwnershipLifecycleCard: React.FC<OwnershipLifecycleCardProps> = ({
     setUpdatingLifecycle(true);
     try {
       await groupsApi.updateGroupLifecycle(group.id, action, token || null);
+      invalidateAllGroups();
+      invalidateGroupPosts(group.id);
+      invalidateGroupFeed();
+      invalidateFeed();
+      onUpdated?.();
       if (action === "PAUSE") {
         notify.info("Group paused. New posts are temporarily frozen.");
         setConfirmPauseModal(false);
-        onUpdated?.();
       } else if (action === "RESUME") {
-        notify.success("Group resumed and active again.");
+        notify.success(isArchived ? "Group unarchived." : "Group resumed and active again.");
         setConfirmPauseModal(false);
-        onUpdated?.();
       } else {
         notify.info("Group archived.");
         setConfirmDeleteModal(false);
@@ -142,30 +152,33 @@ export const OwnershipLifecycleCard: React.FC<OwnershipLifecycleCardProps> = ({
         </div>
       </div>
 
-      {/* Pause / Resume Group */}
+      {/* Group status action */}
       <div className="pt-3 border-t border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row gap-3 justify-between items-start sm:items-center">
         <div>
           <p className="font-bold text-sm text-gray-900 dark:text-white">
-            {isPaused ? "Resume group" : "Pause group"}
+            {lifecycleLabel}
           </p>
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            Temporarily freeze new posts while keeping existing recipes
-            readable.
+            {isArchived
+              ? "Reopen the group to members and allow new posts."
+              : isPaused
+                ? "Allow members to publish new posts again."
+                : "Temporarily freeze new posts while keeping existing recipes readable."}
           </p>
         </div>
         <Button
           type="button"
           variant="secondary"
-          icon={PauseCircle}
+          icon={isArchived ? ArchiveRestore : PauseCircle}
           onClick={() => setConfirmPauseModal(true)}
           className="shrink-0 cursor-pointer"
         >
-          {isPaused ? "Resume group" : "Pause group"}
+          {lifecycleLabel}
         </Button>
       </div>
 
       {/* Archive / Delete Group */}
-      {isOwner && (
+      {isOwner && !isArchived && (
         <div className="pt-3 border-t border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row gap-3 justify-between items-start sm:items-center">
           <div>
             <p className="font-bold text-sm text-red-600 dark:text-red-400">
@@ -224,14 +237,16 @@ export const OwnershipLifecycleCard: React.FC<OwnershipLifecycleCardProps> = ({
       <Modal
         isOpen={confirmPauseModal}
         onClose={() => setConfirmPauseModal(false)}
-        title={isPaused ? "Resume this group?" : "Pause this group?"}
+        title={isArchived ? "Unarchive this group?" : isPaused ? "Resume this group?" : "Pause this group?"}
         maxWidth="max-w-sm"
       >
         <div className="p-5 space-y-4">
           <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
-            {isPaused
-              ? "Members will be able to publish new posts again."
-              : "While paused, members can still read existing posts but cannot publish new posts."}
+            {isArchived
+              ? "Members will regain access and can publish new posts under the group’s existing settings."
+              : isPaused
+                ? "Members will be able to publish new posts again."
+                : "While paused, members can still read existing posts but cannot publish new posts."}
           </p>
           <div className="flex justify-end gap-2">
             <Button
@@ -243,9 +258,9 @@ export const OwnershipLifecycleCard: React.FC<OwnershipLifecycleCardProps> = ({
             </Button>
             <Button
               loading={updatingLifecycle}
-              onClick={() => handleLifecycle(isPaused ? "RESUME" : "PAUSE")}
+              onClick={() => handleLifecycle(resume ? "RESUME" : "PAUSE")}
             >
-              {isPaused ? "Resume" : "Pause group"}
+              {lifecycleLabel}
             </Button>
           </div>
         </div>

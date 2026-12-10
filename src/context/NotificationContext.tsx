@@ -22,6 +22,7 @@ import {
   playNotificationSound,
   unlockNotificationAudio,
 } from "../lib/notification-sound";
+import { GROUPS_LIST_QUERY_KEY, GROUP_DETAIL_QUERY_KEY, GROUP_FEED_POSTS_QUERY_KEY } from "../features/groups/hooks/group-query-keys";
 import { FRIEND_REQUESTS_QUERY_KEY } from "../features/friends/hooks/useFriendsQueries";
 
 interface NotificationContextValue {
@@ -196,7 +197,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
         queryClient.invalidateQueries({ queryKey: [FRIEND_REQUESTS_QUERY_KEY] });
       }
       if (incoming.type === "GROUP_INVITE") {
-        queryClient.invalidateQueries({ queryKey: ["groups"] });
+        queryClient.invalidateQueries({ queryKey: [GROUPS_LIST_QUERY_KEY] });
       }
     };
 
@@ -327,8 +328,9 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
           queryClient.invalidateQueries({ queryKey: ["friends"] });
         }
         if (target?.type === "GROUP_INVITE") {
-          queryClient.invalidateQueries({ queryKey: ["groups"] });
-          queryClient.invalidateQueries({ queryKey: ["groupDetail"] });
+          queryClient.invalidateQueries({ queryKey: [GROUPS_LIST_QUERY_KEY] });
+          queryClient.invalidateQueries({ queryKey: [GROUP_DETAIL_QUERY_KEY] });
+          queryClient.invalidateQueries({ queryKey: [GROUP_FEED_POSTS_QUERY_KEY] });
         }
       } catch (err: any) {
         notify.error(err?.message || "Could not process your response.");

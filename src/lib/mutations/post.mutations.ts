@@ -166,12 +166,6 @@ export const POLL_FIELDS = gql`
       voteCount
       voterIds
       hasVoted
-      voters {
-        id
-        name
-        image
-        role
-      }
     }
   }
 `;

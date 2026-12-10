@@ -38,6 +38,12 @@ export interface Comment {
   updatedAt?: string;
 }
 
+export interface CommentPage {
+  nodes: Comment[];
+  focusedThread?: Comment | null;
+  endCursor?: string | null;
+}
+
 export interface Like {
   id: string;
   postId: string;
@@ -74,6 +80,7 @@ export interface Post {
   hasLiked?: boolean;
   likes?: Like[];
   comments?: Comment[];
+  commentPage?: CommentPage | null;
   isLiked?: boolean;
   isCommentDisabled?: boolean;
   caption?: string | null;

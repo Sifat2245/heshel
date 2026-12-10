@@ -5,7 +5,6 @@ export const cache = new InMemoryCache({
   typePolicies: {
     Query: {
       fields: {
-        feed: relayStylePagination(['type', 'cuisine', 'search', 'authorId', 'groupId', 'filter']),
         trash: relayStylePagination(),
       },
     },

@@ -9,15 +9,14 @@ import {
   PostSkeleton,
   GroupCardSkeleton,
   GroupSidebarItemSkeleton,
-  GroupCompactCardSkeleton,
 } from '../../components/ui/Skeleton';
 import ResponsiveTabs from '../../components/ui/ResponsiveTabs';
 import groupsApi from '../../features/groups/api/groups.api';
+import GroupCard from '../../features/groups/components/GroupCard';
 import {
   useGroupsListQuery,
   useGroupFeedPostsQuery,
   useInvalidateGroupQueries,
-  MOCK_FALLBACK_GROUPS,
 } from '../../features/groups/hooks/useGroupQueries';
 import { useInvalidateFeedQueries } from '../../features/posts/hooks/useFeedQueries';
 import { useToast } from '../../context/ToastContext';
@@ -29,13 +28,12 @@ import {
   Plus,
   Search,
   Settings as SettingsIcon,
-  Globe,
-  Lock,
   Utensils,
-  ChevronRight,
 } from 'lucide-react';
 
 type GroupView = 'FEED' | 'DISCOVER' | 'YOUR_GROUPS';
+
+const groupCardGrid = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-4 sm:gap-5';
 
 const DISCOVER_CATEGORIES = [
   'All',
@@ -65,14 +63,22 @@ const GroupsPage: React.FC = () => {
 
   // TanStack Query + localStorage SWR 10-min caching
   const {
-    data: rawGroups = [],
+    data: yourGroups = [],
     isLoading: loadingGroups,
-  } = useGroupsListQuery({}, token, currentUserId);
+    isError: groupsError,
+    refetch: refetchGroups,
+  } = useGroupsListQuery({ myGroups: true }, token, currentUserId);
+  const {
+    data: discoverGroups = [],
+    isLoading: loadingDiscover,
+    isError: discoverError,
+    refetch: refetchDiscover,
+  } = useGroupsListQuery({ enabled: activeView === 'DISCOVER' }, token, currentUserId);
 
   const {
     data: groupPosts = [],
     isLoading: loadingPosts,
-  } = useGroupFeedPostsQuery(token, user?.id);
+  } = useGroupFeedPostsQuery(token, currentUserId, activeView === 'FEED');
 
   const {
     updateGroupMembershipInCache,
@@ -84,7 +90,7 @@ const GroupsPage: React.FC = () => {
   const { invalidateFeed, updatePostInFeed, deletePostFromFeed } =
     useInvalidateFeedQueries();
 
-  const groups = rawGroups.map((group) =>
+  const groups = yourGroups.map((group) =>
     resolveGroup(group, social.members[group.id], user?.id)
   );
 
@@ -138,53 +144,25 @@ const GroupsPage: React.FC = () => {
     }
   };
 
-  const isGroupManaged = (g: any) => {
-    // 1. Role-based: admin or moderator
-    const role = (g.currentUserRole || g.membershipRole || g.role || '').toUpperCase();
-    if (role === 'ADMIN' || role === 'MODERATOR') return true;
-
-    // 2. Permission-based: canModerate flag from GraphQL
-    if (g.canModerate) return true;
-
-    // 3. Creator-based
-    if (g.isCreator) return true;
-    if (currentUserId) {
-      if (g.createdById === currentUserId) return true;
-      if (g.createdBy?.id === currentUserId) return true;
-      if (g.creatorId === currentUserId) return true;
-      if (g.creator?.id === currentUserId) return true;
-    }
-
-    // 4. Nested members check if present
-    if (currentUserId && Array.isArray(g.members)) {
-      const myMember = g.members.find(
-        (m: any) => m.userId === currentUserId || m.user?.id === currentUserId
-      );
-      if (myMember) {
-        const memRole = (myMember.role || '').toUpperCase();
-        if (memRole === 'ADMIN' || memRole === 'MODERATOR') return true;
-      }
-    }
-
-    return false;
+  const getManagedRole = (group: any) => {
+    const ownerId = group.ownerId || group.createdById || group.createdBy?.id || group.creatorId;
+    if (currentUserId && ownerId === currentUserId) return 'Admin';
+    const role = group.currentUserRole;
+    if (role === 'ADMIN') return 'Admin';
+    if (role === 'MODERATOR') return 'Moderator';
+    return null;
   };
 
-  // Groups managed by the user (Admin or Moderator)
-  const managedGroups = groups.filter(isGroupManaged);
-  // Joined groups
-  const joinedGroups = groups.filter((g) => g.isMember);
-  // Joined groups excluding the ones managed by user (to prevent duplication in sidebar)
-  const nonManagedJoinedGroups = groups.filter((g) => g.isMember && !isGroupManaged(g));
-  const joinedGroupsSidebar = nonManagedJoinedGroups.length > 0
-    ? nonManagedJoinedGroups
-    : (managedGroups.length === 0 ? joinedGroups : []);
-  // All your groups (managed + joined communities)
-  const allYourGroups = groups.filter((g) => g.isMember || isGroupManaged(g));
+  const managedGroups = groups.filter((group) => getManagedRole(group));
+  const joinedGroupsSidebar = groups.filter((group) => group.isMember && !getManagedRole(group));
 
-  // Filtered groups by search
-  const filteredGroups = groups.filter((g) =>
-    g.name.toLowerCase().includes(groupSearch.toLowerCase()) && (selectedCategory === 'All' || g.category === selectedCategory || `${g.name} ${g.description}`.toLowerCase().includes(selectedCategory.split(' & ')[0].toLowerCase()))
-  );
+  const filteredGroups = discoverGroups
+    .map((group) => resolveGroup(group, social.members[group.id], currentUserId))
+    .filter((group) =>
+      group.name.toLowerCase().includes(groupSearch.toLowerCase()) &&
+      (selectedCategory === 'All' || group.category === selectedCategory ||
+        `${group.name} ${group.description}`.toLowerCase().includes(selectedCategory.split(' & ')[0].toLowerCase()))
+    );
   useEffect(() => { const tab = searchParams.get('tab'); setActiveView(tab === 'DISCOVER' || tab === 'YOUR_GROUPS' ? tab : 'FEED'); }, [searchParams]);
 
   return (
@@ -311,6 +289,13 @@ const GroupsPage: React.FC = () => {
 
           {/* Scrollable Groups Lists */}
           <div className="flex-1 overflow-y-auto px-4 py-2 space-y-5 no-scrollbar">
+            {groupsError && (
+              <button type="button" className="text-sm font-semibold text-[#c62820] dark:text-red-400 hover:underline"
+                onClick={() => void refetchGroups()}
+              >
+                Couldn’t load your groups. Try again
+              </button>
+            )}
             {/* Section: Groups you manage */}
             <div>
               <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-2">
@@ -325,8 +310,7 @@ const GroupsPage: React.FC = () => {
               ) : managedGroups.length > 0 ? (
                 <div className="space-y-1">
                   {managedGroups.map((group) => {
-                    const roleLabel =
-                      group.currentUserRole === 'MODERATOR' ? 'Moderator' : 'Admin';
+                    const roleLabel = getManagedRole(group);
                     return (
                       <Link
                         key={group.id}
@@ -335,7 +319,7 @@ const GroupsPage: React.FC = () => {
                       >
                         <img
                           src={group.avatar || group.coverImage || defaultGroupCover}
-                          alt={group.name}
+                          alt=""
                           className="w-12 h-12 rounded-xl object-cover shrink-0 shadow-xs"
                         />
                         <div className="min-w-0 flex-1">
@@ -345,14 +329,14 @@ const GroupsPage: React.FC = () => {
                           <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1.5">
                             <span className="font-bold text-[#e02f21]">{roleLabel}</span>
                             <span>•</span>
-                            <span>Last active {group.lastActive || 'recently'}</span>
+                            <span>{group.status === 'ARCHIVED' ? 'Archived' : group.status === 'PAUSED' ? 'Paused' : `${group.membersCount ?? 0} ${group.membersCount === 1 ? 'member' : 'members'}`}</span>
                           </p>
                         </div>
                       </Link>
                     );
                   })}
                 </div>
-              ) : (
+              ) : groupsError ? null : (
                 <p className="text-sm text-gray-400 py-1">
                   You do not manage any groups yet.
                 </p>
@@ -390,7 +374,7 @@ const GroupsPage: React.FC = () => {
                     >
                       <img
                         src={group.avatar || group.coverImage || defaultGroupCover}
-                        alt={group.name}
+                        alt=""
                         className="w-12 h-12 rounded-xl object-cover shrink-0 shadow-xs"
                       />
                       <div className="min-w-0 flex-1">
@@ -398,15 +382,15 @@ const GroupsPage: React.FC = () => {
                           {group.name}
                         </p>
                         <p className="text-sm text-gray-500 mt-0.5">
-                          Last active {group.lastActive || 'recently'}
+                          {group.membersCount ?? 0} {group.membersCount === 1 ? 'member' : 'members'}
                         </p>
                       </div>
                     </Link>
                   ))}
                 </div>
-              ) : (
-                <p className="text-sm text-gray-400 py-1">
-                  Explore Discover to join food circles!
+              ) : groupsError ? null : (
+                <p className="text-sm text-gray-500 dark:text-gray-400 py-1">
+                  You haven’t joined any other groups yet.
                 </p>
               )}
             </div>
@@ -524,71 +508,27 @@ const GroupsPage: React.FC = () => {
                 breakpoints={{ xs: 2, sm: 3, md: 4, lg: DISCOVER_CATEGORIES.length }}
               />
 
-              {/* Groups Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                {!loadingGroups && !filteredGroups.length && <div className="col-span-full rounded-2xl bg-white dark:bg-[#242526] border border-gray-200 dark:border-gray-800 p-8 text-center"><h3 className="font-bold">No groups match your search</h3><p className="mt-2 text-sm text-gray-500">Try another topic or explore all cooking communities.</p><button type="button" onClick={() => { setGroupSearch(''); setSelectedCategory('All'); }} className="mt-4 text-sm font-bold text-[#e02f21]">Clear search & filters</button></div>}
-                {loadingGroups ? [1, 2, 3].map((index) => <GroupCardSkeleton key={index} />) : filteredGroups.map((group) => (
-                  <div
-                    key={group.id}
-                    className="bg-white dark:bg-[#242526] rounded-2xl border border-gray-100 dark:border-gray-800 shadow-xs overflow-hidden flex flex-col hover:shadow-md transition group"
+              <div className={groupCardGrid}>
+                {discoverError && (
+                  <button type="button" onClick={() => void refetchDiscover()}
+                    className="col-span-full text-left text-sm font-semibold text-[#c62820] dark:text-red-400 hover:underline"
                   >
-                    {/* Cover Banner */}
-                    <div className="h-32 w-full bg-gray-200 dark:bg-gray-800 overflow-hidden relative">
-                      <img
-                        src={
-                          group.coverImage ||
-                          defaultGroupCover
-                        }
-                        alt=""
-                        className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                      />
-                      <div className="absolute top-3 right-3 px-3 py-1.5 rounded-lg bg-black/50 backdrop-blur-xs text-white text-xs sm:text-sm font-bold flex items-center gap-1.5">
-                        {group.privacy === 'PUBLIC' ? <Globe size={14} /> : <Lock size={14} />}
-                        <span>{group.privacy === 'PUBLIC' ? 'Public' : 'Private'}</span>
-                      </div>
-                    </div>
-
-                    {/* Body */}
-                    <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-                      <div className="space-y-2">
-                        <Link
-                          to={`/group/${group.slug}`}
-                          className="font-black text-lg text-gray-900 dark:text-white hover:text-[#e02f21] transition line-clamp-1 block"
-                        >
-                          {group.name}
-                        </Link>
-                        <p className="text-sm text-gray-500 font-semibold">
-                          {group.membersCount || 120} members • 8 posts a day
-                        </p>
-                        <p className="text-sm text-gray-600 dark:text-gray-300 line-clamp-2 leading-relaxed">
-                          {group.description ||
-                            'A community for food enthusiasts to share recipes, cooking techniques, and kitchen stories.'}
-                        </p>
-                      </div>
-
-                      {/* Join / View Button */}
-                      <div className="pt-2">
-                        <button
-                          type="button"
-                          onClick={() => handleJoinToggle(group)}
-                          className={`w-full py-2.5 rounded-xl text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
-                            group.isMember
-                              ? 'bg-gray-100 dark:bg-[#3a3b3c] text-gray-800 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700'
-                              : 'bg-red-50 hover:bg-red-100 dark:bg-red-950/40 text-[#e02f21]'
-                          }`}
-                        >
-                          <span>
-                            {group.isMember
-                              ? 'Joined'
-                              : group.myMembershipStatus === 'PENDING'
-                                ? 'Pending approval'
-                                : 'Join group'}
-                          </span>
-                        </button>
-                      </div>
-                    </div>
+                    Couldn’t load groups. Try again
+                  </button>
+                )}
+                {!loadingDiscover && !discoverError && !filteredGroups.length && (
+                  <div className="col-span-full rounded-2xl border border-gray-200 bg-white p-8 text-center dark:border-gray-700 dark:bg-[#242526]">
+                    <h3 className="font-bold">No groups match your search</h3>
+                    <button type="button" onClick={() => { setGroupSearch(''); setSelectedCategory('All'); }}
+                      className="mt-4 text-sm font-semibold text-[#c62820] dark:text-red-400 hover:underline"
+                    >
+                      Clear search and filters
+                    </button>
                   </div>
-                ))}
+                )}
+                {loadingDiscover
+                  ? [1, 2, 3].map((index) => <GroupCardSkeleton key={index} />)
+                  : filteredGroups.map((group) => <GroupCard key={group.id} group={group} onJoinToggle={handleJoinToggle} />)}
               </div>
             </div>
           )}
@@ -598,72 +538,26 @@ const GroupsPage: React.FC = () => {
             <div className="max-w-[1100px] mx-auto space-y-6">
               <div>
                 <h2 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white">
-                  All Your Groups
+                  Your groups
                 </h2>
-                <p className="text-base text-gray-500 mt-1">
-                  Groups you manage and communities you have joined.
-                </p>
               </div>
 
-              {loadingGroups && allYourGroups.length === 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {[1, 2, 3].map((i) => (
-                    <GroupCompactCardSkeleton key={i} />
-                  ))}
+              {groupsError && (
+                <button type="button" className="text-sm font-semibold text-[#c62820] dark:text-red-400 hover:underline"
+                  onClick={() => void refetchGroups()}
+                >
+                  Couldn’t load your groups. Try again
+                </button>
+              )}
+              {loadingGroups && groups.length === 0 ? (
+                <div className={groupCardGrid}>
+                  {[1, 2, 3].map((index) => <GroupCardSkeleton key={index} />)}
                 </div>
-              ) : allYourGroups.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {allYourGroups.map((group) => {
-                    const isManaged = isGroupManaged(group);
-                    const roleLabel =
-                      group.currentUserRole === 'MODERATOR'
-                        ? 'Moderator'
-                        : isManaged
-                        ? 'Admin'
-                        : null;
-                    return (
-                      <div
-                        key={group.id}
-                        className="bg-white dark:bg-[#242526] rounded-2xl border border-gray-100 dark:border-gray-800 p-5 shadow-xs flex items-center justify-between gap-4"
-                      >
-                        <div className="flex items-center gap-3.5 min-w-0">
-                          <img
-                            src={group.avatar || group.coverImage || defaultGroupCover}
-                            alt={group.name}
-                            className="w-14 h-14 rounded-xl object-cover shrink-0 shadow-xs"
-                          />
-                          <div className="min-w-0">
-                            <Link
-                              to={`/group/${group.slug}`}
-                              className="font-bold text-base text-gray-900 dark:text-white hover:underline truncate block"
-                            >
-                              {group.name}
-                            </Link>
-                            <p className="text-sm text-gray-500 mt-0.5 flex items-center gap-1.5">
-                              {roleLabel && (
-                                <>
-                                  <span className="font-bold text-xs px-2 py-0.5 rounded-md bg-red-50 dark:bg-red-950/40 text-[#e02f21]">
-                                    {roleLabel}
-                                  </span>
-                                  <span>•</span>
-                                </>
-                              )}
-                              <span>{group.membersCount || 1} members</span>
-                            </p>
-                          </div>
-                        </div>
-
-                        <Link
-                          to={`/group/${group.slug}`}
-                          className="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-[#3a3b3c] dark:hover:bg-gray-700 text-sm font-bold text-gray-800 dark:text-gray-200 transition shrink-0"
-                        >
-                          Visit
-                        </Link>
-                      </div>
-                    );
-                  })}
+              ) : groups.length > 0 ? (
+                <div className={groupCardGrid}>
+                  {groups.map((group) => <GroupCard key={group.id} group={group} roleLabel={getManagedRole(group) ?? undefined} />)}
                 </div>
-              ) : (
+              ) : groupsError ? null : (
                 <div className="bg-white dark:bg-[#242526] rounded-2xl p-10 text-center border border-gray-100 dark:border-gray-800 space-y-3">
                   <Users size={32} className="mx-auto text-gray-400" />
                   <p className="text-base text-gray-500">You haven't joined any groups yet.</p>

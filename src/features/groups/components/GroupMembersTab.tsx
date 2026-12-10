@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import {
   Shield,
@@ -19,6 +20,7 @@ import groupsApi from "../api/groups.api";
 import { useInvalidateGroupQueries } from "../hooks/useGroupQueries";
 import InviteMemberModal from "./InviteMemberModal";
 import ProfileHoverCard from "../../profile/components/ProfileHoverCard";
+import { isDemoMode } from "../../../lib/demo/demo-store";
 import defaultUserAvatar from "../../../assets/user-image.png";
 
 export type GroupMemberAction = "ADMIN" | "MODERATOR" | "MEMBER" | "REMOVE";
@@ -41,6 +43,117 @@ const actionExplanations: Record<GroupMemberAction, string> = {
     "They will be removed from the group and will need to rejoin to participate.",
 };
 
+function MemberOptions({
+  userId,
+  name,
+  actions,
+  unavailableReason,
+  onSelect,
+}: {
+  userId: string;
+  name: string;
+  actions: GroupMemberAction[];
+  unavailableReason: string;
+  onSelect: (action: GroupMemberAction) => void;
+}) {
+  const menuId = useId();
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    const menu = menuRef.current;
+    if (!isOpen || !menu) return;
+
+    const closeOnScroll = (event: Event) => {
+      if (!event.composedPath().includes(menu)) menu.hidePopover();
+    };
+    const closeOnResize = () => menu.hidePopover();
+    window.addEventListener("scroll", closeOnScroll, true);
+    window.addEventListener("resize", closeOnResize);
+    return () => {
+      window.removeEventListener("scroll", closeOnScroll, true);
+      window.removeEventListener("resize", closeOnResize);
+    };
+  }, [isOpen]);
+
+  function positionMenu(button: HTMLButtonElement) {
+    const menu = menuRef.current;
+    if (!menu) return;
+
+    const anchor = button.getBoundingClientRect();
+    const gap = 8;
+    const menuWidth = Math.min(224, window.innerWidth - gap * 2);
+    const spaceAbove = anchor.top - gap * 2;
+    const spaceBelow = window.innerHeight - anchor.bottom - gap * 2;
+    const openAbove = spaceBelow < 176 && spaceAbove > spaceBelow;
+
+    menu.style.left = `${Math.max(gap, Math.min(anchor.right - menuWidth, window.innerWidth - menuWidth - gap))}px`;
+    menu.style.top = openAbove ? "auto" : `${anchor.bottom + gap}px`;
+    menu.style.bottom = openAbove ? `${window.innerHeight - anchor.top + gap}px` : "auto";
+    menu.style.maxHeight = `${Math.max(0, openAbove ? spaceAbove : spaceBelow)}px`;
+  }
+
+  return (
+    <div className="shrink-0">
+      <button
+        type="button"
+        aria-label={`Member options for ${name}`}
+        aria-controls={menuId}
+        aria-expanded={isOpen}
+        popoverTarget={menuId}
+        onClick={(event) => positionMenu(event.currentTarget)}
+        className="p-2 rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition cursor-pointer"
+      >
+        <MoreHorizontal size={18} aria-hidden="true" />
+      </button>
+      <div
+        id={menuId}
+        ref={menuRef}
+        popover="auto"
+        onToggle={(event) => {
+          const open = event.newState === "open";
+          setIsOpen(open);
+          if (open) event.currentTarget.querySelector("a")?.focus({ preventScroll: true });
+        }}
+        className="fixed inset-auto m-0 w-56 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-gray-200 bg-white p-1.5 text-sm shadow-lg dark:border-gray-700 dark:bg-[#242526]"
+      >
+        <Link
+          to={`/profile/${userId}`}
+          onClick={() => menuRef.current?.hidePopover()}
+          className="block rounded-lg px-3 py-2.5 font-semibold text-gray-800 hover:bg-gray-100 focus-visible:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800 dark:focus-visible:bg-gray-800"
+        >
+          View profile
+        </Link>
+        {actions.map((action) => (
+          <button
+            type="button"
+            key={action}
+            onClick={() => {
+              menuRef.current?.hidePopover();
+              onSelect(action);
+            }}
+            className={`flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-left font-semibold ${
+              action === "REMOVE"
+                ? "text-red-600 hover:bg-red-50 focus-visible:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30 dark:focus-visible:bg-red-950/30"
+                : "text-gray-800 hover:bg-gray-100 focus-visible:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800 dark:focus-visible:bg-gray-800"
+            }`}
+          >
+            {action === "REMOVE"
+              ? <UserMinus size={16} aria-hidden="true" />
+              : <Shield size={16} aria-hidden="true" className="text-[#e02f21]" />}
+            {actionLabels[action]}
+          </button>
+        ))}
+        {!actions.length && (
+          <p className="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">
+            {unavailableReason}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function GroupMembersTab({
   group,
   onMembersChanged,
@@ -49,6 +162,7 @@ export default function GroupMembersTab({
   onMembersChanged?: () => void;
 }) {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const { notify } = useToast();
   const {
     updateMemberRoleInGroup,
@@ -57,6 +171,7 @@ export default function GroupMembersTab({
   } = useInvalidateGroupQueries();
 
   const [search, setSearch] = useState("");
+  const [memberSearch, setMemberSearch] = useState("");
   const [filter, setFilter] = useState<"ALL" | "ADMINS" | "MODERATORS">("ALL");
   const [selected, setSelected] = useState<any>(null);
   const [action, setAction] = useState<GroupMemberAction | null>(null);
@@ -65,9 +180,33 @@ export default function GroupMembersTab({
 
   const creatorId = group.createdById || group.createdBy?.id || group.creatorId;
   const isCreator = Boolean(user?.id && user.id === creatorId);
-  const members = group.members || [];
+  const demo = isDemoMode();
+  const previewMembers = group.members || [];
 
-  const myMemberRecord = members.find(
+  useEffect(() => {
+    const timer = window.setTimeout(() => setMemberSearch(search.trim()), 180);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const memberQuery = useInfiniteQuery({
+    queryKey: ["groupMembers", group.id, user?.id, memberSearch, filter],
+    queryFn: ({ pageParam, signal }) => groupsApi.getMembers({
+      groupId: group.id,
+      after: pageParam ?? undefined,
+      search: memberSearch || undefined,
+      role: filter === "ADMINS" ? "ADMIN" : filter === "MODERATORS" ? "MODERATOR" : undefined,
+    }, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page, _pages, _pageParam, pageParams) =>
+      page.endCursor && !pageParams.includes(page.endCursor) ? page.endCursor : undefined,
+    enabled: Boolean(group.id && !demo),
+  });
+  const memberCounts = memberQuery.data?.pages[0];
+  const totalMembers = group.membersCount ?? memberCounts?.totalCount ?? previewMembers.length;
+  const members = demo ? previewMembers : memberQuery.data?.pages.flatMap((page) => page.nodes) ?? [];
+  const isSearching = !demo && (memberQuery.isPending || search.trim() !== memberSearch);
+
+  const myMemberRecord = previewMembers.find(
     (m: any) => m.userId === user?.id || m.user?.id === user?.id
   );
   const viewerRole = isCreator
@@ -76,7 +215,7 @@ export default function GroupMembersTab({
   const isAdmin = isCreator || viewerRole === "ADMIN";
   const isModerator = viewerRole === "MODERATOR";
 
-  const visibleMembers = members.filter((member: any) => {
+  const visibleMembers = !demo ? members : members.filter((member: any) => {
     const nameMatch = `${member.user?.name || ""} ${member.user?.username || ""}`
       .toLowerCase()
       .includes(search.toLowerCase());
@@ -149,6 +288,7 @@ export default function GroupMembersTab({
       }
 
       invalidateGroupDetail(group.slug || group.id);
+      void queryClient.invalidateQueries({ queryKey: ["groupMembers", group.id] });
       close();
       onMembersChanged?.();
     } catch (err: any) {
@@ -158,8 +298,6 @@ export default function GroupMembersTab({
     }
   }
 
-  const actions = selected ? getAvailableActions(selected) : [];
-
   return (
     <section className="bg-white dark:bg-[#242526] rounded-2xl p-4 sm:p-6 border border-gray-100 dark:border-gray-800 shadow-xs space-y-4">
       {/* Header */}
@@ -168,7 +306,7 @@ export default function GroupMembersTab({
           <h2 className="font-bold text-lg text-gray-900 dark:text-gray-100">
             Members{" "}
             <span className="text-gray-500 dark:text-gray-400 font-normal text-base">
-              ({group.membersCount ?? members.length})
+              ({totalMembers})
             </span>
           </h2>
           <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -204,25 +342,18 @@ export default function GroupMembersTab({
       {/* Filter Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-gray-100 dark:border-gray-800 pb-3">
         {[
-          { id: "ALL", label: `All (${members.length})` },
+          { id: "ALL", label: `All (${totalMembers})` },
           {
             id: "ADMINS",
-            label: `Admins (${
-              members.filter(
-                (m: any) =>
-                  (m.userId || m.user?.id) === creatorId || m.role === "ADMIN"
-              ).length
-            })`,
+            label: `Admins (${memberCounts?.adminsCount ?? (demo
+              ? members.filter((m: any) => (m.userId || m.user?.id) === creatorId || m.role === "ADMIN").length
+              : "…")})`,
           },
           {
             id: "MODERATORS",
-            label: `Moderators (${
-              members.filter(
-                (m: any) =>
-                  (m.userId || m.user?.id) !== creatorId &&
-                  m.role === "MODERATOR"
-              ).length
-            })`,
+            label: `Moderators (${memberCounts?.moderatorsCount ?? (demo
+              ? members.filter((m: any) => (m.userId || m.user?.id) !== creatorId && m.role === "MODERATOR").length
+              : "…")})`,
           },
         ].map((item) => (
           <button
@@ -242,7 +373,7 @@ export default function GroupMembersTab({
 
       {/* Member List */}
       <div className="divide-y divide-gray-100 dark:divide-gray-800">
-        {visibleMembers.map((member: any) => {
+        {!isSearching && visibleMembers.map((member: any) => {
           const memberUserId = member.userId || member.user?.id;
           const isMemberCreator = memberUserId === creatorId;
           const isSelf = memberUserId === user?.id;
@@ -304,121 +435,88 @@ export default function GroupMembersTab({
                 </Link>
               </ProfileHoverCard>
 
-              {/* Options Menu Button */}
-              <button
-                type="button"
-                aria-label={`Member options for ${member.user?.name}`}
-                onClick={() => {
+              <MemberOptions
+                userId={memberUserId}
+                name={member.user?.name || "Member"}
+                actions={getAvailableActions(member)}
+                unavailableReason={
+                  isMemberCreator
+                    ? "The group creator's role and membership are protected."
+                    : isSelf
+                      ? "You cannot change your own role here."
+                      : "You do not have administrative permissions to change this member's status."
+                }
+                onSelect={(nextAction) => {
                   setSelected(member);
-                  setAction(null);
+                  setAction(nextAction);
                 }}
-                className="p-2 rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition shrink-0 cursor-pointer"
-              >
-                <MoreHorizontal size={18} />
-              </button>
+              />
             </div>
           );
         })}
       </div>
 
-      {!visibleMembers.length && (
+      {isSearching && <p role="status" className="py-4 text-sm text-gray-500">Loading members…</p>}
+      {memberQuery.isError && (
+        <button type="button" className="text-sm font-semibold text-[#e02f21] hover:underline"
+          onClick={() => void (memberQuery.isFetchNextPageError ? memberQuery.fetchNextPage() : memberQuery.refetch())}
+        >
+          Couldn’t load members. Try again
+        </button>
+      )}
+      {memberQuery.hasNextPage && !memberQuery.isError && !isSearching && (
+        <button type="button" className="text-sm font-semibold text-[#e02f21] hover:underline disabled:opacity-60"
+          disabled={memberQuery.isFetchingNextPage}
+          onClick={() => void memberQuery.fetchNextPage({ cancelRefetch: false })}
+        >
+          {memberQuery.isFetchingNextPage ? "Loading members…" : "View more members"}
+        </button>
+      )}
+      {!isSearching && !memberQuery.isError && !visibleMembers.length && (
         <div className="py-12 text-center text-sm text-gray-400 dark:text-gray-500 space-y-1">
           <Users size={32} className="mx-auto text-gray-300 dark:text-gray-600 mb-2" />
           <p>No members match your search.</p>
         </div>
       )}
 
-      {/* Member Action / Confirmation Modal */}
-      {selected && (
+      {selected && action && (
         <Modal
           isOpen
           onClose={close}
-          title={
-            action
-              ? `${actionLabels[action]}?`
-              : selected.user?.name || "Member options"
-          }
+          title={`${actionLabels[action]}?`}
           maxWidth="max-w-sm"
         >
-          <div className="p-4 sm:p-5 space-y-4">
-            {action ? (
-              <>
-                <div className="space-y-2">
-                  <p className="font-semibold text-sm text-gray-900 dark:text-gray-100">
-                    {selected.user?.name}
-                  </p>
-                  <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-                    {actionExplanations[action]}
-                  </p>
-                </div>
+          <div className="space-y-4 p-4 sm:p-5">
+            <div className="space-y-2">
+              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                {selected.user?.name}
+              </p>
+              <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+                {actionExplanations[action]}
+              </p>
+            </div>
 
-                <div className="flex justify-end gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
-                  <Button
-                    variant="secondary"
-                    disabled={loadingAction}
-                    onClick={() => setAction(null)}
-                    className="text-xs px-3.5 py-2 cursor-pointer"
-                  >
-                    Back
-                  </Button>
-                  <Button
-                    disabled={loadingAction}
-                    onClick={execute}
-                    className={`text-xs px-4 py-2 font-bold cursor-pointer text-white ${
-                      action === "REMOVE"
-                        ? "bg-red-600 hover:bg-red-700"
-                        : "bg-[#e02f21] hover:bg-[#c92518]"
-                    }`}
-                  >
-                    {loadingAction ? (
-                      <Loader2 size={14} className="animate-spin" />
-                    ) : (
-                      "Confirm"
-                    )}
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <div className="space-y-1">
-                <Link
-                  to={`/profile/${selected.userId || selected.user?.id}`}
-                  className="block p-3 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition"
-                  onClick={close}
-                >
-                  View profile
-                </Link>
-
-                {actions.map((act) => (
-                  <button
-                    type="button"
-                    key={act}
-                    onClick={() => setAction(act)}
-                    className={`w-full p-3 rounded-xl text-left text-sm font-semibold flex items-center gap-3 transition cursor-pointer ${
-                      act === "REMOVE"
-                        ? "text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
-                        : "text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"
-                    }`}
-                  >
-                    {act === "REMOVE" ? (
-                      <UserMinus size={18} />
-                    ) : (
-                      <Shield size={18} className="text-[#e02f21]" />
-                    )}
-                    <span>{actionLabels[act]}</span>
-                  </button>
-                ))}
-
-                {!actions.length && (
-                  <p className="p-3 text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-                    {(selected.userId || selected.user?.id) === creatorId
-                      ? "The group creator's role and membership are protected."
-                      : (selected.userId || selected.user?.id) === user?.id
-                        ? "You cannot change your own role here."
-                        : "You do not have administrative permissions to change this member's status."}
-                  </p>
-                )}
-              </div>
-            )}
+            <div className="flex justify-end gap-2 border-t border-gray-100 pt-2 dark:border-gray-800">
+              <Button
+                variant="secondary"
+                disabled={loadingAction}
+                onClick={close}
+                className="cursor-pointer px-3.5 py-2 text-xs"
+              >
+                Cancel
+              </Button>
+              <Button
+                disabled={loadingAction}
+                onClick={execute}
+                className={`cursor-pointer px-4 py-2 text-xs font-bold text-white ${
+                  action === "REMOVE"
+                    ? "bg-red-600 hover:bg-red-700"
+                    : "bg-[#e02f21] hover:bg-[#c92518]"
+                }`}
+              >
+                {loadingAction ? <Loader2 size={14} className="animate-spin" /> : "Confirm"}
+              </Button>
+            </div>
           </div>
         </Modal>
       )}

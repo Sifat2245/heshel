@@ -130,12 +130,6 @@ export const POST_FRAGMENT = gql`
         voteCount
         voterIds
         hasVoted
-        voters {
-          id
-          name
-          image
-          role
-        }
       }
     }
     daysRemaining
@@ -191,12 +185,6 @@ export const POST_FRAGMENT = gql`
           voteCount
           voterIds
           hasVoted
-          voters {
-            id
-            name
-            image
-            role
-          }
         }
       }
       createdAt
@@ -235,71 +223,94 @@ export const FEED_QUERY = gql`
       filter: $filter
     ) {
       edges {
-        cursor
         node {
           ...PostFields
         }
       }
       pageInfo {
         hasNextPage
-        hasPreviousPage
-        startCursor
         endCursor
       }
-      totalCount
     }
+  }
+`;
+
+const COMMENT_FIELDS = gql`
+  fragment CommentFields on PostComment {
+    id
+    postId
+    userId
+    parentId
+    content
+    mentionedUserIds
+    mentionedUsers {
+      id
+      name
+      image
+    }
+    likeCount
+    hasLiked
+    createdAt
+    updatedAt
+    user {
+      id
+      name
+      image
+    }
+    replies {
+      id
+      postId
+      userId
+      content
+      mentionedUserIds
+      mentionedUsers {
+        id
+        name
+        image
+      }
+      likeCount
+      hasLiked
+      createdAt
+      updatedAt
+      user {
+        id
+        name
+        image
+      }
+    }
+  }
+`;
+
+const COMMENT_PAGE_FIELDS = gql`
+  ${COMMENT_FIELDS}
+  fragment CommentPageFields on PostCommentPage {
+    nodes { ...CommentFields }
+    focusedThread { ...CommentFields }
+    endCursor
   }
 `;
 
 export const POST_QUERY = gql`
   ${POST_FRAGMENT}
-  query GetPost($id: ID!) {
+  ${COMMENT_PAGE_FIELDS}
+  query GetPost($id: ID!, $focusCommentId: ID) {
     post(id: $id) {
       ...PostFields
-      comments {
-        id
-        postId
-        userId
-        parentId
-        content
-        mentionedUserIds
-        mentionedUsers {
-          id
-          name
-          image
-        }
-        likeCount
-        hasLiked
-        createdAt
-        updatedAt
-        user {
-          id
-          name
-          image
-        }
-        replies {
-          id
-          postId
-          userId
-          content
-          mentionedUserIds
-          mentionedUsers {
-            id
-            name
-            image
-          }
-          likeCount
-          hasLiked
-          createdAt
-          updatedAt
-          user {
-            id
-            name
-            image
-          }
-        }
-      }
+      commentPage(focusCommentId: $focusCommentId) { ...CommentPageFields }
     }
+  }
+`;
+
+export const POST_COMMENTS_QUERY = gql`
+  ${COMMENT_PAGE_FIELDS}
+  query GetPostComments($postId: ID!, $after: ID, $focusCommentId: ID) {
+    postComments(postId: $postId, after: $after, focusCommentId: $focusCommentId) { ...CommentPageFields }
+  }
+`;
+
+export const POLL_VOTERS_QUERY = gql`
+  query GetPollVoters($pollId: ID!) {
+    pollVoters(pollId: $pollId) { id name image }
   }
 `;
 
@@ -500,8 +511,8 @@ export const GROUPS_QUERY = gql`
 `;
 
 export const GROUP_QUERY = gql`
-  query GetGroupBySlug($slug: String!) {
-    group(slug: $slug) {
+  query GetGroupBySlug($slug: String!, $memberLimit: Int) {
+    group(slug: $slug, memberLimit: $memberLimit) {
       id
       name
       slug
@@ -558,6 +569,24 @@ export const GROUP_QUERY = gql`
           image
         }
       }
+    }
+  }
+`;
+
+export const GROUP_MEMBERS_QUERY = gql`
+  query GetGroupMembers($groupId: ID!, $after: ID, $search: String, $role: GroupMemberRoleFilter) {
+    groupMembers(groupId: $groupId, after: $after, search: $search, role: $role) {
+      nodes {
+        id
+        userId
+        role
+        isApproved
+        user { id name image username }
+      }
+      endCursor
+      totalCount
+      adminsCount
+      moderatorsCount
     }
   }
 `;

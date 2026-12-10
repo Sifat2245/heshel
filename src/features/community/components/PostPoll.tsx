@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { BarChart3, Check, Lock } from "lucide-react";
 import {
@@ -48,6 +49,13 @@ export default function PostPoll({
   }, [post.id, post.poll, state.polls]);
 
   const [votersOpen, setVotersOpen] = useState(false);
+  const localPoll = String(post.id).startsWith("local-post-");
+  const voterQuery = useQuery({
+    queryKey: ["pollVoters", user?.id, poll?.id, poll?.options.map((option) => option.voterIds)],
+    queryFn: () => postsApi.getPollVoters(poll.id),
+    enabled: Boolean(votersOpen && poll && !localPoll && pollVoters(poll).length),
+  });
+  const voterPeople = new Map(voterQuery.data?.map((person) => [person.id, person]));
   const [confirm, setConfirm] = useState(false);
   const [, refresh] = useState(0);
 
@@ -266,7 +274,13 @@ export default function PostPoll({
           maxWidth="max-w-md"
         >
           <div className="p-5 space-y-5">
-            {poll.options.map((option) => (
+            {voterQuery.isLoading && <p role="status" className="text-sm text-gray-500">Loading voters…</p>}
+            {voterQuery.isError && (
+              <button type="button" className="text-sm text-[#e02f21] hover:underline" onClick={() => void voterQuery.refetch()}>
+                Couldn’t load voters. Try again
+              </button>
+            )}
+            {!voterQuery.isLoading && !voterQuery.isError && poll.options.map((option) => (
               <section key={option.id}>
                 <h3 className="text-sm font-bold mb-2 break-words">
                   {option.text}{" "}
@@ -277,7 +291,8 @@ export default function PostPoll({
                 <div className="space-y-2">
                   {option.voterIds.map((id) => {
                     const person =
-                      (option as any).voters?.find((v: any) => v.id === id) ||
+                      voterPeople.get(id) ||
+                      option.voters?.find((voter) => voter.id === id) ||
                       state.people[id] ||
                       (id === user?.id ? user : null);
                     return (

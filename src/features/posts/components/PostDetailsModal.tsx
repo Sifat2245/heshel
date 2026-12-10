@@ -5,6 +5,7 @@ import { useSession } from "../../../lib/auth-client";
 import Avatar from "../../../components/ui/Avatar";
 import Modal from "../../../components/ui/Modal";
 import postsApi from "../api/posts.api";
+import type { CommentPage } from "../types/post.types";
 import friendsApi from "../../friends/api/friends.api";
 import CommentMentionInput, { type MentionCandidate } from "./CommentMentionInput";
 import LikeButton from "./LikeButton";
@@ -133,6 +134,10 @@ const renderCommentContent = (content: string, mentionedUsers: any[] = []) => {
   return <span className="leading-relaxed">{content}</span>;
 };
 
+function pageThreads(page: CommentPage) {
+  return page.focusedThread ? [...page.nodes, page.focusedThread] : page.nodes;
+}
+
 const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
   post,
   isOpen,
@@ -148,6 +153,11 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
 
   const [comments, setComments] = useState<any[]>([]);
   const [loadingComments, setLoadingComments] = useState(false);
+  const [commentsError, setCommentsError] = useState(false);
+  const [commentCursor, setCommentCursor] = useState<string>();
+  const nextCommentsRequest = useRef<AbortController | null>(null);
+  const postId = post?.id;
+  const initialCommentPage: CommentPage | undefined = post?.commentPage ?? undefined;
   const [commentInput, setCommentInput] = useState("");
   const [mentionedMap, setMentionedMap] = useState<Record<string, MentionCandidate>>({});
   const [friendCandidates, setFriendCandidates] = useState<MentionCandidate[]>([]);
@@ -175,8 +185,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
   const isCommentsDisabled = Boolean(post?.isCommentDisabled);
 
   useEffect(() => {
-    if (isOpen && post?.id) {
-      setComments([]);
+    if (isOpen && postId) {
       setCommentInput("");
       setMentionedMap({});
       setReplyingTo(null);
@@ -201,27 +210,71 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
           .catch(() => {});
       }
 
-      const fetchComments = async () => {
-        setLoadingComments(true);
-        try {
-          const postData = await postsApi.getPostById(
-            post.id,
-            session?.session?.token,
-            user?.id,
-          );
-          if (postData?.comments) {
-            setComments(postData.comments);
-          }
-        } catch (err) {
-          console.error("Failed to load comments:", err);
-        } finally {
-          setLoadingComments(false);
-        }
-      };
-
-      fetchComments();
     }
-  }, [isOpen, post?.id, session?.session?.token, user?.id]);
+  }, [isOpen, postId, session?.session?.token, user?.id]);
+
+  useEffect(() => {
+    if (!isOpen || !postId) return;
+    setCommentsError(false);
+    setCommentCursor(initialCommentPage?.endCursor ?? undefined);
+
+    if (initialCommentPage) {
+      setComments(pageThreads(initialCommentPage));
+      setLoadingComments(false);
+    } else {
+      const request = new AbortController();
+      setComments([]);
+      setLoadingComments(true);
+      void postsApi.getPostComments(postId, user?.id, undefined, focusedCommentId, request.signal)
+        .then((page) => {
+          if (request.signal.aborted) return;
+          setComments(pageThreads(page));
+          setCommentCursor(page.endCursor ?? undefined);
+        })
+        .catch(() => {
+          if (!request.signal.aborted) setCommentsError(true);
+        })
+        .finally(() => {
+          if (!request.signal.aborted) setLoadingComments(false);
+        });
+      return () => {
+        request.abort();
+        nextCommentsRequest.current?.abort();
+        nextCommentsRequest.current = null;
+      };
+    }
+
+    return () => {
+      nextCommentsRequest.current?.abort();
+      nextCommentsRequest.current = null;
+    };
+  }, [isOpen, postId, user?.id, focusedCommentId, initialCommentPage]);
+
+  async function loadOlderComments() {
+    if (!postId || nextCommentsRequest.current) return;
+    const request = new AbortController();
+    nextCommentsRequest.current = request;
+    setLoadingComments(true);
+    setCommentsError(false);
+    try {
+      const page = await postsApi.getPostComments(
+        postId, user?.id, commentCursor, commentCursor ? undefined : focusedCommentId, request.signal,
+      );
+      if (request.signal.aborted) return;
+      setComments((current) => {
+        const existing = new Set(current.map((comment) => comment.id));
+        return [...current, ...pageThreads(page).filter((comment) => !existing.has(comment.id))];
+      });
+      setCommentCursor(page.endCursor ?? undefined);
+    } catch {
+      if (!request.signal.aborted) setCommentsError(true);
+    } finally {
+      if (nextCommentsRequest.current === request) {
+        nextCommentsRequest.current = null;
+        setLoadingComments(false);
+      }
+    }
+  }
 
   const focusedThread = focusedCommentId && comments.find((comment) =>
     comment.id === focusedCommentId || comment.replies?.some(
@@ -778,7 +831,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
             )}
           </div>
 
-          {loadingComments ? (
+          {loadingComments && !comments.length ? (
             <div className="space-y-3">
               {[1, 2].map((i) => (
                 <div key={i} className="flex gap-2.5 animate-pulse">
@@ -1158,10 +1211,20 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                 );
               })}
             </div>
-          ) : (
+          ) : commentsError ? null : (
             <p className="text-sm text-gray-400 py-3 text-center">
               No comments yet. Start the conversation!
             </p>
+          )}
+          {(commentCursor || commentsError) && (
+            <button
+              type="button"
+              disabled={loadingComments}
+              onClick={() => void loadOlderComments()}
+              className="text-sm font-semibold text-[#e02f21] hover:underline disabled:opacity-60"
+            >
+              {loadingComments ? "Loading comments…" : commentsError ? "Couldn’t load comments. Try again" : "View older comments"}
+            </button>
           )}
 
           {/* Add Comment Input Form / Comments Disabled Message */}

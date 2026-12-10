@@ -3,12 +3,10 @@ import groupsApi from "../api/groups.api";
 import postsApi from "../../posts/api/posts.api";
 import type { Group } from "../types/group.types";
 
-export const GROUPS_LIST_QUERY_KEY = "groupsList";
-export const GROUP_FEED_POSTS_QUERY_KEY = "groupFeedPosts";
-export const GROUP_DETAIL_QUERY_KEY = "groupDetail";
+import { GROUPS_LIST_QUERY_KEY, GROUP_FEED_POSTS_QUERY_KEY, GROUP_DETAIL_QUERY_KEY } from "./group-query-keys";
 export const GROUP_POSTS_QUERY_KEY = "groupPosts";
 
-const CACHE_PREFIX = "rb_group_cache_v1:";
+const CACHE_PREFIX = "rb_group_cache_v2:";
 const CACHE_TTL_MS = 15 * 60 * 1000;
 
 function readGroupCache<T>(key: string): { data: T; updatedAt: number } | undefined {
@@ -110,6 +108,7 @@ export interface GroupsListParams {
   search?: string;
   myGroups?: boolean;
   limit?: number;
+  enabled?: boolean;
 }
 
 export function useGroupsListQuery(
@@ -125,6 +124,7 @@ export function useGroupsListQuery(
 
   return useQuery({
     queryKey: [GROUPS_LIST_QUERY_KEY, scope, search, myGroups],
+    enabled: (params?.enabled ?? true) && (!myGroups || Boolean(userId)),
     queryFn: async () => {
       const data = await groupsApi.getGroups(params, token);
       const list = Array.isArray(data) ? data : [];
@@ -143,6 +143,7 @@ export function useGroupsListQuery(
 export function useGroupFeedPostsQuery(
   token?: string | null,
   userId?: string,
+  enabled = true,
 ) {
   const scope = userId || "anonymous";
   const cacheKey = `feed:${scope}`;
@@ -150,6 +151,7 @@ export function useGroupFeedPostsQuery(
 
   return useQuery({
     queryKey: [GROUP_FEED_POSTS_QUERY_KEY, scope],
+    enabled: enabled && Boolean(userId),
     queryFn: async () => {
       const data = await postsApi.getPosts(
         { filter: "GROUPS", limit: 50 },
@@ -173,16 +175,17 @@ export function useGroupDetailQuery(
   slug?: string,
   token?: string | null,
   userId?: string,
+  memberLimit = 100,
 ) {
   const scope = userId || "anonymous";
-  const cacheKey = slug ? `detail:${scope}:${slug}` : "";
+  const cacheKey = slug ? `detail:${scope}:${slug}:${memberLimit}` : "";
   const cached = cacheKey ? readGroupCache<any>(cacheKey) : undefined;
 
   return useQuery({
-    queryKey: [GROUP_DETAIL_QUERY_KEY, scope, slug],
+    queryKey: [GROUP_DETAIL_QUERY_KEY, scope, slug, memberLimit],
     queryFn: async () => {
       if (!slug) return null;
-      const group = await groupsApi.getGroupBySlug(slug, token);
+      const group = await groupsApi.getGroupBySlug(slug, token, memberLimit);
       if (group && cacheKey) writeGroupCache(cacheKey, group);
       return group;
     },

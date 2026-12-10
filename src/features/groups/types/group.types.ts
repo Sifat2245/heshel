@@ -14,6 +14,14 @@ export interface GroupMember {
   user?: User;
 }
 
+export interface GroupMembersPage {
+  nodes: GroupMember[];
+  endCursor: string | null;
+  totalCount: number | null;
+  adminsCount: number | null;
+  moderatorsCount: number | null;
+}
+
 export interface GroupPendingInviteSummary {
   id: string;
   role: string;

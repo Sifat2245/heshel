@@ -35,7 +35,7 @@ import {
 import { useInvalidateFeedQueries } from '../../features/posts/hooks/useFeedQueries';
 import { useToast } from '../../context/ToastContext';
 import ImageViewer from '../../components/ui/ImageViewer';
-import { Utensils, Info, Image as ImageIcon, PauseCircle } from 'lucide-react';
+import { ArchiveRestore, Utensils, Info, Image as ImageIcon, PauseCircle } from 'lucide-react';
 
 const GroupDetailPage = () => {
   const { slug, manageSection: manageParam } = useParams<{
@@ -55,6 +55,8 @@ const GroupDetailPage = () => {
     isManageRoute,
     manageParam
   );
+  const needsRoster = isManageRoute ? manageSection === 'SETTINGS'
+    : activeTab === 'COMMUNITY' || activeTab === 'SETTINGS';
   const mainScrollRef = useRef<HTMLElement | null>(null);
 
   const navigateToManageSection = (section: GroupManageSection) => {
@@ -72,6 +74,7 @@ const GroupDetailPage = () => {
 
   // Modals state
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isRestoringGroup, setIsRestoringGroup] = useState(false);
   const [createInitialMode, setCreateInitialMode] = useState('CASUAL');
   const [selectedPostForComments, setSelectedPostForComments] = useState(null);
   const [search, setSearch] = useState('');
@@ -115,7 +118,12 @@ const GroupDetailPage = () => {
   const {
     data: baseGroup = null,
     isLoading: loadingGroup,
-  } = useGroupDetailQuery(slug, session?.session?.token, user?.id);
+  } = useGroupDetailQuery(
+    slug,
+    session?.session?.token,
+    user?.id,
+    needsRoster ? 100 : 6,
+  );
 
   const group = baseGroup ? resolveGroup(baseGroup, social.members[baseGroup.id], user?.id) : null;
 
@@ -291,6 +299,24 @@ const GroupDetailPage = () => {
   const isAdmin = currentRole === 'ADMIN' || effectiveOwnerId === user?.id;
   const canModerate = Boolean(group.canModerate || isAdmin || currentRole === 'MODERATOR');
   const isPaused = group.status === 'PAUSED';
+  const isArchived = group.status === 'ARCHIVED';
+  const handleResumeGroup = async () => {
+    if (isRestoringGroup) return;
+    setIsRestoringGroup(true);
+    try {
+      await groupsApi.updateGroupLifecycle(group.id, 'RESUME', session?.session?.token);
+      notify.success(isArchived ? 'Group unarchived.' : 'Group resumed.');
+      invalidateGroupDetail(slug);
+      invalidateAllGroups();
+      invalidateGroupPosts(group.id);
+      invalidateGroupFeed();
+      invalidateFeed();
+    } catch (err: any) {
+      notify.error(err?.message || (isArchived ? 'Failed to unarchive group.' : 'Failed to resume group.'));
+    } finally {
+      setIsRestoringGroup(false);
+    }
+  };
   const manageCounts: GroupManageCounts = {
     memberRequests: group.pendingRequestsCount ?? 0,
     pendingPosts: group.pendingPostsCount ?? 0,
@@ -395,20 +421,21 @@ const GroupDetailPage = () => {
                 onCancelPendingRequest={handleJoinToggle}
               />
 
-              {/* Paused Group Banner */}
-              {isPaused && (
+              {(isPaused || isArchived) && (
                 <div className="max-w-[1250px] mx-auto px-4 sm:px-8 pt-4">
                   <div className="bg-white dark:bg-[#242526] rounded-2xl p-4 sm:p-5 border border-amber-200 dark:border-amber-900/50 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-start gap-3">
                       <span className="w-10 h-10 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                        <PauseCircle size={20} />
+                        {isArchived ? <ArchiveRestore size={20} /> : <PauseCircle size={20} />}
                       </span>
                       <div>
                         <p className="font-bold text-sm sm:text-base text-gray-900 dark:text-white">
-                          This group is paused
+                          {isArchived ? 'This group is archived' : 'This group is paused'}
                         </p>
                         <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-                          Admins temporarily paused new posts in this group. Existing posts remain readable.
+                          {isArchived
+                            ? 'Unarchive this group to reopen it to members.'
+                            : 'Admins temporarily paused new posts in this group. Existing posts remain readable.'}
                         </p>
                       </div>
                     </div>
@@ -416,22 +443,13 @@ const GroupDetailPage = () => {
                       <div className="flex items-center gap-2 shrink-0">
                         <button
                           type="button"
-                          onClick={async () => {
-                            try {
-                              await groupsApi.updateGroupLifecycle(
-                                group.id,
-                                'RESUME',
-                                session?.session?.token
-                              );
-                              notify.success('Group resumed!');
-                              invalidateGroupDetail(slug);
-                            } catch (err: any) {
-                              notify.error(err?.message || 'Failed to resume group.');
-                            }
-                          }}
-                          className="px-4 py-2 rounded-xl bg-[#e02f21] hover:bg-[#c92518] text-white text-xs sm:text-sm font-bold cursor-pointer transition"
+                          disabled={isRestoringGroup}
+                          onClick={handleResumeGroup}
+                          className="px-4 py-2 rounded-xl bg-[#e02f21] hover:bg-[#c92518] text-white text-xs sm:text-sm font-bold cursor-pointer transition disabled:opacity-60"
                         >
-                          Resume
+                          {isRestoringGroup
+                            ? isArchived ? 'Unarchiving…' : 'Resuming…'
+                            : isArchived ? 'Unarchive group' : 'Resume'}
                         </button>
                         <button
                           type="button"
@@ -453,7 +471,7 @@ const GroupDetailPage = () => {
                     {/* Left Column: Discussion Posts & Featured Section */}
                     <div className="flex-1 min-w-0 w-full space-y-4">
                       {/* Write Something Card */}
-                      {isMember && !isPaused && (
+                      {isMember && !isPaused && !isArchived && (
                         <CreatePostTrigger
                           onClick={(mode) => {
                             setCreateInitialMode(mode);
@@ -566,12 +584,6 @@ const GroupDetailPage = () => {
                 {activeTab === 'ABOUT' && (
                   <div className="max-w-[700px] mx-auto">
                     <GroupAboutCard group={group} />
-                  </div>
-                )}
-
-                {activeTab === 'MEMBERS' && (
-                  <div className="max-w-[700px] mx-auto">
-                    <GroupMembersTab group={group} />
                   </div>
                 )}
 
