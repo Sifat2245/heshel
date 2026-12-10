@@ -1,12 +1,14 @@
 import { createAuthClient } from 'better-auth/react';
 import { emailOTPClient, twoFactorClient } from 'better-auth/client/plugins';
 import { passkeyClient } from '@better-auth/passkey/client';
-import { useSyncExternalStore } from 'react';
-import { exitDemo, getDemoSession, getDemoSnapshot, isDemoMode, subscribeDemo } from './demo/demo-store';
+import { createContext, useContext } from 'react';
+import { exitDemo, getDemoSession, isDemoMode } from './demo/demo-store';
 
 import { apolloClient } from './graphql/client';
 import { ME_QUERY } from './graphql/queries';
 import { API_BASE_URL } from './env';
+import type { SessionData } from '../features/auth/types/auth.types';
+import type { Notification } from '../features/notifications/types/notification.types';
 
 export const authClient = createAuthClient({
   baseURL: API_BASE_URL,
@@ -30,12 +32,14 @@ export const signOut = async (options?: any) => {
   await authApi.logout();
   return (authClient.signOut as any)(options);
 };
-export const getSession = () => isDemoMode() ? Promise.resolve({ data: getDemoSession() }) : (authClient as any).getSession();
-export const useSession = () => {
-  const liveSession = authClient.useSession();
-  const demo = useSyncExternalStore(subscribeDemo, getDemoSnapshot, () => null);
-  return demo ? { data: getDemoSession(), isPending: false, error: null, refetch: () => {} } : liveSession;
-};
+export const SessionContext = createContext<{
+  data: SessionData | null;
+  isPending: boolean;
+  notifications: Notification[] | null;
+  refetch: () => Promise<void>;
+}>({ data: null, isPending: true, notifications: null, refetch: async () => {} });
+
+export const useSession = () => useContext(SessionContext);
 
 // Custom API Auth Helpers
 export const authApi = {

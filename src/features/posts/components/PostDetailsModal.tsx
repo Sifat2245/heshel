@@ -11,6 +11,7 @@ import LikeButton from "./LikeButton";
 import { usePostLike } from "../model/usePostLike";
 import { useToast } from "../../../context/ToastContext";
 import PostIdentity from "./PostIdentity";
+import PostCaption from "./PostCaption";
 import SharedPostPreview from "./SharedPostPreview";
 import PostPoll from "../../community/components/PostPoll";
 import { useSocial } from "../../community/model/useSocial";
@@ -32,6 +33,7 @@ import {
 interface PostDetailsModalProps {
   post: any;
   isOpen: boolean;
+  focusedCommentId?: string | null;
   onClose: () => void;
   onPostUpdated?: (data?: any) => void;
   onRequireAuth?: () => void;
@@ -134,6 +136,7 @@ const renderCommentContent = (content: string, mentionedUsers: any[] = []) => {
 const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
   post,
   isOpen,
+  focusedCommentId,
   onClose,
   onPostUpdated,
   onRequireAuth,
@@ -219,6 +222,28 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
       fetchComments();
     }
   }, [isOpen, post?.id, session?.session?.token, user?.id]);
+
+  const focusedThread = focusedCommentId && comments.find((comment) =>
+    comment.id === focusedCommentId || comment.replies?.some(
+      (reply: { id: string }) => reply.id === focusedCommentId,
+    ),
+  );
+  const focusedParentId = focusedThread && focusedThread.id !== focusedCommentId
+    ? focusedThread.id
+    : null;
+  const focusedReplyVisible = Boolean(focusedParentId && expandedReplies[focusedParentId]);
+
+  useEffect(() => {
+    if (isOpen && focusedParentId) {
+      setExpandedReplies((current) => ({ ...current, [focusedParentId]: true }));
+    }
+  }, [isOpen, focusedParentId]);
+
+  useEffect(() => {
+    if (isOpen && !loadingComments && focusedCommentId) {
+      document.getElementById(`post-comment-${focusedCommentId}`)?.scrollIntoView({ block: "center" });
+    }
+  }, [isOpen, loadingComments, focusedCommentId, focusedReplyVisible]);
 
   const mentionCandidates = useMemo(() => {
     const seen = new Set<string>();
@@ -510,13 +535,13 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
         setComments((prev) =>
           prev.map((c) => {
             if (c.id === commentId) {
-              return { ...c, content: updated.content };
+              return { ...c, content: updated.content, mentionedUsers: updated.mentionedUsers };
             }
             if (c.replies && c.replies.length > 0) {
               return {
                 ...c,
                 replies: c.replies.map((r: any) =>
-                  r.id === commentId ? { ...r, content: updated.content } : r,
+                  r.id === commentId ? { ...r, content: updated.content, mentionedUsers: updated.mentionedUsers } : r,
                 ),
               };
             }
@@ -625,11 +650,12 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
           )}
 
           {/* Caption */}
-          {post.caption && (
-            <p className="text-sm sm:text-base text-gray-800 dark:text-gray-200 leading-relaxed whitespace-pre-wrap">
-              {post.caption}
-            </p>
-          )}
+          <PostCaption
+            caption={post.caption}
+            mentionedUsers={post.mentionedUsers}
+            taggedUsers={post.taggedUsers}
+            className="text-sm text-gray-800 dark:text-gray-200 whitespace-pre-line"
+          />
 
           {post.postType === "POLL" && (
             <PostPoll
@@ -785,7 +811,11 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                 const commentLikes = comment.likeCount || 0;
 
                 return (
-                  <div key={comment.id} className="relative group">
+                  <div
+                    key={comment.id}
+                    id={`post-comment-${comment.id}`}
+                    className={`relative group ${focusedCommentId === comment.id ? "rounded-xl ring-2 ring-red-300" : ""}`}
+                  >
                     {/* Top Level Comment */}
                     <div className="flex gap-2.5 items-start">
                       <Link to={`/profile/${authorId}`} className="shrink-0">
@@ -959,7 +989,8 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                           return (
                             <div
                               key={reply.id}
-                              className="relative flex gap-2.5 items-start"
+                              id={`post-comment-${reply.id}`}
+                              className={`relative flex gap-2.5 items-start ${focusedCommentId === reply.id ? "rounded-xl ring-2 ring-red-300" : ""}`}
                             >
                               {/* Curved branch to reply avatar */}
                               <div className="absolute -left-6 sm:-left-8 top-3.5 w-4 sm:w-6 h-3 border-b-2 border-gray-200 dark:border-gray-700" />

@@ -149,11 +149,13 @@ export const postsApi = {
           filter: params.filter || undefined,
         },
         fetchPolicy: "network-only",
+        errorPolicy: "none",
         context: signal ? { fetchOptions: { signal } } : undefined,
       });
 
       const feed = data?.feed;
-      const remotePostsList = (feed?.edges || []).map((e: any) => e.node);
+      if (!feed) throw new Error("The server did not return a feed.");
+      const remotePostsList = (feed.edges || []).map((e: any) => e.node);
       const visibleRemote = await visiblePosts(remotePostsList, actorId, token);
 
       const devicePosts = afterCursor
@@ -164,7 +166,7 @@ export const postsApi = {
         matchesPost(p, params)
       );
 
-      const pageInfo = feed?.pageInfo;
+      const pageInfo = feed.pageInfo;
       const nextCursor = pageInfo?.hasNextPage ? pageInfo.endCursor : null;
 
       return {
@@ -172,15 +174,10 @@ export const postsApi = {
         cursor: nextCursor,
       };
     } catch (err) {
-      console.warn("[postsApi.getFeedPage error/offline]:", err);
-      // In offline / demo mode fallback to local device posts
-      const device = afterCursor
-        ? []
-        : await visiblePosts(localPosts(params, actorId), actorId, token);
-      return {
-        posts: device,
-        cursor: null,
-      };
+      if (signal?.aborted) throw err;
+      const posts = afterCursor ? [] : await visiblePosts(localPosts(params, actorId), actorId, token);
+      if (posts.length || isDemoMode()) return { posts, cursor: null };
+      throw err;
     }
   },
 
@@ -266,6 +263,8 @@ export const postsApi = {
           postType: postData.postType,
           audience: postData.audience || "PUBLIC",
           caption: postData.caption || postData.content || null,
+          mentionedUserIds: postData.mentionedUserIds,
+          taggedUserIds: postData.taggedUserIds,
           title: postData.title || null,
           image: postData.image || null,
           images: postData.images || [],
@@ -467,6 +466,8 @@ export const postsApi = {
     postId: string,
     data: {
       caption?: string;
+      mentionedUserIds?: string[];
+      taggedUserIds?: string[];
       title?: string;
       audience?: "PUBLIC" | "FRIENDS" | "ONLY_ME";
       image?: string | null;

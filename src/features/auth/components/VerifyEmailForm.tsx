@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useSearchParams, useNavigate, Link } from "react-router";
-import { authApi, getSession } from "../../../lib/auth-client";
+import { authApi, useSession } from "../../../lib/auth-client";
 import Button from "../../../components/ui/Button";
 import logo from "../../../assets/logo.png";
 import { ArrowLeft, Mail, RefreshCw, CheckCircle2 } from "lucide-react";
@@ -10,6 +10,7 @@ export const VerifyEmailForm: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { notify } = useToast();
+  const { refetch: refreshSession } = useSession();
 
   const emailParam = searchParams.get("email") || "";
   const [email, setEmail] = useState(emailParam);
@@ -116,7 +117,7 @@ export const VerifyEmailForm: React.FC = () => {
         res.message || "Email verified successfully!",
         "Account Verified",
       );
-      await getSession();
+      await refreshSession();
 
       // Seamless redirect after short delay
       setTimeout(() => {

@@ -21,6 +21,8 @@ export type Draft = {
   };
   title: string;
   caption: string;
+  mentionedPeople?: { id: string; name: string; username?: string | null }[];
+  taggedPeople?: { id: string; name: string; username?: string | null }[];
   image: string;
   images?: string[];
   preparationTime: string;

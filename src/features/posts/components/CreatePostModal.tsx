@@ -3,6 +3,8 @@ import { useSession } from "../../../lib/auth-client";
 import Avatar from "../../../components/ui/Avatar";
 import Button from "../../../components/ui/Button";
 import Modal from "../../../components/ui/Modal";
+import PostPeopleFields from "./PostPeopleFields";
+import type { MentionCandidate } from "./CommentMentionInput";
 import postsApi from "../api/posts.api";
 import {
   Globe,
@@ -73,6 +75,8 @@ const CreatePostModal = ({
 
   const [mode, setMode] = useState(initialMode); // 'CASUAL' or 'RECIPE'
   const [caption, setCaption] = useState("");
+  const [mentionedPeople, setMentionedPeople] = useState<MentionCandidate[]>([]);
+  const [taggedPeople, setTaggedPeople] = useState<MentionCandidate[]>([]);
   const [mediaItems, setMediaItems] = useState<
     { id: string; file?: File; previewUrl: string }[]
   >([]);
@@ -96,6 +100,8 @@ const CreatePostModal = ({
     setAudience(postAudience(initialDraft || {}));
     setTitle(initialDraft?.title || "");
     setCaption(initialDraft?.caption || "");
+    setMentionedPeople(initialDraft?.mentionedPeople || []);
+    setTaggedPeople(initialDraft?.taggedPeople || []);
     if (
       initialDraft?.images &&
       Array.isArray(initialDraft.images) &&
@@ -146,6 +152,8 @@ const CreatePostModal = ({
       poll: mode === "POLL" ? poll : undefined,
       title,
       caption,
+      mentionedPeople,
+      taggedPeople,
       image: mediaItems[0]?.previewUrl || "",
       images: mediaItems.map((m) => m.previewUrl),
       preparationTime,
@@ -173,6 +181,8 @@ const CreatePostModal = ({
     poll,
     title,
     caption,
+    mentionedPeople,
+    taggedPeople,
     mediaItems,
     preparationTime,
     servings,
@@ -353,6 +363,8 @@ const CreatePostModal = ({
               ...(!postGroupId ? { audience: postAudience } : {}),
               ...(postMode === "POLL" ? { poll: postPoll } : {}),
               caption: postCaption,
+              mentionedUserIds: mentionedPeople.map((person) => person.id),
+              taggedUserIds: taggedPeople.map((person) => person.id),
               title: postTitle,
               image: primaryImage,
               images: uploadedUrls,
@@ -509,21 +521,18 @@ const CreatePostModal = ({
           </div>
         </div>
 
-        {/* Text Area Caption */}
-        <div>
-          <textarea
-            aria-label="Post caption"
-            rows={mode === "CASUAL" ? 4 : 2}
-            value={caption}
-            onChange={(e) => setCaption(e.target.value)}
-            placeholder={
-              mode === "RECIPE"
-                ? "Share story, secret tips, or flavor profile..."
-                : `What are you cooking today, ${user?.name?.split(" ")[0] || "Chef"}? Share your thoughts...`
-            }
-            className="w-full bg-transparent border-none text-base dark:text-white placeholder:text-gray-400 focus:outline-none resize-none leading-relaxed"
-          />
-        </div>
+        <PostPeopleFields
+          caption={caption}
+          onCaptionChange={setCaption}
+          onMention={(person) => setMentionedPeople((people) =>
+            [...people.filter((item) => item.id !== person.id), person]
+          )}
+          taggedPeople={taggedPeople}
+          onTagsChange={setTaggedPeople}
+          currentUserId={session?.user?.id}
+          rows={mode === "CASUAL" ? 4 : 2}
+          placeholder="Write a caption. Type @ to mention someone."
+        />
 
         {mode === "POLL" && (
           <div className="p-3 bg-amber-50/50 dark:bg-amber-950/20 rounded-xl border border-amber-200 dark:border-amber-800/40 space-y-2">

@@ -1,56 +1,62 @@
-import React, { useState, useEffect } from "react";
-import {
-  useSession,
-  signOut,
-  authApi,
-  getSession,
-} from "../../lib/auth-client";
+import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useQuery } from "@apollo/client";
+import { SessionContext, authApi, signOut } from "../../lib/auth-client";
 import { AuthContext } from "../../context/AuthContext";
+import { APP_VIEWER_QUERY } from "../../lib/graphql/queries";
+import { getDemoSession, getDemoSnapshot, subscribeDemo } from "../../lib/demo/demo-store";
+import type { SessionData, User } from "../../features/auth/types/auth.types";
+import type { Notification } from "../../features/notifications/types/notification.types";
+
+interface AppViewerData {
+  me: User | null;
+  viewerSession: SessionData["session"] | null;
+  notifications: Notification[] | null;
+}
 
 export interface AuthProviderProps {
   children: React.ReactNode;
 }
 
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
-  const { data: rawSession, isPending: sessionLoading, refetch } = useSession();
-  const session = rawSession as any;
-  const [currentUser, setCurrentUser] = useState<any>(session?.user || null);
-  const [checkingAuth, setCheckingAuth] = useState(true);
+  const demo = useSyncExternalStore(subscribeDemo, getDemoSnapshot, () => null);
+  const { data, loading, refetch } = useQuery<AppViewerData>(APP_VIEWER_QUERY, {
+    skip: Boolean(demo),
+    fetchPolicy: "no-cache",
+    context: { fetchOptions: { cache: "no-store" } },
+  });
+  const session = useMemo<SessionData | null>(() => {
+    if (demo) return getDemoSession();
+    if (!data?.me) return null;
+    return { user: data.me, session: data.viewerSession ?? undefined };
+  }, [data?.me, data?.viewerSession, demo]);
+  const sessionLoading = !demo && loading;
+  const [userOverride, setUserOverride] = useState<Partial<User> | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [redirectPath, setRedirectPath] = useState<string | null>(null);
 
-  useEffect(() => {
-    let isMounted = true;
-
-    if (session?.user) {
-      if (isMounted) {
-        setCurrentUser(session.user);
-        setCheckingAuth(false);
-      }
-    } else {
-      // Check /api/v1/auth/me for authenticated cookie or JWT session
-      authApi
-        .getMe()
-        .then((user) => {
-          if (isMounted && user) {
-            setCurrentUser(user);
-          }
-        })
-        .catch(() => {
-          // Unauthenticated visitor
-        })
-        .finally(() => {
-          if (isMounted) {
-            setCheckingAuth(false);
-          }
-        });
+  const refreshViewer = useCallback(async () => {
+    if (demo) return;
+    try {
+      const result = await refetch();
+      if (result.data?.me) setUserOverride(null);
+    } catch {
+      // Keep the last known viewer on transport failures.
     }
+  }, [demo, refetch]);
 
-    return () => {
-      isMounted = false;
+  useEffect(() => {
+    if (demo) return;
+    const refreshIfVisible = () => {
+      if (document.visibilityState === "visible") void refreshViewer();
     };
-  }, [session?.user]);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    window.addEventListener("online", refreshIfVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+      window.removeEventListener("online", refreshIfVisible);
+    };
+  }, [demo, refreshViewer]);
 
   const clearError = () => setAuthError(null);
 
@@ -66,46 +72,36 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         ? emailOrCredentials
         : { email: emailOrCredentials, password };
     const res = await authApi.login(payload);
-    const loggedUser = res?.user || res?.data?.user;
-    if (loggedUser) {
-      setCurrentUser(loggedUser);
-      await getSession();
-      if (refetch) await refetch();
-    }
+    if (res?.user || res?.data?.user) await refreshViewer();
     return res;
   };
 
   const logoutUser = async () => {
     setAuthError(null);
     await signOut();
-    setCurrentUser(null);
+    setUserOverride(null);
     window.location.href = "/login";
   };
 
   const openAuthModal = () => setIsAuthModalOpen(true);
   const closeAuthModal = () => setIsAuthModalOpen(false);
 
-  const refetchUser = async () => {
-    try {
-      const freshUser = await authApi.getMe();
-      if (freshUser) setCurrentUser(freshUser);
-    } catch {
-      // Ignore background refetch failure when unauthenticated
-    }
-    if (refetch) await refetch();
+  const updateUser = (partial: Partial<User>) => {
+    setUserOverride((current) => ({ ...current, ...partial }));
   };
 
-  const updateUser = (partial: any) => {
-    setCurrentUser((prev: any) => (prev ? { ...prev, ...partial } : partial));
-  };
-
-  const resolvedUser = currentUser || session?.user || null;
-  const isLoading = checkingAuth && !resolvedUser;
+  const resolvedUser = session?.user ? { ...session.user, ...userOverride } : null;
+  const sessionState = useMemo(() => ({
+    data: session,
+    isPending: sessionLoading,
+    notifications: demo ? null : data?.notifications ?? null,
+    refetch: refreshViewer,
+  }), [session, sessionLoading, demo, data?.notifications, refreshViewer]);
 
   const authData: any = {
     user: resolvedUser,
     session: session?.session || null,
-    loading: isLoading,
+    loading: sessionLoading,
     sessionLoading,
     authError,
     setAuthError,
@@ -119,12 +115,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     setIsAuthModalOpen,
     openAuthModal,
     closeAuthModal,
-    refetchUser,
+    refetchUser: refreshViewer,
     updateUser,
   };
 
   return (
-    <AuthContext.Provider value={authData}>{children}</AuthContext.Provider>
+    <SessionContext.Provider value={sessionState}>
+      <AuthContext.Provider value={authData}>{children}</AuthContext.Provider>
+    </SessionContext.Provider>
   );
 };
 

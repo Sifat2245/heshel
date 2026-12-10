@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { Link } from "react-router";
 import { useSession } from "../../../lib/auth-client";
 import PostIdentity from "./PostIdentity";
+import PostCaption from "./PostCaption";
 import SharedPostPreview from "./SharedPostPreview";
 import PostPoll from "../../community/components/PostPoll";
 import Avatar from "../../../components/ui/Avatar";
@@ -204,6 +205,8 @@ const PostCard: React.FC<PostCardProps> = ({
   // Save Edit via EditPostModal (Optimistic update)
   const handleSaveEditModal = async (updates: {
     caption?: string;
+    mentionedUserIds?: string[];
+    taggedUserIds?: string[];
     title?: string | null;
     audience?: PostAudience;
     images?: string[];
@@ -266,10 +269,12 @@ const PostCard: React.FC<PostCardProps> = ({
 
     // 2. Persist to API
     try {
-      await postsApi.updatePost(
+      const result = await postsApi.updatePost(
         post.id,
         {
           caption: nextCaption,
+          mentionedUserIds: updates.mentionedUserIds,
+          taggedUserIds: updates.taggedUserIds,
           title: nextTitle || undefined,
           audience: nextAudience,
           images: nextImages,
@@ -284,6 +289,7 @@ const PostCard: React.FC<PostCardProps> = ({
         session?.session?.token,
         user?.id,
       );
+      if (result.data) onUpdatePost?.({ ...updatedPost, ...result.data });
     } catch (err: any) {
       // Rollback on failure
       setCaption(prevPost.caption || "");
@@ -657,12 +663,14 @@ const PostCard: React.FC<PostCardProps> = ({
         </div>
       </div>
 
-      {/* Caption Text */}
-      {caption && (
+      {(caption || Boolean(post.taggedUsers?.length)) && (
         <div className="px-4 pb-3">
-          <p className="text-sm sm:text-base text-gray-800 dark:text-gray-200 whitespace-pre-line leading-relaxed">
-            {caption}
-          </p>
+          <PostCaption
+            caption={caption}
+            mentionedUsers={post.mentionedUsers}
+            taggedUsers={post.taggedUsers}
+            className="text-sm sm:text-base text-gray-800 dark:text-gray-200 whitespace-pre-line leading-relaxed"
+          />
         </div>
       )}
 

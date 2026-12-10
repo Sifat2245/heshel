@@ -11,30 +11,77 @@ export const HEALTH_QUERY = gql`
   }
 `;
 
-export const ME_QUERY = gql`
-  query GetCurrentUser {
-    me {
+const VIEWER_FIELDS = gql`
+  fragment ViewerFields on UserProfile {
+    id
+    name
+    email
+    username
+    image
+    bio
+    coverImage
+    phone
+    role
+    emailVerified
+    preferences {
       id
-      name
-      email
-      username
-      image
-      bio
-      coverImage
-      phone
-      role
-      emailVerified
-      preferences {
-        id
-        theme
-        locale
-        defaultPostAudience
-        highQualityUploads
-        hdrVideo
-        autoplay
-        dataSaver
-      }
+      theme
+      locale
+      defaultPostAudience
+      highQualityUploads
+      hdrVideo
+      autoplay
+      dataSaver
     }
+  }
+`;
+
+const INBOX_NOTIFICATION_FIELDS = gql`
+  fragment InboxNotificationFields on InboxNotification {
+    id
+    userId
+    senderId
+    sender { id name image }
+    actor { id name image }
+    type
+    title
+    message
+    link
+    iconType
+    actionable
+    actionStatus
+    postId
+    commentId
+    groupId
+    invitationId
+    friendshipRequestId
+    actorCount
+    isUnread
+    createdAt
+  }
+`;
+
+export const ME_QUERY = gql`
+  ${VIEWER_FIELDS}
+  query GetCurrentUser {
+    me { ...ViewerFields }
+  }
+`;
+
+export const APP_VIEWER_QUERY = gql`
+  ${VIEWER_FIELDS}
+  ${INBOX_NOTIFICATION_FIELDS}
+  query AppViewer {
+    me { ...ViewerFields }
+    viewerSession { id userId token expiresAt }
+    notifications { ...InboxNotificationFields }
+  }
+`;
+
+export const NOTIFICATIONS_QUERY = gql`
+  ${INBOX_NOTIFICATION_FIELDS}
+  query InboxNotifications {
+    notifications { ...InboxNotificationFields }
   }
 `;
 
@@ -48,6 +95,8 @@ export const POST_FRAGMENT = gql`
     status
     audience
     caption
+    mentionedUsers { id name username }
+    taggedUsers { id name username }
     title
     image
     images

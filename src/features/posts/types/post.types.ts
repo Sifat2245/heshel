@@ -77,6 +77,8 @@ export interface Post {
   isLiked?: boolean;
   isCommentDisabled?: boolean;
   caption?: string | null;
+  mentionedUsers?: { id: string; name: string; username?: string | null }[];
+  taggedUsers?: { id: string; name: string; username?: string | null }[];
   deletedAt?: string | null;
   daysRemaining?: number;
   createdAt: string;
@@ -93,6 +95,8 @@ export interface CreatePostPayload {
   title?: string;
   content?: string;
   caption?: string;
+  mentionedUserIds?: string[];
+  taggedUserIds?: string[];
   postType: PostType | string;
   image?: string | null;
   images?: string[];

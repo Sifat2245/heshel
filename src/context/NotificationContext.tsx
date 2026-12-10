@@ -11,7 +11,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "../lib/auth-client";
 import { useSocket } from "./SocketContext";
 import { useToast } from "./ToastContext";
-import notificationsApi from "../features/notifications/api/notifications.api";
+import notificationsApi, { filterNotifications } from "../features/notifications/api/notifications.api";
+import { isDemoMode } from "../lib/demo/demo-store";
 import { type Notification } from "../features/notifications/types/notification.types";
 import {
   getNotificationPreferences,
@@ -45,8 +46,8 @@ const MAX_POPUPS = 3;
 export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const { data: session } = useSession();
-  const { socket } = useSocket();
+  const { data: session, notifications: initialNotifications } = useSession();
+  const { socket, isConnected } = useSocket();
   const { notify } = useToast();
   const queryClient = useQueryClient();
 
@@ -57,6 +58,8 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
   const [popupQueue, setPopupQueue] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(false);
 
+  const refreshVersion = useRef(0);
+  const hasConnected = useRef(false);
   const timersRef = useRef<Map<string, number>>(new Map());
 
   const clearPopupTimer = useCallback((id: string) => {
@@ -100,48 +103,71 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
     [startPopupTimer],
   );
 
-  const refreshNotifications = useCallback(async () => {
+  const refreshNotifications = useCallback(async (background = false) => {
+    const version = ++refreshVersion.current;
     if (!userId) {
       setNotifications([]);
+      setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!background) setLoading(true);
     try {
-      const list = await notificationsApi.getNotifications(token);
-      setNotifications(list);
+      const list = await notificationsApi.getNotifications();
+      if (version === refreshVersion.current) setNotifications(list);
     } catch (err) {
       console.error("Failed to load notifications:", err);
     } finally {
-      setLoading(false);
+      if (version === refreshVersion.current) setLoading(false);
     }
-  }, [userId, token]);
+  }, [userId]);
 
   useEffect(() => {
-    if (!userId) {
-      setNotifications([]);
-      setPopupQueue([]);
-      return;
-    }
+    setNotifications([]);
+    setPopupQueue([]);
+    setLoading(false);
+    hasConnected.current = false;
+    if (!userId) return;
+    if (isDemoMode()) void refreshNotifications();
 
-    refreshNotifications();
-
-    const onPrefsOrSync = () => {
-      refreshNotifications();
+    const refreshIfVisible = () => {
+      if (document.visibilityState === "visible") void refreshNotifications(true);
     };
-    window.addEventListener("heshel:notification-preferences", onPrefsOrSync);
-    window.addEventListener("heshel:notifications-updated", onPrefsOrSync);
+    window.addEventListener("heshel:notification-preferences", refreshIfVisible);
+    window.addEventListener("heshel:notifications-updated", refreshIfVisible);
 
     const onUnlock = () => unlockNotificationAudio();
     window.addEventListener("pointerdown", onUnlock, { once: true });
     window.addEventListener("keydown", onUnlock, { once: true });
 
     return () => {
-      window.removeEventListener("heshel:notification-preferences", onPrefsOrSync);
-      window.removeEventListener("heshel:notifications-updated", onPrefsOrSync);
+      refreshVersion.current += 1;
+      window.removeEventListener("heshel:notification-preferences", refreshIfVisible);
+      window.removeEventListener("heshel:notifications-updated", refreshIfVisible);
       window.removeEventListener("pointerdown", onUnlock);
       window.removeEventListener("keydown", onUnlock);
     };
   }, [userId, refreshNotifications]);
+
+  useEffect(() => {
+    if (userId && initialNotifications) {
+      refreshVersion.current += 1;
+      setNotifications(filterNotifications(initialNotifications));
+      setLoading(false);
+    }
+  }, [initialNotifications, userId]);
+
+  useEffect(() => {
+    if (!userId || isDemoMode()) return;
+    if (isConnected) {
+      if (hasConnected.current) void refreshNotifications(true);
+      hasConnected.current = true;
+      return;
+    }
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refreshNotifications(true);
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [isConnected, refreshNotifications, userId]);
 
   useEffect(() => {
     if (!socket || !userId) return;
@@ -244,9 +270,10 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
         await notificationsApi.markRead(ids, token);
       } catch (err) {
         console.error("Failed to mark notification read:", err);
+        void refreshNotifications(true);
       }
     },
-    [token],
+    [token, refreshNotifications],
   );
 
   const markAllRead = useCallback(async () => {
@@ -255,8 +282,9 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
       await notificationsApi.markRead([], token, true);
     } catch (err) {
       console.error("Failed to mark all notifications read:", err);
+      void refreshNotifications(true);
     }
-  }, [token]);
+  }, [token, refreshNotifications]);
 
   const respond = useCallback(
     async (id: string, action: "ACCEPT" | "DECLINE" | string) => {

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router";
 import { useSession } from "../../lib/auth-client";
 import { useAuth } from "../../context/AuthContext";
@@ -16,7 +16,9 @@ import {
   useFeedInfiniteQuery,
   useInvalidateFeedQueries,
 } from "../../features/posts/hooks/useFeedQueries";
-import { Utensils, X, RotateCcw } from "lucide-react";
+import { Loader2, Utensils, X, RotateCcw } from "lucide-react";
+
+const PREFETCH_DISTANCE_PX = 1000;
 
 const SocialFeed = () => {
   const { data: session } = useSession();
@@ -25,6 +27,8 @@ const SocialFeed = () => {
   const token = session?.session?.token;
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const scrollContainerRef = useRef<HTMLElement>(null);
+  const feedEndRef = useRef<HTMLDivElement>(null);
 
   // Active filters from query or local state
   const typeParam = searchParams.get("type") || ""; // 'RECIPE', 'CASUAL'
@@ -40,7 +44,9 @@ const SocialFeed = () => {
     data: feedData,
     fetchNextPage,
     hasNextPage,
+    isFetching,
     isFetchingNextPage,
+    isFetchNextPageError,
     isLoading: isFeedLoading,
     isError: isFeedError,
     refetch: refetchFeed,
@@ -54,6 +60,23 @@ const SocialFeed = () => {
     actorId: activeUser?.id,
     token,
   });
+
+  useEffect(() => {
+    const root = scrollContainerRef.current;
+    const feedEnd = feedEndRef.current;
+    if (!root || !feedEnd || !hasNextPage || isFetching || isFeedError) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          void fetchNextPage({ cancelRefetch: false });
+        }
+      },
+      { root, rootMargin: `0px 0px ${PREFETCH_DISTANCE_PX}px 0px` },
+    );
+    observer.observe(feedEnd);
+    return () => observer.disconnect();
+  }, [fetchNextPage, hasNextPage, isFetching, isFeedError]);
 
   const {
     invalidateFeed,
@@ -122,6 +145,7 @@ const SocialFeed = () => {
   return (
     <>
       <FeedLayout
+        scrollContainerRef={scrollContainerRef}
         onOpenCreatePost={() => handleOpenCreateModal("CASUAL")}
         activeCuisine={activeCuisine}
         onSelectCuisine={setActiveCuisine}
@@ -132,7 +156,7 @@ const SocialFeed = () => {
         onResetFilters={handleResetFilters}
       >
         {/* Feed Error Alert */}
-        {isFeedError && (
+        {isFeedError && !isFetchNextPageError && (
           <div
             role="alert"
             className="rounded-2xl border border-red-200 dark:border-red-900 bg-white dark:bg-[#242526] p-4"
@@ -246,7 +270,7 @@ const SocialFeed = () => {
               {index === 3 && <FeedPeopleYouMayKnow />}
             </React.Fragment>
           ))
-        ) : isFeedError ? null : (
+        ) : isFeedError || hasNextPage ? null : (
           <div className="space-y-4">
             <div className="bg-white dark:bg-[#242526] rounded-2xl p-8 sm:p-12 text-center border border-gray-100 dark:border-gray-800 shadow-xs space-y-3">
               <div className="w-16 h-16 rounded-full bg-red-50 dark:bg-red-950/40 text-[#e02f21] flex items-center justify-center mx-auto">
@@ -285,17 +309,28 @@ const SocialFeed = () => {
             <FeedPeopleYouMayKnow />
           </div>
         )}
-        {!isFeedLoading && hasNextPage && (
-          <button
-            type="button"
-            onClick={() => fetchNextPage()}
-            disabled={isFetchingNextPage}
-            className="w-full rounded-xl bg-white dark:bg-[#242526] border border-gray-200 dark:border-gray-700 py-3 text-sm font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-[#3a3b3c] disabled:opacity-60 cursor-pointer"
-          >
-            {isFetchingNextPage ? "Loading more posts…" : "Load more posts"}
-          </button>
+        {hasNextPage && (
+          <div ref={feedEndRef} className="min-h-6 text-center">
+            {isFetchingNextPage ? (
+              <span role="status" className="inline-flex items-center text-gray-500">
+                <Loader2 size={18} className="motion-safe:animate-spin" aria-hidden="true" />
+                <span className="sr-only">Loading more posts</span>
+              </span>
+            ) : isFetchNextPageError && (
+              <div role="alert" className="py-2 text-sm text-gray-600 dark:text-gray-300">
+                <p>More posts couldn’t be loaded.</p>
+                <button
+                  type="button"
+                  onClick={() => void fetchNextPage({ cancelRefetch: false })}
+                  className="mt-1 font-semibold text-[#e02f21] hover:underline"
+                >
+                  Try again
+                </button>
+              </div>
+            )}
+          </div>
         )}
-        {!isFeedLoading && !hasNextPage && posts.length > 0 && (
+        {!isFeedLoading && !isFeedError && !hasNextPage && posts.length > 0 && (
           <p
             role="status"
             className="py-4 text-center text-sm text-gray-500 dark:text-gray-400"

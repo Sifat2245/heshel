@@ -1,4 +1,6 @@
 import apiClient from "../../../lib/api-client";
+import { apolloClient } from "../../../lib/graphql/client";
+import { NOTIFICATIONS_QUERY } from "../../../lib/graphql/queries";
 import { Notification } from "../types/notification.types";
 import {
   isDemoMode,
@@ -11,18 +13,21 @@ import {
   isNotificationTypeEnabled,
 } from "../../../lib/notification-preferences";
 
+export const filterNotifications = (items: Notification[]): Notification[] => {
+  const preferences = getNotificationPreferences();
+  return items.filter((item) => isNotificationTypeEnabled(item.type, preferences));
+};
+
 export const notificationsApi = {
-  getNotifications: async (
-    token: string | null = null,
-  ): Promise<Notification[]> => {
-    const res = await apiClient.get<{ success: boolean; data: Notification[] }>(
-      "/api/user/notifications",
-      { token },
-    );
-    const preferences = getNotificationPreferences();
-    return (res.data || []).filter((item) =>
-      isNotificationTypeEnabled(item.type, preferences),
-    );
+  getNotifications: async (): Promise<Notification[]> => {
+    if (isDemoMode()) return filterNotifications(readDemo().notifications as Notification[]);
+    const { data } = await apolloClient.query<{ notifications: Notification[] }>({
+      query: NOTIFICATIONS_QUERY,
+      fetchPolicy: "no-cache",
+      errorPolicy: "none",
+      context: { fetchOptions: { cache: "no-store" } },
+    });
+    return filterNotifications(data?.notifications ?? []);
   },
 
   markRead: async (

@@ -17,7 +17,11 @@ interface CommentMentionInputProps {
   onSelectMention: (user: MentionCandidate) => void;
   candidates: MentionCandidate[];
   currentUserId?: string;
-  inputRef: React.RefObject<HTMLInputElement | null>;
+  inputRef: React.RefObject<HTMLInputElement | HTMLTextAreaElement | null>;
+  rows?: number;
+  selectionOnly?: boolean;
+  preferUsername?: boolean;
+  label?: string;
   placeholder?: string;
   disabled?: boolean;
 }
@@ -45,6 +49,10 @@ export const CommentMentionInput: React.FC<CommentMentionInputProps> = ({
   inputRef,
   placeholder = "Write a comment...",
   disabled = false,
+  rows,
+  selectionOnly = false,
+  preferUsername = false,
+  label = "Write a comment",
 }) => {
   const [cursorPos, setCursorPos] = useState(0);
   const [activeMention, setActiveMention] = useState<{
@@ -149,16 +157,18 @@ export const CommentMentionInput: React.FC<CommentMentionInputProps> = ({
     if (!activeMention) return;
     const before = value.slice(0, activeMention.startIndex);
     const after = value.slice(activeMention.endIndex);
-    const inserted = `@${person.name} `;
+    const label = (preferUsername && person.username) || person.name;
+    const inserted = `@${label} `;
     const nextValue = `${before}${inserted}${after}`;
     onSelectMention(person);
-    onChange(nextValue);
+    onChange(selectionOnly ? "@" : nextValue);
     setActiveMention(null);
 
     const nextCaret = before.length + inserted.length;
     requestAnimationFrame(() => {
       inputRef.current?.focus();
-      inputRef.current?.setSelectionRange(nextCaret, nextCaret);
+      const position = selectionOnly ? 1 : nextCaret;
+      inputRef.current?.setSelectionRange(position, position);
     });
   };
 
@@ -170,7 +180,7 @@ export const CommentMentionInput: React.FC<CommentMentionInputProps> = ({
 
   const isDropdownOpen = Boolean(activeMention && (suggestions.length > 0 || searching));
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     if (!isDropdownOpen) return;
 
     if (e.key === "ArrowDown") {
@@ -192,12 +202,28 @@ export const CommentMentionInput: React.FC<CommentMentionInputProps> = ({
     }
   };
 
+  const common = {
+    "aria-label": label,
+    disabled,
+    value,
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      onChange(e.target.value);
+      const pos = e.target.selectionStart ?? e.target.value.length;
+      setCursorPos(pos);
+      setActiveMention(getMentionMatch(e.target.value, pos));
+    },
+    onClick: syncSelection,
+    onKeyUp: syncSelection,
+    onKeyDown: handleKeyDown,
+    placeholder,
+  };
+
   return (
     <div ref={containerRef} className="relative flex-1 flex items-center">
       {isDropdownOpen && (
         <div className="absolute bottom-full left-0 right-0 mb-2 bg-white dark:bg-[#242526] rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden z-50 max-h-60 overflow-y-auto">
           <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-gray-400 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
-            <span>Mention someone</span>
+            <span>{selectionOnly ? "Tag someone" : "Mention someone"}</span>
             {searching && <Loader2 size={12} className="animate-spin text-[#e02f21]" />}
           </div>
           {suggestions.length > 0 ? (
@@ -237,24 +263,21 @@ export const CommentMentionInput: React.FC<CommentMentionInputProps> = ({
         </div>
       )}
 
-      <input
-        ref={inputRef}
-        aria-label="Write a comment"
-        type="text"
-        disabled={disabled}
-        value={value}
-        onChange={(e) => {
-          onChange(e.target.value);
-          const pos = e.target.selectionStart ?? e.target.value.length;
-          setCursorPos(pos);
-          setActiveMention(getMentionMatch(e.target.value, pos));
-        }}
-        onClick={syncSelection}
-        onKeyUp={syncSelection}
-        onKeyDown={handleKeyDown}
-        placeholder={placeholder}
-        className="w-full pl-4 pr-11 py-2.5 bg-white dark:bg-[#242526] border border-gray-200 dark:border-gray-700 rounded-full text-sm dark:text-white focus:outline-none focus:border-[#e02f21]"
-      />
+      {rows ? (
+        <textarea
+          {...common}
+          rows={rows}
+          ref={(element) => { inputRef.current = element; }}
+          className="w-full bg-transparent border-none text-base dark:text-white placeholder:text-gray-400 focus:outline-none resize-none leading-relaxed"
+        />
+      ) : (
+        <input
+          {...common}
+          ref={(element) => { inputRef.current = element; }}
+          type="text"
+          className="w-full pl-4 pr-11 py-2.5 bg-white dark:bg-[#242526] border border-gray-200 dark:border-gray-700 rounded-full text-sm dark:text-white focus:outline-none focus:border-[#e02f21]"
+        />
+      )}
       <span className="sr-only" data-cursor={cursorPos} />
     </div>
   );

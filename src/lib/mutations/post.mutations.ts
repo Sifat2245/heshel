@@ -111,6 +111,8 @@ export const UPDATE_COMMENT_MUTATION = gql`
       userId
       parentId
       content
+      mentionedUserIds
+      mentionedUsers { id name image }
       likeCount
       hasLiked
       createdAt

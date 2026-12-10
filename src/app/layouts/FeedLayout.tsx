@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 
 export interface FeedLayoutProps {
   children: React.ReactNode;
+  scrollContainerRef?: React.Ref<HTMLElement>;
   onOpenCreatePost?: () => void;
   activeCuisine?: string;
   onSelectCuisine?: (cuisine: string) => void;
@@ -18,6 +19,7 @@ export interface FeedLayoutProps {
 
 export const FeedLayout: React.FC<FeedLayoutProps> = ({
   children,
+  scrollContainerRef,
   activeCuisine = "",
   onSelectCuisine,
   activeTag = "",
@@ -59,7 +61,10 @@ export const FeedLayout: React.FC<FeedLayoutProps> = ({
         </aside>
 
         {/* Center Scrollable Feed Stream */}
-        <main className="flex-1 min-w-0 min-h-0 h-full overflow-y-auto no-scrollbar py-0 sm:py-5 px-0 sm:px-6">
+        <main
+          ref={scrollContainerRef}
+          className="flex-1 min-w-0 min-h-0 h-full overflow-y-auto no-scrollbar py-0 sm:py-5 px-0 sm:px-6"
+        >
           <div className="max-w-[680px] 2xl:max-w-[720px] mx-auto space-y-2.5 sm:space-y-4">
             {children}
           </div>

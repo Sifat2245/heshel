@@ -40,7 +40,7 @@ export function useFeedInfiniteQuery(params: FeedQueryParams) {
         actorId,
       },
     ],
-    queryFn: ({ pageParam }) =>
+    queryFn: ({ pageParam, signal }) =>
       postsApi.getFeedPage(
         {
           type,
@@ -53,9 +53,13 @@ export function useFeedInfiniteQuery(params: FeedQueryParams) {
         token,
         actorId,
         pageParam,
+        signal,
       ),
     initialPageParam: null as string | null,
-    getNextPageParam: (lastPage) => lastPage?.cursor ?? null,
+    getNextPageParam: (lastPage, _pages, _lastPageParam, pageParams) => {
+      const cursor = lastPage.cursor;
+      return cursor && !pageParams.includes(cursor) ? cursor : null;
+    },
     staleTime: 10 * 60 * 1000, // 10 minutes fresh
     gcTime: 15 * 60 * 1000,    // 15 minutes cache retention
     refetchOnWindowFocus: false,

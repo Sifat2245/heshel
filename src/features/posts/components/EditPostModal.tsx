@@ -3,6 +3,8 @@ import { useSession } from "../../../lib/auth-client";
 import Avatar from "../../../components/ui/Avatar";
 import Button from "../../../components/ui/Button";
 import Modal from "../../../components/ui/Modal";
+import PostPeopleFields from "./PostPeopleFields";
+import type { MentionCandidate } from "./CommentMentionInput";
 import postsApi from "../api/posts.api";
 import {
   Globe,
@@ -41,6 +43,8 @@ interface EditPostModalProps {
   post: any;
   onSave: (updates: {
     caption?: string;
+    mentionedUserIds?: string[];
+    taggedUserIds?: string[];
     title?: string | null;
     audience?: PostAudience;
     images?: string[];
@@ -67,6 +71,8 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({
 
   const [mode, setMode] = useState<"CASUAL" | "RECIPE" | "POLL">("CASUAL");
   const [caption, setCaption] = useState("");
+  const [mentionedPeople, setMentionedPeople] = useState<MentionCandidate[]>([]);
+  const [taggedPeople, setTaggedPeople] = useState<MentionCandidate[]>([]);
   const [audience, setAudience] = useState<PostAudience>("PUBLIC");
   const [isAudienceDropdownOpen, setIsAudienceDropdownOpen] = useState(false);
   const audienceDropdownRef = useRef<HTMLDivElement>(null);
@@ -116,6 +122,8 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({
     setMode(initialMode);
     setAudience(postAudience(post));
     setCaption(post.caption || "");
+    setMentionedPeople(post.mentionedUsers || []);
+    setTaggedPeople(post.taggedUsers || []);
     setTitle(post.title || "");
     setPreparationTime(post.preparationTime ? String(post.preparationTime) : "30");
     setServings(post.servings ? String(post.servings) : "4");
@@ -298,6 +306,8 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({
 
       await onSave({
         caption: caption.trim(),
+        mentionedUserIds: mentionedPeople.map((person) => person.id),
+        taggedUserIds: taggedPeople.map((person) => person.id),
         title: isRecipe ? title.trim() : null,
         audience: !groupId ? audience : undefined,
         images: uploadedUrls,
@@ -438,21 +448,18 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({
           </div>
         </div>
 
-        {/* Text Area Caption */}
-        <div>
-          <textarea
-            aria-label="Post caption"
-            rows={mode === "CASUAL" ? 4 : 2}
-            value={caption}
-            onChange={(e) => setCaption(e.target.value)}
-            placeholder={
-              mode === "RECIPE"
-                ? "Share story, secret tips, or flavor profile..."
-                : `What are you cooking today, ${authorName.split(" ")[0]}? Share your thoughts...`
-            }
-            className="w-full bg-transparent border-none text-base dark:text-white placeholder:text-gray-400 focus:outline-none resize-none leading-relaxed"
-          />
-        </div>
+        <PostPeopleFields
+          caption={caption}
+          onCaptionChange={setCaption}
+          onMention={(person) => setMentionedPeople((people) =>
+            [...people.filter((item) => item.id !== person.id), person]
+          )}
+          taggedPeople={taggedPeople}
+          onTagsChange={setTaggedPeople}
+          currentUserId={session?.user?.id}
+          rows={mode === "CASUAL" ? 4 : 2}
+          placeholder="Write a caption. Type @ to mention someone."
+        />
 
         {/* POLL SPECIFIC FORM FIELDS */}
         {mode === "POLL" && (
