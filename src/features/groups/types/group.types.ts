@@ -34,7 +34,14 @@ export interface PendingGroupPost {
   instructions: string[];
   createdAt: string;
   author: { id: string; name: string; image: string | null };
-  poll?: { question: string; options: { text: string }[] } | null;
+  isEdit: boolean;
+  reviewToken: string;
+  preparationTime?: number | null;
+  servings?: number | null;
+  cuisine?: string | null;
+  mentionedUsers?: { id: string; name: string; image?: string | null }[];
+  taggedUsers?: { id: string; name: string; image?: string | null }[];
+  poll?: { question: string; options: { text: string }[]; multiple?: boolean; expiresAt?: string | null } | null;
 }
 
 export interface PendingGroupPostsPage {
@@ -162,6 +169,7 @@ export interface Group {
   canModerate?: boolean;
   pendingRequestsCount?: number;
   pendingPostsCount?: number;
+  myPendingPostsCount?: number;
   bannedMembersCount?: number;
   pendingGroupReportsCount?: number;
   isBannedFromGroup?: boolean;

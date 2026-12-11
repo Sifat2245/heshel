@@ -3,11 +3,14 @@ import { apolloClient } from "../../../lib/graphql/client";
 import type { Challenge } from "../../community/model/community-domain";
 
 const GROUP_CHALLENGES = gql`
-  query GetGroupChallenges($groupId: ID!) {
-    groupChallenges(groupId: $groupId) {
-      id authorId title description rules createdAt endsAt closed participants
-      people { id name image }
-      entries { userId recipeId recipe { id title image } }
+  query GetGroupChallengePage($groupId: ID!, $filter: GroupChallengeFilter!, $after: ID) {
+    groupChallengePage(groupId: $groupId, filter: $filter, after: $after) {
+      endCursor
+      nodes {
+        id authorId title description rules createdAt endsAt closed participants
+        people { id name image }
+        entries { id userId recipeId recipe { id title image } }
+      }
     }
   }
 `;
@@ -23,7 +26,13 @@ const ACT_ON_GROUP_CHALLENGE = gql`
     actOnGroupChallenge(groupId: $groupId, challengeId: $challengeId, action: $action, recipeId: $recipeId)
   }
 `;
+const REMOVE_GROUP_CHALLENGE_ENTRY = gql`
+  mutation RemoveGroupChallengeEntry($groupId: ID!, $challengeId: ID!, $entryId: ID!) {
+    removeGroupChallengeEntry(groupId: $groupId, challengeId: $challengeId, entryId: $entryId)
+  }
+`;
 
+export type ChallengeFilter = "ALL" | "OPEN" | "CLOSED";
 export type ChallengeAction = "JOIN" | "LEAVE" | "CLOSE" | "REOPEN" | "DELETE" | "SUBMIT_RECIPE";
 type ChallengeInput = Pick<Challenge, "title" | "description" | "rules" | "endsAt">;
 
@@ -35,15 +44,15 @@ function challengeContext(token?: string | null, signal?: AbortSignal) {
 }
 
 export const groupChallengesApi = {
-  async list(groupId: string, token?: string | null, signal?: AbortSignal) {
-    const { data } = await apolloClient.query<{ groupChallenges: Challenge[] }>({
+  async list(groupId: string, filter: ChallengeFilter, after: string | null, token?: string | null, signal?: AbortSignal) {
+    const { data } = await apolloClient.query<{ groupChallengePage: { nodes: Challenge[]; endCursor: string | null } }>({
       query: GROUP_CHALLENGES,
-      variables: { groupId },
+      variables: { groupId, filter, after },
       fetchPolicy: "no-cache",
       errorPolicy: "none",
       context: challengeContext(token, signal),
     });
-    return data.groupChallenges;
+    return data.groupChallengePage;
   },
 
   async save(groupId: string, challengeId: string | undefined, input: ChallengeInput, token?: string | null) {
@@ -58,6 +67,14 @@ export const groupChallengesApi = {
     await apolloClient.mutate({
       mutation: ACT_ON_GROUP_CHALLENGE,
       variables: { groupId, challengeId, action, recipeId },
+      context: challengeContext(token),
+    });
+  },
+
+  async removeEntry(groupId: string, challengeId: string, entryId: string, token?: string | null) {
+    await apolloClient.mutate({
+      mutation: REMOVE_GROUP_CHALLENGE_ENTRY,
+      variables: { groupId, challengeId, entryId },
       context: challengeContext(token),
     });
   },

@@ -24,6 +24,7 @@ const protectedPages: [string, PageLoader][] = [
   ["/groups", () => import("../../pages/group/GroupsPage")],
   ["/groups/create", () => import("../../pages/group/CreateGroupPage")],
   ["/group/:slug", () => import("../../pages/group/GroupDetailPage")],
+  ["/group/:slug/pending-posts", () => import("../../pages/group/GroupDetailPage")],
   ["/group/:slug/manage", () => import("../../pages/group/GroupDetailPage")],
   ["/group/:slug/manage/:manageSection", () => import("../../pages/group/GroupDetailPage")],
   ["/profile", () => import("../../pages/profile/UserProfilePage")],

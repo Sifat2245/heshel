@@ -13,10 +13,11 @@ import {
   Plus,
   ChevronDown,
   Camera,
+  Clock3,
   Loader2,
   ShieldCheck,
 } from "lucide-react";
-import type { GroupManageSection } from "./manage/types";
+import { getManagePath, type GroupManageSection } from "./manage/types";
 import Button from "../../../components/ui/Button";
 import { useToast } from "../../../context/ToastContext";
 import { useAuth } from "../../../context/AuthContext";
@@ -40,6 +41,7 @@ const GroupHeader = ({
   isAdmin,
   canModerate = false,
   pendingManageCount = 0,
+  pendingPostCount = 0,
   onOpenManage,
   search = "",
   onSearch = (_value: string) => {},
@@ -52,6 +54,7 @@ const GroupHeader = ({
   isAdmin: boolean;
   canModerate?: boolean;
   pendingManageCount?: number;
+  pendingPostCount?: number;
   onOpenManage?: (section?: GroupManageSection) => void;
   search?: string;
   onSearch?: (value: string) => void;
@@ -172,6 +175,7 @@ const GroupHeader = ({
     role: member.role,
   }));
   const memberCount = group.membersCount ?? group.members?.length ?? memberList.length;
+  const pendingPostLabel = `${pendingPostCount} pending ${pendingPostCount === 1 ? "post" : "posts"}`;
 
   return (
     <div className="w-full bg-white dark:bg-[#242526] shadow-xs border-b border-gray-200 dark:border-gray-800">
@@ -352,6 +356,22 @@ const GroupHeader = ({
             </button>
           </div>
         </div>
+
+        {pendingPostCount > 0 && (
+          <div className="mt-4 flex w-full items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-900/60 dark:bg-amber-950/30">
+            <span role="status" className="inline-flex items-center gap-2 text-sm font-semibold text-amber-900 dark:text-amber-200">
+              <Clock3 size={17} aria-hidden="true" />
+              {pendingPostLabel}
+            </span>
+            <Link
+              to={canModerate ? getManagePath(group.slug, "PENDING_POSTS") : `/group/${group.slug}/pending-posts`}
+              aria-label="View pending posts"
+              className="shrink-0 rounded-lg bg-white px-4 py-1.5 text-sm font-bold text-amber-900 hover:bg-amber-100 dark:bg-amber-900/50 dark:text-amber-100 dark:hover:bg-amber-900"
+            >
+              View
+            </Link>
+          </div>
+        )}
 
         {/* 3. Navigation Tabs */}
         {(() => {

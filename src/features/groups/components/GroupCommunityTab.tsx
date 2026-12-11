@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useDeferredValue, useEffect, useRef, useState } from "react";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import {
   Trophy,
@@ -32,7 +32,10 @@ import Modal from "../../../components/ui/Modal";
 import Avatar from "../../../components/ui/Avatar";
 import { useToast } from "../../../context/ToastContext";
 import groupsApi from "../api/groups.api";
-import { groupChallengesApi, type ChallengeAction } from "../api/group-challenges.api";
+import { groupChallengesApi, type ChallengeAction, type ChallengeFilter } from "../api/group-challenges.api";
+import { useGroupPostsQuery, useInvalidateGroupQueries } from "../hooks/useGroupQueries";
+import { GROUP_CHALLENGES_QUERY_KEY } from "../hooks/group-query-keys";
+import { uniquePreservingOrder } from "../../posts/model/post-policy";
 
 const freshChallenge = () => ({
   title: "",
@@ -40,11 +43,17 @@ const freshChallenge = () => ({
   rules: "",
   endsAt: "",
 });
+const challengeFilters: ChallengeFilter[] = ["ALL", "OPEN", "CLOSED"];
+const localDeadline = (value: string) => {
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
 export default function GroupCommunityTab({
   group,
   posts,
   isMember,
   token,
+  onRequireAuth,
   onGroupUpdated,
   onCreatePost,
   onCreatePoll,
@@ -53,6 +62,7 @@ export default function GroupCommunityTab({
   posts: any[];
   isMember: boolean;
   token?: string | null;
+  onRequireAuth?: () => void;
   onGroupUpdated?: () => void;
   onCreatePost: () => void;
   onCreatePoll?: () => void;
@@ -61,40 +71,54 @@ export default function GroupCommunityTab({
   const { state: kitchen, update: updateKitchen } = useKitchen();
   const { notify } = useToast();
   const queryClient = useQueryClient();
+  const { updatePostInGroup } = useInvalidateGroupQueries();
   const demo = isDemoMode();
-  const [filter, setFilter] = useState("ALL");
+  const [filter, setFilter] = useState<ChallengeFilter>("ALL");
   const [editing, setEditing] = useState<{
     id?: string;
     title: string;
     description: string;
     rules: string;
     endsAt: string;
+    originalEndsAt?: string | null;
   } | null>(null);
   const [selected, setSelected] = useState<Challenge | null>(null);
   const [operation, setOperation] = useState<"" | "CLOSE" | "REOPEN" | "DELETE">("");
   const [entryChallenge, setEntryChallenge] = useState<Challenge | null>(null);
+  const [recipeSearch, setRecipeSearch] = useState("");
+  const recipeQuerySearch = useDeferredValue(recipeSearch.trim());
+  const [entryToRemove, setEntryToRemove] = useState<{ challengeId: string; entryId: string; title: string } | null>(null);
   const [participants, setParticipants] = useState<Challenge | null>(null);
   const [pollOpen, setPollOpen] = useState(false);
   const [poll, setPoll] = useState(emptyPoll);
   const [policyOpen, setPolicyOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const isSaving = useRef(false);
   const [, tick] = useState(0);
   const effectiveOwnerId = group.ownerId || group.createdById || group.creatorId;
   const role =
     user?.id && user.id === effectiveOwnerId
       ? "ADMIN"
       : group.currentUserRole || group.members?.find((m) => m.userId === user?.id)?.role;
-  const canParticipate = isMember && group.status !== "ARCHIVED";
-  const staff = isMember && ["ADMIN", "MODERATOR"].includes(role);
+  const canParticipate = Boolean(user?.id && isMember && !group.isBannedFromGroup &&
+    (demo || group.myMembershipStatus === "APPROVED") && group.status !== "ARCHIVED");
+  const staff = canParticipate && ["ADMIN", "MODERATOR"].includes(role);
+  const canPublish = canParticipate && group.status !== "PAUSED";
+  const canRead = !group.isBannedFromGroup && (group.status === "ARCHIVED"
+    ? role === "ADMIN"
+    : isMember || (group.privacy === "PUBLIC" && group.discoverability !== "HIDDEN"));
   const policy = (demo ? state.challengeCreators[group.id] : group.challengeCreatorPolicy) || "STAFF";
   const canCreate = canParticipate && (staff || policy === "MEMBERS");
-  const challengeQueryKey = ["groupChallenges", group.id, user?.id];
-  const challengeQuery = useQuery({
-    queryKey: challengeQueryKey,
-    queryFn: ({ signal }) => groupChallengesApi.list(group.id, token, signal),
-    enabled: !demo && Boolean(group.id),
+  const challengeQueryKey = [GROUP_CHALLENGES_QUERY_KEY, group.id, user?.id];
+  const challengeQuery = useInfiniteQuery({
+    queryKey: [...challengeQueryKey, filter],
+    queryFn: ({ signal, pageParam }) => groupChallengesApi.list(group.id, filter, pageParam, token, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.endCursor ?? undefined,
+    enabled: !demo && canRead && Boolean(group.id),
+    refetchInterval: filter === "ALL" ? false : 60_000,
   });
-  const challenges = (demo ? state.challenges[group.id] : challengeQuery.data) || [];
+  const challenges = demo ? state.challenges[group.id] || [] : challengeQuery.data?.pages.flatMap((page) => page.nodes) ?? [];
   const localChallenges = demo ? [] : (state.challenges[group.id] || []).filter(
     (challenge) => challenge.authorId === user?.id,
   );
@@ -102,11 +126,17 @@ export default function GroupCommunityTab({
     (challenge) =>
       filter === "ALL" || (filter === "CLOSED") === challengeEnded(challenge),
   );
-  const mine = posts.filter(
-    (post) =>
-      post.postType === "RECIPE" &&
-      (post.authorId === user?.id || post.author?.id === user?.id),
+  const pollQuery = useGroupPostsQuery(group.id, { type: "POLL" }, token, user?.id, !demo && canRead);
+  const recipeQuery = useGroupPostsQuery(
+    group.id, { type: "RECIPE", authorId: user?.id, search: recipeQuerySearch },
+    token, user?.id, !demo && canParticipate && Boolean(entryChallenge),
   );
+  const pollPosts = demo ? posts.filter((post) => post.postType === "POLL" && post.poll)
+    : uniquePreservingOrder(pollQuery.data?.pages.flatMap((page) => page.posts) ?? []);
+  const localPolls = demo ? state.groupPolls[group.id] || [] : [];
+  const mine = demo ? posts.filter((post) =>
+    post.postType === "RECIPE" && (post.authorId === user?.id || post.author?.id === user?.id))
+    : uniquePreservingOrder(recipeQuery.data?.pages.flatMap((page) => page.posts) ?? []);
   useEffect(() => {
     const timer = window.setInterval(() => tick((n) => n + 1), 60000);
     return () => window.clearInterval(timer);
@@ -171,6 +201,8 @@ export default function GroupCommunityTab({
   const canManage = (challenge: Challenge) =>
     canParticipate && (staff || challenge.authorId === user?.id);
   async function commitChallenge(work: () => Promise<void>) {
+    if (isSaving.current) return false;
+    isSaving.current = true;
     setSaving(true);
     try {
       await work();
@@ -180,6 +212,7 @@ export default function GroupCommunityTab({
       notify.error(error instanceof Error ? error.message : "Couldn’t update this challenge.");
       return false;
     } finally {
+      isSaving.current = false;
       setSaving(false);
     }
   }
@@ -191,29 +224,22 @@ export default function GroupCommunityTab({
     setOperation("");
     setEditing({
       ...challenge,
-      endsAt: challenge.endsAt
-        ? new Date(
-            +new Date(challenge.endsAt) -
-              new Date(challenge.endsAt).getTimezoneOffset() * 60000,
-          )
-            .toISOString()
-            .slice(0, 16)
-        : "",
+      originalEndsAt: challenge.endsAt,
+      endsAt: challenge.endsAt ? localDeadline(challenge.endsAt) : "",
     });
   }
   async function saveChallenge(event: React.FormEvent) {
     event.preventDefault();
     if (!editing || saving) return;
-    const endsAt = editing.endsAt
-      ? new Date(editing.endsAt).toISOString()
-      : undefined;
-    const error = validateChallenge(editing.title, editing.description, endsAt);
+    const keepsDeadline = Boolean(editing.originalEndsAt && editing.endsAt === localDeadline(editing.originalEndsAt));
+    const deadline = editing.endsAt ? new Date(editing.endsAt) : null;
+    const error = validateChallenge(editing.title, editing.description, keepsDeadline ? undefined : deadline?.toString());
     if (error) return notify.error(error);
     const fields = {
       title: editing.title.trim(),
       description: editing.description.trim(),
       rules: editing.rules.trim(),
-      endsAt: endsAt ?? null,
+      endsAt: keepsDeadline ? editing.originalEndsAt : deadline?.toISOString() ?? null,
     };
     if (!demo) {
       const saved = await commitChallenge(() => groupChallengesApi.save(group.id, editing.id, fields, token));
@@ -269,11 +295,11 @@ export default function GroupCommunityTab({
         const current = s.challenges[group.id].find(
           (c) => c.id === challenge.id,
         );
-        if (!current || !isMember || challengeEnded(current))
+        const joined = current?.participants.includes(user.id);
+        if (!current || !isMember || (!joined && challengeEnded(current)))
           throw new Error(
             "This challenge is no longer accepting participants.",
           );
-        const joined = current.participants.includes(user.id);
         current.participants = joined
           ? current.participants.filter((id) => id !== user.id)
           : [...current.participants, user.id];
@@ -370,6 +396,18 @@ export default function GroupCommunityTab({
     setPoll(emptyPoll());
     notify.success("Your poll is ready");
   }
+  if (!demo && !canRead) {
+    return (
+      <section className="kitchen-panel p-6">
+        <h2 className="font-bold text-xl">Community</h2>
+        <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+          {group.isBannedFromGroup || group.status === "ARCHIVED"
+            ? "This community is unavailable."
+            : "Join this group to view its challenges and polls."}
+        </p>
+      </section>
+    );
+  }
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-5">
@@ -387,7 +425,7 @@ export default function GroupCommunityTab({
           )}
         </header>
         <div className="flex flex-wrap gap-2">
-          {["ALL", "OPEN", "CLOSED"].map((value) => (
+          {challengeFilters.map((value) => (
             <button
               type="button"
               key={value}
@@ -441,7 +479,7 @@ export default function GroupCommunityTab({
                 </p>
                 {challenge.endsAt && (
                   <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">
-                    {ended ? "Closed" : "Closes"}{" "}
+                    {challenge.closed ? "Scheduled deadline" : ended ? "Closed" : "Closes"}{" "}
                     {new Date(challenge.endsAt).toLocaleString(undefined, {
                       dateStyle: "medium",
                       timeStyle: "short",
@@ -452,19 +490,22 @@ export default function GroupCommunityTab({
                   <Button
                     icon={joined ? Check : Plus}
                     variant={joined ? "secondary" : "primary"}
-                    disabled={!canParticipate || ended || saving}
+                    disabled={!canParticipate || (!joined && ended) || saving}
                     onClick={() => toggleJoin(challenge)}
                   >
-                    {ended
-                      ? "Challenge closed"
-                      : joined
-                        ? "Joined · leave challenge"
+                    {joined
+                      ? "Leave challenge"
+                      : ended
+                        ? "Challenge closed"
                         : "Join the challenge"}
                   </Button>
                   {joined && !ended && canParticipate && (
                     <Button
                       variant="outline"
-                      onClick={() => setEntryChallenge(challenge)}
+                      onClick={() => {
+                        setRecipeSearch("");
+                        setEntryChallenge(challenge);
+                      }}
                     >
                       {entry ? "Change your entry" : "Add your recipe"}
                     </Button>
@@ -497,33 +538,44 @@ export default function GroupCommunityTab({
                 {challenge.entries.length > 0 && (
                   <div className="grid sm:grid-cols-2 gap-3">
                     {challenge.entries.map((item) => {
-                      const recipe =
+                      const recipe = item.recipe || (demo && (
                         posts.find((p) => p.id === item.recipeId) ||
-                        item.recipe ||
-                        (demo && kitchen.recipes.find((p) => p.id === item.recipeId));
+                        kitchen.recipes.find((p) => p.id === item.recipeId)
+                      ));
+                      const entryId = item.id;
                       return (
                         recipe && (
-                          <Link
-                            key={item.userId}
-                            to={`/post/${recipe.id}`}
-                            className="flex items-center gap-3 rounded-xl border border-gray-200 dark:border-gray-700 p-3 hover:bg-gray-50 dark:hover:bg-gray-800"
-                          >
-                            {recipe.image && (
-                              <img
-                                src={recipe.image}
-                                alt=""
-                                className="w-14 h-14 rounded-lg object-cover shrink-0"
+                          <div key={entryId || item.userId} className="flex items-center gap-2 rounded-xl border border-gray-200 dark:border-gray-700 p-3">
+                            <Link
+                              to={`/post/${recipe.id}`}
+                              className="flex min-w-0 flex-1 items-center gap-3 hover:underline"
+                            >
+                              {recipe.image && (
+                                <img
+                                  src={recipe.image}
+                                  alt=""
+                                  className="w-14 h-14 rounded-lg object-cover shrink-0"
+                                />
+                              )}
+                              <span className="min-w-0">
+                                <span className="block font-semibold text-sm break-words">
+                                  {recipe.title}
+                                </span>
+                                <span className="block text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                  {challenge.people?.find((person) => person.id === item.userId)?.name || recipe.author?.name}
+                                </span>
+                              </span>
+                            </Link>
+                            {staff && !demo && entryId && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                icon={Trash2}
+                                aria-label={`Remove entry ${recipe.title || "Recipe"}`}
+                                onClick={() => setEntryToRemove({ challengeId: challenge.id, entryId, title: recipe.title || "Recipe" })}
                               />
                             )}
-                            <span className="min-w-0">
-                              <span className="block font-semibold text-sm">
-                                {recipe.title}
-                              </span>
-                              <span className="block text-xs text-gray-500 dark:text-gray-400 mt-1">
-                                {challenge.people?.find((person) => person.id === item.userId)?.name || recipe.author?.name}
-                              </span>
-                            </span>
-                          </Link>
+                          </div>
                         )
                       );
                     })}
@@ -544,6 +596,12 @@ export default function GroupCommunityTab({
             <p role="status" className="text-sm">Couldn’t load challenges.</p>
             <Button variant="secondary" size="sm" onClick={() => void challengeQuery.refetch()}>Retry</Button>
           </div>
+        )}
+        {!demo && challengeQuery.hasNextPage && (
+          <Button variant="secondary" size="sm" loading={challengeQuery.isFetchingNextPage}
+            onClick={() => void challengeQuery.fetchNextPage()}>
+            Show more challenges
+          </Button>
         )}
         {!visible.length && (demo || challengeQuery.isSuccess) && (
           <div className="kitchen-panel p-8 text-center">
@@ -588,7 +646,7 @@ export default function GroupCommunityTab({
               <BarChart3 size={20} />
               Community polls
             </h2>
-            {isMember && (
+            {canPublish && (demo || onCreatePoll) && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -606,25 +664,37 @@ export default function GroupCommunityTab({
               </Button>
             )}
           </div>
-          {posts
-            .filter((p) => p.postType === "POLL" && p.poll)
-            .map((pollPost) => (
+          {pollPosts.map((pollPost) => (
               <div className="kitchen-panel p-4" key={pollPost.id}>
                 <PostPoll
                   post={{
                     ...pollPost,
                     group: { ...group, ...(pollPost.group || {}), isMember },
                   }}
+                  onRequireAuth={onRequireAuth}
+                  onUpdatePoll={(next) => updatePostInGroup(group.id, { id: pollPost.id, poll: next })}
                 />
               </div>
             ))}
-          {(state.groupPolls[group.id] || []).map((id) => (
+          {localPolls.map((id) => (
             <div className="kitchen-panel p-4" key={id}>
               <PostPoll post={{ id, poll: state.polls[id], group }} />
             </div>
           ))}
-          {!posts.some((p) => p.postType === "POLL" && p.poll) &&
-            !state.groupPolls[group.id]?.length && (
+          {!demo && pollQuery.isPending && <p role="status" className="text-sm text-gray-500">Loading polls…</p>}
+          {!demo && pollQuery.isError && (
+            <div className="flex items-center gap-3">
+              <p role="status" className="text-sm">Couldn’t load polls.</p>
+              <Button variant="secondary" size="sm" onClick={() => void pollQuery.refetch()}>Retry</Button>
+            </div>
+          )}
+          {!demo && pollQuery.hasNextPage && (
+            <Button variant="secondary" size="sm" loading={pollQuery.isFetchingNextPage}
+              onClick={() => void pollQuery.fetchNextPage()}>
+              Show more polls
+            </Button>
+          )}
+          {!pollPosts.length && !localPolls.length && (demo || pollQuery.isSuccess) && (
               <p className="text-sm text-gray-500 dark:text-gray-400">
                 No polls yet. Start with a question for your group.
               </p>
@@ -643,7 +713,7 @@ export default function GroupCommunityTab({
             ? "Any group member can create a challenge. Admins and moderators can manage every challenge."
             : "Admins and moderators can create and manage challenges."}
         </p>
-        {role === "ADMIN" && (
+        {canParticipate && role === "ADMIN" && (
           <Button
             variant="secondary"
             icon={Settings}
@@ -704,7 +774,7 @@ export default function GroupCommunityTab({
               <span className="text-gray-400 font-normal">(optional)</span>
               <textarea
                 aria-label="Challenge guidelines"
-                maxLength={1000}
+                maxLength={3000}
                 rows={2}
                 value={editing.rules}
                 onChange={(e) =>
@@ -817,7 +887,28 @@ export default function GroupCommunityTab({
           </div>
         </Modal>
       )}
-      {entryChallenge && (
+      {entryToRemove && staff && (
+        <Modal isOpen onClose={() => setEntryToRemove(null)} title="Remove challenge entry?" maxWidth="max-w-md">
+          <div className="space-y-4 p-5">
+            <p className="text-sm text-gray-600 dark:text-gray-300">
+              Remove {entryToRemove.title} from this challenge. Its recipe post will still be available in the group.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setEntryToRemove(null)}>Cancel</Button>
+              <Button variant="danger" loading={saving} onClick={async () => {
+                const removed = await commitChallenge(() =>
+                  groupChallengesApi.removeEntry(group.id, entryToRemove.challengeId, entryToRemove.entryId, token));
+                if (!removed) return;
+                setEntryToRemove(null);
+                notify.success("Challenge entry removed");
+              }}>
+                Remove entry
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {entryChallenge && canParticipate && (
         <Modal
           isOpen
           onClose={() => setEntryChallenge(null)}
@@ -826,6 +917,16 @@ export default function GroupCommunityTab({
           maxWidth="max-w-lg"
         >
           <div className="p-5 space-y-3">
+            {!demo && (
+              <input
+                type="search"
+                aria-label="Search your group recipes"
+                placeholder="Search your recipes"
+                value={recipeSearch}
+                onChange={(event) => setRecipeSearch(event.target.value)}
+                className="kitchen-input w-full"
+              />
+            )}
             {mine.map((recipe) => (
               <button
                 type="button"
@@ -876,25 +977,42 @@ export default function GroupCommunityTab({
                   />
                 )}
                 <span className="font-semibold text-sm">{recipe.title}</span>
+                {entryChallenge.entries.some((item) => item.userId === user?.id && item.recipeId === recipe.id) && (
+                  <span className="ml-auto text-xs text-gray-500 dark:text-gray-400">Current entry</span>
+                )}
               </button>
             ))}
-            {!mine.length && (
+            {!demo && recipeQuery.isPending && <p role="status" className="text-sm text-gray-500">Loading your recipes…</p>}
+            {!demo && recipeQuery.isError && (
+              <div className="flex items-center gap-3">
+                <p role="status" className="text-sm">Couldn’t load your recipes.</p>
+                <Button variant="secondary" size="sm" onClick={() => void recipeQuery.refetch()}>Retry</Button>
+              </div>
+            )}
+            {!demo && recipeQuery.hasNextPage && (
+              <Button variant="secondary" size="sm" loading={recipeQuery.isFetchingNextPage}
+                onClick={() => void recipeQuery.fetchNextPage()}>
+                Show more recipes
+              </Button>
+            )}
+            {!mine.length && (demo || recipeQuery.isSuccess) && (
               <p className="text-sm text-gray-500 dark:text-gray-400 py-5 text-center">
-                Share a recipe in this group first, then add it to the
-                challenge.
+                {recipeQuerySearch ? "No group recipes match your search." : "Your published recipes from this group will appear here."}
               </p>
             )}
-            <Button
-              variant="secondary"
-              className="w-full"
-              icon={Plus}
-              onClick={() => {
-                setEntryChallenge(null);
-                onCreatePost();
-              }}
-            >
-              Write a recipe for the group
-            </Button>
+            {canPublish && (
+              <Button
+                variant="secondary"
+                className="w-full"
+                icon={Plus}
+                onClick={() => {
+                  setEntryChallenge(null);
+                  onCreatePost();
+                }}
+              >
+                Write a recipe for the group
+              </Button>
+            )}
           </div>
         </Modal>
       )}

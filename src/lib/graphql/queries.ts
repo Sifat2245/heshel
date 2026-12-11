@@ -569,6 +569,7 @@ export const GROUP_QUERY = gql`
       canModerate
       pendingRequestsCount
       pendingPostsCount
+      myPendingPostsCount
       createdAt
       members {
         id
@@ -650,9 +651,25 @@ export const GROUP_PENDING_POSTS_QUERY = gql`
     groupPendingPosts(groupId: $groupId, after: $after) {
       endCursor
       nodes {
-        id originalPostId postType title caption image images createdAt ingredients instructions
+        id originalPostId postType title caption image images createdAt ingredients instructions isEdit reviewToken
         author { id name image }
         poll { question options { text } }
+      }
+    }
+  }
+`;
+
+export const MY_PENDING_GROUP_POSTS_QUERY = gql`
+  query GetMyPendingGroupPosts($groupId: ID!, $after: ID) {
+    myPendingGroupPosts(groupId: $groupId, after: $after) {
+      endCursor
+      nodes {
+        id originalPostId postType title caption image images createdAt ingredients instructions
+        isEdit reviewToken preparationTime servings cuisine
+        author { id name image }
+        mentionedUsers { id name image }
+        taggedUsers { id name image }
+        poll { question multiple expiresAt options { text } }
       }
     }
   }

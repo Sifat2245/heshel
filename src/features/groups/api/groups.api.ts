@@ -7,6 +7,7 @@ import {
   GROUP_POST_REPORTS_QUERY,
   GROUP_JOIN_REQUESTS_QUERY,
   GROUP_PENDING_POSTS_QUERY,
+  MY_PENDING_GROUP_POSTS_QUERY,
   GROUP_PENDING_INVITATIONS_QUERY,
   GROUP_INVITE_LINK_QUERY,
   GROUP_INVITE_PREVIEW_QUERY,
@@ -31,6 +32,7 @@ import {
   UPDATE_GROUP_SETTINGS_MUTATION,
   UPDATE_GROUP_LIFECYCLE_MUTATION,
   REVIEW_GROUP_POST_MUTATION,
+  WITHDRAW_PENDING_GROUP_POST_MUTATION,
   SET_GROUP_POST_FEATURED_MUTATION,
   SUBMIT_GROUP_POST_REPORT_MUTATION,
   RESOLVE_GROUP_POST_REPORT_MUTATION,
@@ -130,10 +132,28 @@ export const groupsApi = {
     return data.groupPendingPosts;
   },
 
-  reviewPost: async (groupId: string, postId: string, decision: GroupPostReviewDecision, token?: string | null) => {
+  getMyPendingPosts: async (groupId: string, after: string | null, token?: string | null, signal?: AbortSignal) => {
+    const { data } = await apolloClient.query<{ myPendingGroupPosts: PendingGroupPostsPage }>({
+      query: MY_PENDING_GROUP_POSTS_QUERY,
+      variables: { groupId, after },
+      fetchPolicy: "no-cache",
+      context: { fetchOptions: { signal }, ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}) },
+    });
+    return data.myPendingGroupPosts;
+  },
+
+  reviewPost: async (groupId: string, postId: string, decision: GroupPostReviewDecision, reviewToken: string, token?: string | null) => {
     await apolloClient.mutate({
       mutation: REVIEW_GROUP_POST_MUTATION,
-      variables: { groupId, postId, decision },
+      variables: { groupId, postId, decision, reviewToken },
+      context: token ? { headers: { authorization: `Bearer ${token}` } } : undefined,
+    });
+  },
+
+  withdrawPendingPost: async (groupId: string, postId: string, reviewToken: string, token?: string | null) => {
+    await apolloClient.mutate({
+      mutation: WITHDRAW_PENDING_GROUP_POST_MUTATION,
+      variables: { groupId, postId, reviewToken },
       context: token ? { headers: { authorization: `Bearer ${token}` } } : undefined,
     });
   },

@@ -3,11 +3,11 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { FileClock } from "lucide-react";
 import { Link } from "react-router";
 import Button from "../../../../../components/ui/Button";
-import Avatar from "../../../../../components/ui/Avatar";
+import PendingPostCard from "../../PendingPostCard";
 import { useAuth } from "../../../../../context/AuthContext";
 import { useToast } from "../../../../../context/ToastContext";
 import groupsApi from "../../../api/groups.api";
-import type { Group, GroupPostReviewDecision } from "../../../types/group.types";
+import type { Group, GroupPostReviewDecision, PendingGroupPost } from "../../../types/group.types";
 import { useInvalidateGroupQueries } from "../../../hooks/useGroupQueries";
 import { useInvalidateFeedQueries } from "../../../../posts/hooks/useFeedQueries";
 import type { GroupManageSection } from "../types";
@@ -46,10 +46,10 @@ export const PendingPostsPanel: React.FC<PendingPostsPanelProps> = ({
   });
   const posts = queue.data?.pages.flatMap((page) => page.nodes) ?? [];
 
-  async function review(postId: string, decision: GroupPostReviewDecision) {
-    setReviewing({ postId, decision });
+  async function review(post: PendingGroupPost, decision: GroupPostReviewDecision) {
+    setReviewing({ postId: post.id, decision });
     try {
-      await groupsApi.reviewPost(group.id, postId, decision, token);
+      await groupsApi.reviewPost(group.id, post.id, decision, post.reviewToken, token);
       if (decision === "APPROVE") {
         invalidateGroupPosts(group.id);
         invalidateGroupFeed();
@@ -75,6 +75,11 @@ export const PendingPostsPanel: React.FC<PendingPostsPanelProps> = ({
           <p className="text-xs text-gray-500 dark:text-gray-400">
             {pendingCount} {pendingCount === 1 ? "post" : "posts"} waiting for review
           </p>
+          {Boolean(group.myPendingPostsCount) && (
+            <Link to={`/group/${group.slug}/pending-posts`} className="mt-1 inline-block text-sm font-semibold text-[#e02f21] hover:underline">
+              Your pending posts
+            </Link>
+          )}
         </div>
         {isAdmin && (
           <Button
@@ -117,58 +122,16 @@ export const PendingPostsPanel: React.FC<PendingPostsPanelProps> = ({
             <p className="text-sm text-gray-500">Resume this group to approve and publish posts.</p>
           )}
           {posts.map((post) => (
-            <article key={post.id} className="space-y-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
-              <div className="flex items-center gap-3">
-                <Avatar src={post.author.image} alt="" size="sm" />
-                <div>
-                  <p className="text-sm font-semibold">{post.author.name}</p>
-                  <time dateTime={post.createdAt} className="text-xs text-gray-500 dark:text-gray-400">
-                    {new Date(post.createdAt).toLocaleString()}
-                  </time>
-                </div>
-              </div>
-              {post.title && <h3 className="font-semibold">{post.title}</h3>}
-              {post.caption && <p className="whitespace-pre-wrap break-words text-sm">{post.caption}</p>}
-              {post.postType === "REPOST" && (post.originalPostId ? (
-                <Link to={`/post/${post.originalPostId}`} className="text-sm font-semibold text-[#e02f21] dark:text-red-400">View original post</Link>
-              ) : (
-                <p className="text-sm text-gray-500 dark:text-gray-400">Original post unavailable.</p>
-              ))}
-              {(post.images.length ? post.images : post.image ? [post.image] : []).map((image, index) => (
-                <img key={index} src={image} alt="Submitted post attachment" loading="lazy" className="max-h-80 w-full rounded-lg object-contain" />
-              ))}
-              {post.poll && (
-                <div className="rounded-lg bg-gray-50 p-3 text-sm dark:bg-[#3a3b3c]">
-                  <p className="font-semibold">{post.poll.question}</p>
-                  <ul className="mt-2 list-disc space-y-1 pl-5">
-                    {post.poll.options.map(({ text }, index) => <li key={index}>{text}</li>)}
-                  </ul>
-                </div>
-              )}
-              {(post.ingredients.length > 0 || post.instructions.length > 0) && (
-                <details className="rounded-lg bg-gray-50 p-3 text-sm dark:bg-[#3a3b3c]">
-                  <summary className="cursor-pointer font-semibold">Recipe details</summary>
-                  {post.ingredients.length > 0 && (
-                    <ul aria-label="Ingredients" className="mt-2 list-disc space-y-1 pl-5">
-                      {post.ingredients.map((ingredient, index) => <li key={index}>{ingredient}</li>)}
-                    </ul>
-                  )}
-                  {post.instructions.length > 0 && (
-                    <ol aria-label="Instructions" className="mt-2 list-decimal space-y-1 pl-5">
-                      {post.instructions.map((step, index) => <li key={index}>{step}</li>)}
-                    </ol>
-                  )}
-                </details>
-              )}
+            <PendingPostCard key={post.id} post={post}>
               <div className="flex flex-wrap justify-end gap-2">
-                <Button size="sm" variant="secondary" disabled={Boolean(reviewing)} loading={reviewing?.postId === post.id && reviewing.decision === "REJECT"} onClick={() => void review(post.id, "REJECT")}>
+                <Button size="sm" variant="secondary" disabled={Boolean(reviewing)} loading={reviewing?.postId === post.id && reviewing.decision === "REJECT"} onClick={() => void review(post, "REJECT")}>
                   Decline
                 </Button>
-                <Button size="sm" disabled={Boolean(reviewing) || group.status === "PAUSED"} loading={reviewing?.postId === post.id && reviewing.decision === "APPROVE"} onClick={() => void review(post.id, "APPROVE")}>
+                <Button size="sm" disabled={Boolean(reviewing) || group.status === "PAUSED"} loading={reviewing?.postId === post.id && reviewing.decision === "APPROVE"} onClick={() => void review(post, "APPROVE")}>
                   Approve
                 </Button>
               </div>
-            </article>
+            </PendingPostCard>
           ))}
           {queue.hasNextPage && (
             <Button variant="secondary" size="sm" loading={queue.isFetchingNextPage} onClick={() => void queue.fetchNextPage()}>

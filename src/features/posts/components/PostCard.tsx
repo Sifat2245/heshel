@@ -88,7 +88,7 @@ const PostCard: React.FC<PostCardProps> = ({
   const groupPin = pinContext?.type === "group";
   const isPinned = groupPin ? Boolean(post.groupFeaturedAt) : pinnedIn(post, social.pins, pinContext);
   const [changingFeature, setChangingFeature] = useState(false);
-  const { invalidateGroupPosts } = useInvalidateGroupQueries();
+  const { invalidateGroupPosts, invalidateGroupDetail, invalidateMyPendingPosts } = useInvalidateGroupQueries();
   const canPin =
     pinContext?.type === "profile"
       ? user?.id === (post.authorId || post.author?.id)
@@ -271,11 +271,10 @@ const PostCard: React.FC<PostCardProps> = ({
       poll: nextPoll,
     };
 
-    // 1. Optimistic UI update
-    setCaption(nextCaption);
-    setTitle(nextTitle || "");
-    if (onUpdatePost) {
-      onUpdatePost(updatedPost);
+    if (!post.groupId) {
+      setCaption(nextCaption);
+      setTitle(nextTitle || "");
+      onUpdatePost?.(updatedPost);
     }
 
     // 2. Persist to API
@@ -300,7 +299,16 @@ const PostCard: React.FC<PostCardProps> = ({
         session?.session?.token,
         user?.id,
       );
-      if (result.data) onUpdatePost?.({ ...updatedPost, ...result.data });
+      if (result.data) {
+        setCaption(result.data.caption || "");
+        setTitle(result.data.title || "");
+        onUpdatePost?.({ ...updatedPost, ...result.data });
+        if (result.data.hasPendingEdit && post.groupId) {
+          invalidateGroupDetail(post.group?.slug);
+          void invalidateMyPendingPosts(post.groupId);
+          notify.info("Your edit was submitted for approval.");
+        }
+      }
     } catch (err: any) {
       // Rollback on failure
       setCaption(prevPost.caption || "");

@@ -49,6 +49,7 @@ export type Challenge = {
   participants: string[];
   people?: { id: string; name: string; image?: string | null }[];
   entries: {
+    id?: string;
     userId: string;
     recipeId: string;
     recipe?: { id: string; title?: string | null; image?: string | null };

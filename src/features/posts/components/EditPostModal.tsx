@@ -6,6 +6,7 @@ import Modal from "../../../components/ui/Modal";
 import PostPeopleFields from "./PostPeopleFields";
 import type { MentionCandidate } from "./CommentMentionInput";
 import postsApi from "../api/posts.api";
+import { recipeStep } from "../../kitchen/model/recipe-utils";
 import {
   Globe,
   Lock,
@@ -125,20 +126,14 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({
     setMentionedPeople(post.mentionedUsers || []);
     setTaggedPeople(post.taggedUsers || []);
     setTitle(post.title || "");
-    setPreparationTime(post.preparationTime ? String(post.preparationTime) : "30");
+    setPreparationTime(post.preparationTime != null ? String(post.preparationTime) : "30");
     setServings(post.servings ? String(post.servings) : "4");
     setCuisine(post.cuisine || "Bangladeshi");
     setIngredients(Array.isArray(post.ingredients) ? [...post.ingredients] : []);
 
     // Format instructions
     if (Array.isArray(post.instructions) && post.instructions.length > 0) {
-      setInstructions(
-        post.instructions.map((step: any) =>
-          typeof step === "string"
-            ? { title: "", details: step }
-            : { title: step.title || "", details: step.details || "" }
-        )
-      );
+      setInstructions(post.instructions.map((step) => recipeStep(step)));
     } else {
       setInstructions([{ title: "", details: "" }]);
     }
@@ -242,7 +237,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({
       if (isPoll) {
         const error = validatePoll(poll.question, poll.options);
         if (error) throw new Error(error);
-        if (poll.expiresAt && +new Date(poll.expiresAt) <= Date.now()) {
+        if (poll.expiresAt && poll.expiresAt !== post.poll?.expiresAt && +new Date(poll.expiresAt) <= Date.now()) {
           throw new Error("Choose a future closing time.");
         }
       }

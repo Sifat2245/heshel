@@ -15,6 +15,7 @@ export const UPDATE_POST_MUTATION = gql`
   mutation UpdatePost($id: ID!, $input: UpdatePostInput!) {
     updatePost(id: $id, input: $input) {
       ...PostFields
+      hasPendingEdit
     }
   }
 `;

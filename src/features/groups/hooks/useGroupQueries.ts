@@ -4,8 +4,8 @@ import postsApi from "../../posts/api/posts.api";
 import type { Post } from "../../posts/types/post.types";
 import type { Group } from "../types/group.types";
 
-import { GROUPS_LIST_QUERY_KEY, GROUP_FEED_POSTS_QUERY_KEY, GROUP_DETAIL_QUERY_KEY } from "./group-query-keys";
-export const GROUP_POSTS_QUERY_KEY = "groupPosts";
+import { GROUPS_LIST_QUERY_KEY, GROUP_FEED_POSTS_QUERY_KEY, GROUP_DETAIL_QUERY_KEY, GROUP_CHALLENGES_QUERY_KEY, GROUP_POSTS_QUERY_KEY, MY_PENDING_GROUP_POSTS_QUERY_KEY } from "./group-query-keys";
+export { GROUP_POSTS_QUERY_KEY } from "./group-query-keys";
 
 const CACHE_PREFIX = "rb_group_cache_v2:";
 const CACHE_TTL_MS = 15 * 60 * 1000;
@@ -177,10 +177,15 @@ export function useGroupDetailQuery(
   token?: string | null,
   userId?: string,
   memberLimit = 100,
+  watchPendingPosts = false,
 ) {
   const scope = userId || "anonymous";
   const cacheKey = slug ? `detail:${scope}:${slug}:${memberLimit}` : "";
   const cached = cacheKey ? readGroupCache<any>(cacheKey) : undefined;
+  const tracksPendingPosts = (group?: Group | null) => Boolean(
+    userId && !group?.isBannedFromGroup && (group?.isMember || group?.canModerate) &&
+    (group.requiresPostApproval || group.myPendingPostsCount || group.pendingPostsCount),
+  );
 
   return useQuery({
     queryKey: [GROUP_DETAIL_QUERY_KEY, scope, slug, memberLimit],
@@ -196,7 +201,8 @@ export function useGroupDetailQuery(
     staleTime: 10 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
     placeholderData: (previousData) => previousData,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: ({ state: { data } }) => tracksPendingPosts(data) ? "always" : false,
+    refetchInterval: ({ state: { data } }) => watchPendingPosts && tracksPendingPosts(data) ? 30_000 : false,
   });
 }
 
@@ -257,6 +263,10 @@ export function useInvalidateGroupQueries() {
         queryClient.invalidateQueries({ queryKey: [GROUP_POSTS_QUERY_KEY] });
       }
     },
+    invalidateGroupChallenges: (groupId: string) =>
+      queryClient.invalidateQueries({ queryKey: [GROUP_CHALLENGES_QUERY_KEY, groupId] }),
+    invalidateMyPendingPosts: (groupId: string) =>
+      queryClient.invalidateQueries({ queryKey: [MY_PENDING_GROUP_POSTS_QUERY_KEY, groupId] }),
     updateGroupMembershipInCache: (groupId: string, isMember: boolean, isPending = false) => {
       const nextStatus = isMember ? "APPROVED" : isPending ? "PENDING" : "NONE";
       // Update in groupsList queries

@@ -97,7 +97,7 @@ function localPosts(params: PostFilterParams, actorId?: string) {
 export const postsApi = {
   getGroupPostPage: async (
     groupId: string,
-    params: { featured?: boolean; search?: string; sort?: "NEWEST" | "MOST_LIKED"; type?: string },
+    params: { featured?: boolean; search?: string; sort?: "NEWEST" | "MOST_LIKED"; type?: string; authorId?: string },
     after: string | null,
     token?: string | null,
     signal?: AbortSignal,
@@ -106,7 +106,7 @@ export const postsApi = {
       query: FEED_QUERY,
       variables: {
         first: 12, after, groupId, groupFeatured: params.featured, groupSort: params.sort,
-        search: params.search || undefined, type: params.type,
+        search: params.search || undefined, type: params.type, authorId: params.authorId,
       },
       fetchPolicy: "no-cache",
       errorPolicy: "none",
@@ -522,6 +522,7 @@ export const postsApi = {
   updatePost: async (
     postId: string,
     data: {
+      reviewToken?: string;
       caption?: string;
       mentionedUserIds?: string[];
       taggedUserIds?: string[];
@@ -551,7 +552,12 @@ export const postsApi = {
 
     const res = await apolloClient.mutate({
       mutation: UPDATE_POST_MUTATION,
-      variables: { id: postId, input: data },
+      variables: { id: postId, input: {
+        ...data,
+        instructions: Array.isArray(data.instructions)
+          ? data.instructions.map((step) => typeof step === "string" ? step : JSON.stringify(step))
+          : data.instructions,
+      } },
     });
 
     return { success: true, data: res.data?.updatePost };

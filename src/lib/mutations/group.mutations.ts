@@ -234,8 +234,14 @@ export const UPDATE_GROUP_LIFECYCLE_MUTATION = gql`
 `;
 
 export const REVIEW_GROUP_POST_MUTATION = gql`
-  mutation ReviewGroupPost($groupId: ID!, $postId: ID!, $decision: GroupPostReviewDecision!) {
-    reviewGroupPost(groupId: $groupId, postId: $postId, decision: $decision)
+  mutation ReviewGroupPost($groupId: ID!, $postId: ID!, $decision: GroupPostReviewDecision!, $reviewToken: String) {
+    reviewGroupPost(groupId: $groupId, postId: $postId, decision: $decision, reviewToken: $reviewToken)
+  }
+`;
+
+export const WITHDRAW_PENDING_GROUP_POST_MUTATION = gql`
+  mutation WithdrawPendingGroupPost($groupId: ID!, $postId: ID!, $reviewToken: String!) {
+    withdrawPendingGroupPost(groupId: $groupId, postId: $postId, reviewToken: $reviewToken)
   }
 `;
 

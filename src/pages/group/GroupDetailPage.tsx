@@ -3,6 +3,7 @@ import { useParams, Link, useLocation, useNavigate, useMatch, useSearchParams } 
 import { useSession } from '../../lib/auth-client';
 import SocialHeader from '../../widgets/navbar/SocialHeader';
 import GroupHeader from '../../features/groups/components/GroupHeader';
+import MyPendingGroupPosts from '../../features/groups/components/MyPendingGroupPosts';
 import GroupInviteBanner from '../../features/groups/components/GroupInviteBanner';
 import GroupJoinRulesModal from '../../features/groups/components/GroupJoinRulesModal';
 import type { GroupInvitePreview, GroupRulesAcceptance } from '../../features/groups/types/group.types';
@@ -12,6 +13,7 @@ import { resolveGroup } from '../../features/community/model/community-domain';
 import GroupMembersTab from '../../features/groups/components/GroupMembersTab';
 import GroupSettingsTab from '../../features/groups/components/GroupSettingsTab';
 import GroupCommunityTab from '../../features/groups/components/GroupCommunityTab';
+import { isDemoMode } from '../../lib/demo/demo-store';
 import GroupManageSidebar from '../../features/groups/components/manage/GroupManageSidebar';
 import GroupMobileManageHub from '../../features/groups/components/manage/GroupMobileManageHub';
 import GroupManageView from '../../features/groups/components/manage/GroupManageView';
@@ -36,6 +38,7 @@ import {
 } from '../../features/groups/hooks/useGroupQueries';
 import { useInvalidateFeedQueries } from '../../features/posts/hooks/useFeedQueries';
 import { useToast } from '../../context/ToastContext';
+import { useSocket } from '../../context/SocketContext';
 import ImageViewer from '../../components/ui/ImageViewer';
 import { ArchiveRestore, Utensils, Image as ImageIcon, PauseCircle } from 'lucide-react';
 
@@ -45,9 +48,11 @@ const GroupDetailPage = () => {
     manageSection?: string;
   }>();
   const isManageRoute = Boolean(useMatch('/group/:slug/manage/*'));
+  const isPendingPostsRoute = Boolean(useMatch('/group/:slug/pending-posts'));
   const [searchParams, setSearchParams] = useSearchParams();
   const inviteToken = searchParams.get('invite') || '';
   const { data: session } = useSession();
+  const { isConnected } = useSocket();
   const navigate = useNavigate();
   const location = useLocation();
   const { state: social, user } = useSocial();
@@ -129,11 +134,13 @@ const GroupDetailPage = () => {
     data: baseGroup = null,
     refetch: refetchGroup,
     isLoading: loadingGroup,
+    isPlaceholderData: isPreviousGroup,
   } = useGroupDetailQuery(
     slug,
     session?.session?.token,
     user?.id,
     needsRoster ? 100 : 6,
+    !isManageRoute && !isConnected && !isDemoMode(),
   );
 
   const group = baseGroup ? resolveGroup(baseGroup, social.members[baseGroup.id], user?.id) : null;
@@ -148,7 +155,8 @@ const GroupDetailPage = () => {
     { featured, search: inPostTabs ? postSearch : '', sort: inPostTabs && !featured ? sort : 'NEWEST' },
     session?.session?.token,
     user?.id,
-    !baseGroup?.isBannedFromGroup && (manageSection === 'HOME' || manageSection === 'MOBILE_HUB') && (inPostTabs || activeTab === 'COMMUNITY'),
+    !isPendingPostsRoute && !baseGroup?.isBannedFromGroup && (manageSection === 'HOME' || manageSection === 'MOBILE_HUB') &&
+      (inPostTabs || (activeTab === 'COMMUNITY' && isDemoMode())),
   );
   const posts = uniquePreservingOrder(postData?.pages.flatMap((page) => page.posts) ?? []);
   const canAutoPage = inPostTabs && hasNextPage && !fetchingPosts && !postError && (manageSection === 'HOME' || manageSection === 'MOBILE_HUB');
@@ -166,6 +174,7 @@ const GroupDetailPage = () => {
   const {
     invalidateGroupDetail,
     invalidateGroupPosts,
+    invalidateGroupChallenges,
     invalidateGroupFeed,
     invalidateAllGroups,
     updateGroupMembershipInCache,
@@ -196,6 +205,7 @@ const GroupDetailPage = () => {
         notify.info(isPending ? `Cancelled request to join ${group.name}` : `Left ${group.name}`);
         invalidateGroupDetail(slug);
         invalidateGroupPosts(group.id);
+        void invalidateGroupChallenges(group.id);
         invalidateGroupFeed();
         invalidateAllGroups();
         invalidateFeed();
@@ -237,6 +247,7 @@ const GroupDetailPage = () => {
   const refreshMembership = (groupId: string) => {
     invalidateGroupDetail(slug);
     invalidateGroupPosts(groupId);
+    void invalidateGroupChallenges(groupId);
     invalidateGroupFeed();
     invalidateAllGroups();
     invalidateFeed();
@@ -398,6 +409,9 @@ const GroupDetailPage = () => {
     manageCounts.memberRequests +
     manageCounts.pendingPosts +
     manageCounts.reportedContent;
+  const pendingPostCount = user && !isPreviousGroup && (isMember || canModerate)
+    ? canModerate ? manageCounts.pendingPosts : group.myPendingPostsCount ?? 0
+    : 0;
   const groupPosts = group.isBannedFromGroup ? [] : posts;
   const visiblePosts = featured ? groupPosts.filter((post) => post.groupFeaturedAt) : groupPosts;
 
@@ -423,7 +437,9 @@ const GroupDetailPage = () => {
           ref={mainScrollRef}
           className="flex-1 min-w-0 min-h-0 h-full overflow-y-auto no-scrollbar w-full"
         >
-          {canModerate && manageSection === 'MOBILE_HUB' ? (
+          {isPendingPostsRoute && user ? (
+            <MyPendingGroupPosts key={group.id} group={group} userId={user.id} token={session?.session?.token} />
+          ) : canModerate && manageSection === 'MOBILE_HUB' ? (
             <>
               <div className="lg:hidden">
                 <GroupMobileManageHub
@@ -478,6 +494,7 @@ const GroupDetailPage = () => {
                 isAdmin={isAdmin}
                 canModerate={canModerate}
                 pendingManageCount={pendingManageCount}
+                pendingPostCount={pendingPostCount}
                 onOpenManage={(sec = 'MOBILE_HUB') => navigateToManageSection(sec)}
                 search={search}
                 onSearch={(value) => { setSearch(value); setActiveTab('DISCUSSION'); }}
@@ -653,6 +670,7 @@ const GroupDetailPage = () => {
               posts={groupPosts}
               isMember={isMember}
               token={session?.session?.token}
+              onRequireAuth={requireAuth}
               onGroupUpdated={() => invalidateGroupDetail(slug)}
               onCreatePost={() => {
                 setCreateInitialMode('RECIPE');

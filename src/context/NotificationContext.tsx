@@ -22,7 +22,8 @@ import {
   playNotificationSound,
   unlockNotificationAudio,
 } from "../lib/notification-sound";
-import { GROUPS_LIST_QUERY_KEY, GROUP_DETAIL_QUERY_KEY, GROUP_FEED_POSTS_QUERY_KEY } from "../features/groups/hooks/group-query-keys";
+import { GROUPS_LIST_QUERY_KEY, GROUP_DETAIL_QUERY_KEY, GROUP_FEED_POSTS_QUERY_KEY, GROUP_POSTS_QUERY_KEY, MY_PENDING_GROUP_POSTS_QUERY_KEY } from "../features/groups/hooks/group-query-keys";
+import type { Group } from "../features/groups/types/group.types";
 import { FRIEND_REQUESTS_QUERY_KEY } from "../features/friends/hooks/useFriendsQueries";
 
 interface NotificationContextValue {
@@ -173,8 +174,24 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     if (!socket || !userId) return;
 
+    const refreshGroupPostReview = (groupId: string) => {
+      void queryClient.invalidateQueries({
+        predicate: ({ queryKey, state }) =>
+          queryKey[0] === GROUP_DETAIL_QUERY_KEY && queryKey[1] === userId &&
+          (state.data as Group | undefined)?.id === groupId,
+      });
+      void queryClient.invalidateQueries({ queryKey: ["groupPendingPosts", groupId, userId] });
+      void queryClient.invalidateQueries({ queryKey: [MY_PENDING_GROUP_POSTS_QUERY_KEY, groupId, userId] });
+    };
+
     const handleNew = (incoming: Notification) => {
       if (!incoming?.id) return;
+      if (incoming.groupId && (incoming.type === "GROUP_POST_REVIEW" || incoming.type === "SYSTEM")) {
+        refreshGroupPostReview(incoming.groupId);
+        if (incoming.type === "SYSTEM") {
+          void queryClient.invalidateQueries({ queryKey: [GROUP_POSTS_QUERY_KEY, incoming.groupId] });
+        }
+      }
       const prefs = getNotificationPreferences();
       if (!isNotificationTypeEnabled(incoming.type, prefs)) return;
 
@@ -227,8 +244,9 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
       );
     };
 
-    const handleDismissed = (payload: { id?: string }) => {
+    const handleDismissed = (payload: { id?: string; groupId?: string }) => {
       if (!payload?.id) return;
+      if (payload.groupId) refreshGroupPostReview(payload.groupId);
       setNotifications((prev) => prev.filter((item) => item.id !== payload.id));
       dismissPopup(payload.id);
     };
