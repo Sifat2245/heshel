@@ -31,7 +31,7 @@ const NotificationsPage = () => {
 
   const filteredNotifications = notifications.filter((n) => {
     if (filter === 'UNREAD') return n.isUnread;
-    if (filter === 'INVITES') return n.type === 'GROUP_INVITE';
+    if (filter === 'INVITES') return n.type === 'GROUP_INVITE' || n.type === 'GROUP_LEADERSHIP_INVITE';
     return true;
   });
 

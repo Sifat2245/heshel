@@ -121,36 +121,30 @@ export const SearchResultsPage: React.FC = () => {
 
   // Group Join / Leave Action (optimistically cached in React Query)
   const handleToggleGroupJoin = async (group: GroupSearchResult) => {
-    setPendingGroupIds((prev) => new Set(prev).add(group.id));
     const wasMember = group.isMember;
     const isPending = group.membershipStatus === "PENDING";
-
+    if (!wasMember && !isPending) {
+      const pathname = `/group/${group.slug}?join=1`;
+      navigate(session?.user ? pathname : "/login", session?.user ? undefined : { state: { from: { pathname } } });
+      return;
+    }
+    setPendingGroupIds((prev) => new Set(prev).add(group.id));
     updateGroupInSearch(group.id, (g) => ({
       ...g,
-      isMember: !(wasMember || isPending),
-      membersCount: wasMember ? Math.max(0, g.membersCount - 1) : g.membersCount + 1,
+      isMember: false,
+      membershipStatus: "NONE",
+      membersCount: wasMember ? Math.max(0, g.membersCount - 1) : g.membersCount,
     }));
 
     try {
-      if (wasMember || isPending) {
-        await groupsApi.leaveGroup(group.id, token);
-      } else {
-        const res = await groupsApi.joinGroup(group.id, token);
-        if (res?.isApproved === false) {
-          updateGroupInSearch(group.id, (g) => ({
-            ...g,
-            isMember: false,
-            membershipStatus: "PENDING",
-            membersCount: group.membersCount,
-          }));
-        }
-      }
+      await groupsApi.leaveGroup(group.id, token);
     } catch (err) {
       console.warn("Failed to toggle group membership:", err);
       updateGroupInSearch(group.id, (g) => ({
         ...g,
         isMember: wasMember,
-        membersCount: wasMember ? g.membersCount + 1 : Math.max(0, g.membersCount - 1),
+        membershipStatus: group.membershipStatus,
+        membersCount: group.membersCount,
       }));
     } finally {
       setPendingGroupIds((prev) => {

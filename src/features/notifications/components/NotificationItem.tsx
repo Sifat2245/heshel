@@ -38,6 +38,9 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
   ) => {
     e.stopPropagation();
     if (!onAction || busyAction) return;
+    if (notification.type === "GROUP_INVITE" && action === "ACCEPT" && notification.link?.includes("?join=1")) {
+      return activate();
+    }
     setBusyAction(action);
     try {
       await onAction(notification.id, action);
@@ -103,7 +106,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
               {busyAction === "ACCEPT" && (
                 <Loader2 size={14} className="animate-spin" />
               )}
-              Accept
+              {notification.type === "GROUP_INVITE" && notification.link?.includes("?join=1") ? "Review invitation" : "Accept"}
             </button>
             <button
               type="button"

@@ -26,17 +26,17 @@ import defaultUserAvatar from "../../../assets/user-image.png";
 export type GroupMemberAction = "ADMIN" | "MODERATOR" | "MEMBER" | "REMOVE";
 
 const actionLabels: Record<GroupMemberAction, string> = {
-  ADMIN: "Make admin",
-  MODERATOR: "Make moderator",
+  ADMIN: "Invite as admin",
+  MODERATOR: "Invite as moderator",
   MEMBER: "Make regular member",
   REMOVE: "Remove from group",
 };
 
 const actionExplanations: Record<GroupMemberAction, string> = {
   ADMIN:
-    "Admins have full control over group settings, member approvals, posts, and roles.",
+    "They’ll receive an invitation. If they accept, they can manage group settings, member approvals, posts, and roles.",
   MODERATOR:
-    "Moderators can review posts, manage discussions, and remove regular members.",
+    "They’ll receive an invitation. If they accept, they can review posts, manage discussions, and remove regular members.",
   MEMBER:
     "This person will remain a regular member without management permissions.",
   REMOVE:
@@ -179,7 +179,8 @@ export default function GroupMembersTab({
   const [isInviteOpen, setIsInviteOpen] = useState(false);
 
   const creatorId = group.createdById || group.createdBy?.id || group.creatorId;
-  const isCreator = Boolean(user?.id && user.id === creatorId);
+  const ownerId = group.ownerId || creatorId;
+  const isOwner = Boolean(user?.id && user.id === ownerId);
   const demo = isDemoMode();
   const previewMembers = group.members || [];
 
@@ -209,10 +210,10 @@ export default function GroupMembersTab({
   const myMemberRecord = previewMembers.find(
     (m: any) => m.userId === user?.id || m.user?.id === user?.id
   );
-  const viewerRole = isCreator
+  const viewerRole = isOwner
     ? "ADMIN"
     : group.currentUserRole || myMemberRecord?.role || "MEMBER";
-  const isAdmin = isCreator || viewerRole === "ADMIN";
+  const isAdmin = isOwner || viewerRole === "ADMIN";
   const isModerator = viewerRole === "MODERATOR";
 
   const visibleMembers = !demo ? members : members.filter((member: any) => {
@@ -237,14 +238,15 @@ export default function GroupMembersTab({
 
   // Determine possible actions on a target member
   function getAvailableActions(target: any): GroupMemberAction[] {
-    if (!target || !user) return [];
+    if (!target || !user || group.status === "ARCHIVED") return [];
     const targetUserId = target.userId || target.user?.id;
     if (targetUserId === user.id) return []; // Cannot manage own role here
-    if (targetUserId === creatorId) return []; // Cannot touch group creator
+    if (targetUserId === ownerId) return [];
 
     const targetRole = target.role || "MEMBER";
 
     if (isAdmin) {
+      if (targetRole === "ADMIN" && !isOwner) return [];
       const actions: GroupMemberAction[] = [];
       if (targetRole !== "ADMIN") actions.push("ADMIN");
       if (targetRole !== "MODERATOR") actions.push("MODERATOR");
@@ -275,16 +277,13 @@ export default function GroupMembersTab({
         await groupsApi.removeMember(group.id, targetMemberId);
         removeMemberFromGroup(group.id, targetMemberId);
         notify.success(`${targetName} removed from group.`);
+      } else if (action === "MEMBER") {
+        await groupsApi.updateMemberRole(group.id, targetMemberId, "MEMBER");
+        updateMemberRoleInGroup(group.id, targetMemberId, "MEMBER");
+        notify.success(`${targetName} is now a regular member.`);
       } else {
-        await groupsApi.updateMemberRole(group.id, targetMemberId, action);
-        updateMemberRoleInGroup(group.id, targetMemberId, action);
-        notify.success(
-          action === "ADMIN"
-            ? `${targetName} is now an Admin.`
-            : action === "MODERATOR"
-              ? `${targetName} is now a Moderator.`
-              : `${targetName} is now a regular Member.`
-        );
+        await groupsApi.inviteLeadership(group.id, selected.userId || selected.user?.id, action);
+        notify.success(`Invitation sent to ${targetName}.`);
       }
 
       invalidateGroupDetail(group.slug || group.id);
@@ -376,8 +375,9 @@ export default function GroupMembersTab({
         {!isSearching && visibleMembers.map((member: any) => {
           const memberUserId = member.userId || member.user?.id;
           const isMemberCreator = memberUserId === creatorId;
+          const isMemberOwner = memberUserId === ownerId;
           const isSelf = memberUserId === user?.id;
-          const memberRole = isMemberCreator ? "ADMIN" : member.role || "MEMBER";
+          const memberRole = isMemberOwner ? "ADMIN" : member.role || "MEMBER";
 
           return (
             <div
@@ -410,10 +410,10 @@ export default function GroupMembersTab({
                     )}
                   </div>
                   <div className="flex items-center gap-2 mt-0.5">
-                    {isMemberCreator ? (
+                    {isMemberOwner ? (
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-red-50 dark:bg-red-950/40 text-[#e02f21]">
                         <Crown size={12} />
-                        Group creator
+                        Group owner
                       </span>
                     ) : memberRole === "ADMIN" ? (
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-red-50 dark:bg-red-950/40 text-[#e02f21]">
@@ -430,6 +430,7 @@ export default function GroupMembersTab({
                         @{member.user?.username || "cook"}
                       </span>
                     )}
+                    {isMemberCreator && !isMemberOwner && <span className="text-xs text-gray-500">Group creator</span>}
                   </div>
                 </div>
                 </Link>
@@ -440,8 +441,8 @@ export default function GroupMembersTab({
                 name={member.user?.name || "Member"}
                 actions={getAvailableActions(member)}
                 unavailableReason={
-                  isMemberCreator
-                    ? "The group creator's role and membership are protected."
+                  isMemberOwner
+                    ? "The group owner's role and membership are protected."
                     : isSelf
                       ? "You cannot change your own role here."
                       : "You do not have administrative permissions to change this member's status."
@@ -514,7 +515,7 @@ export default function GroupMembersTab({
                     : "bg-[#e02f21] hover:bg-[#c92518]"
                 }`}
               >
-                {loadingAction ? <Loader2 size={14} className="animate-spin" /> : "Confirm"}
+                {loadingAction ? <Loader2 size={14} className="animate-spin" /> : action === "ADMIN" || action === "MODERATOR" ? "Send invitation" : "Confirm"}
               </Button>
             </div>
           </div>

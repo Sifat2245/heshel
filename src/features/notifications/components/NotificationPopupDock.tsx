@@ -39,6 +39,9 @@ const NotificationPopupCard: React.FC<{ notification: Notification }> = ({
   ) => {
     e.stopPropagation();
     if (busyAction) return;
+    if (notification.type === "GROUP_INVITE" && action === "ACCEPT" && notification.link?.includes("?join=1")) {
+      return handleNavigate();
+    }
     setBusyAction(action);
     try {
       await respond(notification.id, action);
@@ -109,7 +112,7 @@ const NotificationPopupCard: React.FC<{ notification: Notification }> = ({
                 {busyAction === "ACCEPT" && (
                   <Loader2 size={12} className="animate-spin" />
                 )}
-                Accept
+                {notification.type === "GROUP_INVITE" && notification.link?.includes("?join=1") ? "Review invitation" : "Accept"}
               </button>
               <button
                 type="button"

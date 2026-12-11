@@ -5,6 +5,10 @@ export type GroupPrivacy = "PUBLIC" | "PRIVATE";
 export type GroupJoinMode = "DIRECT" | "ADMIN_APPROVAL";
 
 export type GroupMemberRole = "ADMIN" | "MODERATOR" | "MEMBER";
+export type GroupLeadershipRole = "ADMIN" | "MODERATOR" | "OWNER";
+export interface GroupRule { id: string; title: string; body: string }
+export interface GroupRuleSet { rulesVersion: number; rules: GroupRule[] }
+export interface GroupRulesAcceptance { version: number; ruleIds: string[] }
 export type GroupPostReviewDecision = "APPROVE" | "REJECT";
 
 export interface PendingGroupPost {
@@ -46,6 +50,7 @@ export interface GroupMembersPage {
 export interface GroupPendingInviteSummary {
   id: string;
   role: string;
+  requiresAdminApproval?: boolean;
   createdAt?: string;
   inviter?: { id: string; name: string; image?: string | null } | null;
 }
@@ -76,6 +81,8 @@ export interface GroupInvitePreview {
     avatar?: string | null;
     coverImage?: string | null;
     membersCount?: number;
+    rulesVersion: number;
+    rules: GroupRule[];
   } | null;
 }
 
@@ -86,6 +93,8 @@ export interface GroupJoinRequest {
   role: string;
   isApproved: boolean;
   createdAt: string;
+  acceptedRulesVersion?: number | null;
+  acceptedRulesAt?: string | null;
   user?: { id: string; name: string; image?: string | null; bio?: string | null } | null;
 }
 
@@ -115,6 +124,8 @@ export interface Group {
   requiresPostApproval?: boolean;
   challengeCreatorPolicy?: "STAFF" | "MEMBERS";
   version?: number;
+  rulesVersion?: number;
+  rules?: GroupRule[];
   archivedAt?: string | null;
   membersCount: number;
   postsCount?: number;

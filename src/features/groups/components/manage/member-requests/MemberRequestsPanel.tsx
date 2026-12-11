@@ -51,7 +51,7 @@ export const MemberRequestsPanel: React.FC<MemberRequestsPanelProps> = ({
 
   useEffect(() => {
     loadData();
-  }, [loadData]);
+  }, [loadData, pendingCount]);
 
   const handleRequestAction = async (
     memberId: string,
@@ -201,6 +201,9 @@ export const MemberRequestsPanel: React.FC<MemberRequestsPanelProps> = ({
                       {req.user?.bio ||
                         `Requested ${new Date(req.createdAt).toLocaleDateString()}`}
                     </p>
+                    {req.acceptedRulesAt && (
+                      <p className="text-xs text-gray-500 dark:text-gray-400">Agreed to the group rules</p>
+                    )}
                   </div>
                 </div>
 

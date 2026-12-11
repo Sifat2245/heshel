@@ -1,52 +1,58 @@
 import React, { useState } from "react";
-import { Plus, ArrowUp, ArrowDown, Trash2 } from "lucide-react";
+import { Plus, ArrowUp, ArrowDown, Pencil, Trash2 } from "lucide-react";
 import Button from "../../../../../components/ui/Button";
 import { useToast } from "../../../../../context/ToastContext";
 import AddGroupRuleModal from "./AddGroupRuleModal";
-
-interface LocalRule {
-  id: string;
-  title: string;
-  body: string;
-}
+import groupsApi from "../../../api/groups.api";
+import type { Group, GroupRule, GroupRuleSet } from "../../../types/group.types";
 
 interface GroupRulesPanelProps {
-  group: any;
+  group: Group;
   isAdmin: boolean;
+  token?: string | null;
+  onUpdated?: () => void;
 }
 
 export const GroupRulesPanel: React.FC<GroupRulesPanelProps> = ({
   group,
   isAdmin,
+  token,
+  onUpdated,
 }) => {
   const { notify } = useToast();
-  const [rules, setRules] = useState<LocalRule[]>(
-    Array.isArray(group.rules) && group.rules.length > 0
-      ? group.rules
-      : [
-          {
-            id: "rule-1",
-            title: "Be kind and respectful",
-            body: "Treat every home cook with respect. Constructive kitchen tips are welcome; harassment is not.",
-          },
-          {
-            id: "rule-2",
-            title: "Credit original recipes",
-            body: "If a dish is inspired by another chef or family member, give them credit in your caption.",
-          },
-        ]
-  );
-  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [saved, setSaved] = useState<GroupRuleSet | null>(null);
+  const [editing, setEditing] = useState<GroupRule | "NEW" | null>(null);
+  const [saving, setSaving] = useState(false);
+  const current = saved && saved.rulesVersion >= (group.rulesVersion ?? 0)
+    ? saved : { rulesVersion: group.rulesVersion ?? 0, rules: group.rules ?? [] };
+  const { rules } = current;
+  const canEdit = isAdmin && group.status !== "ARCHIVED";
+  const editingRule = editing === "NEW" ? null : editing;
+
+  async function saveRules(next: Pick<GroupRule, "title" | "body">[]) {
+    if (!canEdit || saving) return false;
+    setSaving(true);
+    try {
+      setSaved(await groupsApi.updateRules(group.id, current.rulesVersion, next, token));
+      onUpdated?.();
+      notify.success("Group rules saved.");
+      return true;
+    } catch (error) {
+      notify.error(error instanceof Error ? error.message : "Couldn’t save group rules.");
+      onUpdated?.();
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
 
   const moveRule = (index: number, direction: -1 | 1) => {
     const nextIndex = index + direction;
     if (nextIndex < 0 || nextIndex >= rules.length) return;
-    setRules((prev) => {
-      const copy = [...prev];
-      const [item] = copy.splice(index, 1);
-      copy.splice(nextIndex, 0, item);
-      return copy;
-    });
+    const copy = [...rules];
+    const [item] = copy.splice(index, 1);
+    copy.splice(nextIndex, 0, item);
+    void saveRules(copy);
   };
 
   return (
@@ -57,14 +63,15 @@ export const GroupRulesPanel: React.FC<GroupRulesPanelProps> = ({
             Community guidelines ({rules.length})
           </h2>
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            Displayed on the group About section and when reporting posts.
+            Shown in About and when someone joins the group.
           </p>
         </div>
-        {isAdmin && (
+        {canEdit && (
           <Button
             size="sm"
             icon={Plus}
-            onClick={() => setIsAddOpen(true)}
+            disabled={saving || rules.length >= 20}
+            onClick={() => setEditing("NEW")}
             className="cursor-pointer"
           >
             Add rule
@@ -73,6 +80,7 @@ export const GroupRulesPanel: React.FC<GroupRulesPanelProps> = ({
       </div>
 
       <div className="space-y-3">
+        {!rules.length && <p className="text-sm text-gray-500 dark:text-gray-400">No group rules have been added yet.</p>}
         {rules.map((rule, idx) => (
           <div
             key={rule.id}
@@ -92,11 +100,11 @@ export const GroupRulesPanel: React.FC<GroupRulesPanelProps> = ({
               </div>
             </div>
 
-            {isAdmin && (
+            {canEdit && (
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
-                  disabled={idx === 0}
+                  disabled={saving || idx === 0}
                   onClick={() => moveRule(idx, -1)}
                   aria-label="Move rule up"
                   className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-200/70 dark:hover:bg-gray-800 disabled:opacity-30 cursor-pointer"
@@ -105,7 +113,7 @@ export const GroupRulesPanel: React.FC<GroupRulesPanelProps> = ({
                 </button>
                 <button
                   type="button"
-                  disabled={idx === rules.length - 1}
+                  disabled={saving || idx === rules.length - 1}
                   onClick={() => moveRule(idx, 1)}
                   aria-label="Move rule down"
                   className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-200/70 dark:hover:bg-gray-800 disabled:opacity-30 cursor-pointer"
@@ -114,10 +122,17 @@ export const GroupRulesPanel: React.FC<GroupRulesPanelProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setRules((prev) => prev.filter((r) => r.id !== rule.id));
-                    notify.info("Rule removed");
-                  }}
+                  disabled={saving}
+                  onClick={() => setEditing(rule)}
+                  aria-label="Edit rule"
+                  className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-200/70 dark:hover:bg-gray-800 disabled:opacity-30 cursor-pointer"
+                >
+                  <Pencil size={15} />
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void saveRules(rules.filter((r) => r.id !== rule.id))}
                   aria-label="Delete rule"
                   className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
                 >
@@ -129,17 +144,23 @@ export const GroupRulesPanel: React.FC<GroupRulesPanelProps> = ({
         ))}
       </div>
 
-      <AddGroupRuleModal
-        isOpen={isAddOpen}
-        onClose={() => setIsAddOpen(false)}
-        onSave={(title, body) => {
-          setRules((prev) => [
-            ...prev,
-            { id: `rule-${Date.now()}`, title, body },
-          ]);
-          notify.success("Rule added.");
-        }}
-      />
+      {editing !== null && (
+        <AddGroupRuleModal
+          key={editingRule?.id || "new"}
+          isOpen
+          rule={editingRule}
+          saving={saving}
+          onClose={() => setEditing(null)}
+          onSave={async (title, body) => {
+            if (editing === "NEW") return saveRules([...rules, { title, body }]);
+            if (!rules.some((rule) => rule.id === editing.id)) {
+              notify.error("The rules changed. Close this form and reopen the rule to edit it.");
+              return false;
+            }
+            return saveRules(rules.map((rule) => rule.id === editing.id ? { title, body } : rule));
+          }}
+        />
+      )}
     </div>
   );
 };

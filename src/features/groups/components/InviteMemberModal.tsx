@@ -235,8 +235,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
   const isViewerStaff = Boolean(
     group?.canModerate ||
       ["ADMIN", "MODERATOR"].includes(group?.currentUserRole || "") ||
-      group?.ownerId === currentUser?.id ||
-      group?.createdById === currentUser?.id
+      (currentUser?.id && (group?.ownerId || group?.createdById) === currentUser.id)
   );
 
   return (
@@ -257,7 +256,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
           />
           <span>
             {isAdminApproval
-              ? isViewerStaff
+              ? isViewerStaff && group?.privacy !== "PRIVATE"
                 ? "Admin approval is enabled, but invites from Admins & Moderators let invitees join directly."
                 : "Admin approval is enabled — people you invite will wait for admin approval after accepting."
               : "Direct join is enabled — anyone who accepts your invite or link joins right away."}

@@ -25,13 +25,32 @@ import {
   ACCEPT_GROUP_INVITE_LINK_MUTATION,
   UPDATE_GROUP_COVER_MUTATION,
   UPDATE_GROUP_SETTINGS_MUTATION,
-  TRANSFER_GROUP_OWNERSHIP_MUTATION,
   UPDATE_GROUP_LIFECYCLE_MUTATION,
   REVIEW_GROUP_POST_MUTATION,
+  UPDATE_GROUP_RULES_MUTATION,
+  INVITE_GROUP_LEADERSHIP_MUTATION,
 } from "../../../lib/mutations/group.mutations";
-import { Group, GroupMembersPage, CreateGroupPayload, PendingGroupPostsPage, GroupPostReviewDecision } from "../types/group.types";
+import { Group, GroupMembersPage, CreateGroupPayload, PendingGroupPostsPage, GroupPostReviewDecision, GroupRule, GroupRuleSet, GroupRulesAcceptance, GroupLeadershipRole } from "../types/group.types";
 
 export const groupsApi = {
+  updateRules: async (groupId: string, version: number, rules: Pick<GroupRule, "title" | "body">[], token?: string | null) => {
+    const { data } = await apolloClient.mutate<{ updateGroupRules: GroupRuleSet }>({
+      mutation: UPDATE_GROUP_RULES_MUTATION,
+      variables: { groupId, version, rules: rules.map(({ title, body }) => ({ title, body })) },
+      context: token ? { headers: { authorization: `Bearer ${token}` } } : undefined,
+    });
+    if (!data) throw new Error("Couldn’t save group rules.");
+    return data.updateGroupRules;
+  },
+
+  inviteLeadership: async (groupId: string, userId: string, role: GroupLeadershipRole, token?: string | null) => {
+    await apolloClient.mutate({
+      mutation: INVITE_GROUP_LEADERSHIP_MUTATION,
+      variables: { groupId, userId, role },
+      context: token ? { headers: { authorization: `Bearer ${token}` } } : undefined,
+    });
+  },
+
   getPendingPosts: async (groupId: string, after: string | null, token?: string | null, signal?: AbortSignal) => {
     const { data } = await apolloClient.query<{ groupPendingPosts: PendingGroupPostsPage }>({
       query: GROUP_PENDING_POSTS_QUERY,
@@ -146,10 +165,10 @@ export const groupsApi = {
     return data?.createGroup;
   },
 
-  joinGroup: async (groupId: string, token: string | null = null) => {
+  joinGroup: async (groupId: string, token: string | null = null, rulesAcceptance?: GroupRulesAcceptance) => {
     const { data } = await apolloClient.mutate({
       mutation: JOIN_GROUP_MUTATION,
-      variables: { groupId },
+      variables: { groupId, rulesAcceptance },
       context: token
         ? {
             headers: {
@@ -161,7 +180,7 @@ export const groupsApi = {
     });
     apolloClient.cache.evict({ fieldName: "groups" });
     apolloClient.cache.gc();
-    return data?.joinGroup || { success: true, isApproved: true, status: "JOINED" };
+    return data?.joinGroup;
   },
 
   leaveGroup: async (groupId: string, token: string | null = null) => {
@@ -265,10 +284,11 @@ export const groupsApi = {
     invitationId: string,
     action: "ACCEPT" | "DECLINE",
     token: string | null = null,
+    rulesAcceptance?: GroupRulesAcceptance,
   ) => {
     const { data } = await apolloClient.mutate({
       mutation: RESPOND_GROUP_INVITATION_MUTATION,
-      variables: { invitationId, action },
+      variables: { invitationId, action, rulesAcceptance },
       context: token
         ? { headers: { authorization: `Bearer ${token}` } }
         : undefined,
@@ -390,10 +410,11 @@ export const groupsApi = {
   acceptInviteLink: async (
     inviteToken: string,
     token: string | null = null,
+    rulesAcceptance?: GroupRulesAcceptance,
   ) => {
     const { data } = await apolloClient.mutate({
       mutation: ACCEPT_GROUP_INVITE_LINK_MUTATION,
-      variables: { token: inviteToken },
+      variables: { token: inviteToken, rulesAcceptance },
       context: token
         ? { headers: { authorization: `Bearer ${token}` } }
         : undefined,
@@ -451,27 +472,6 @@ export const groupsApi = {
     apolloClient.cache.evict({ fieldName: "groups" });
     apolloClient.cache.gc();
     return data?.updateGroupSettings;
-  },
-
-  transferGroupOwnership: async (
-    groupId: string,
-    newOwnerUserId: string,
-    token: string | null = null,
-  ) => {
-    const { data } = await apolloClient.mutate({
-      mutation: TRANSFER_GROUP_OWNERSHIP_MUTATION,
-      variables: { groupId, newOwnerUserId },
-      context: token
-        ? {
-            headers: {
-              authorization: `Bearer ${token}`,
-            },
-          }
-        : undefined,
-    });
-    apolloClient.cache.evict({ fieldName: "groups" });
-    apolloClient.cache.gc();
-    return data?.transferGroupOwnership;
   },
 
   updateGroupLifecycle: async (

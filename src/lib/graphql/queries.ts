@@ -517,6 +517,8 @@ export const GROUP_QUERY = gql`
       name
       slug
       description
+      rulesVersion
+      rules { id title body }
       coverImage
       avatar
       privacy
@@ -546,6 +548,7 @@ export const GROUP_QUERY = gql`
       myPendingInvite {
         id
         role
+        requiresAdminApproval
         createdAt
         inviter {
           id
@@ -599,6 +602,8 @@ export const GROUP_JOIN_REQUESTS_QUERY = gql`
       userId
       role
       isApproved
+      acceptedRulesVersion
+      acceptedRulesAt
       createdAt
       user {
         id
@@ -680,6 +685,8 @@ export const GROUP_INVITE_PREVIEW_QUERY = gql`
         name
         slug
         privacy
+        rulesVersion
+        rules { id title body }
         avatar
         coverImage
         membersCount

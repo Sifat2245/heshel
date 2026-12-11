@@ -27,8 +27,8 @@ export const CREATE_GROUP_MUTATION = gql`
 `;
 
 export const JOIN_GROUP_MUTATION = gql`
-  mutation JoinGroup($groupId: ID!) {
-    joinGroup(groupId: $groupId) {
+  mutation JoinGroup($groupId: ID!, $rulesAcceptance: GroupRulesAcceptanceInput) {
+    joinGroup(groupId: $groupId, rulesAcceptance: $rulesAcceptance) {
       success
       isApproved
       status
@@ -94,8 +94,8 @@ export const INVITE_GROUP_MEMBER_MUTATION = gql`
 `;
 
 export const RESPOND_GROUP_INVITATION_MUTATION = gql`
-  mutation RespondGroupInvitation($invitationId: ID!, $action: String!) {
-    respondGroupInvitation(invitationId: $invitationId, action: $action) {
+  mutation RespondGroupInvitation($invitationId: ID!, $action: String!, $rulesAcceptance: GroupRulesAcceptanceInput) {
+    respondGroupInvitation(invitationId: $invitationId, action: $action, rulesAcceptance: $rulesAcceptance) {
       success
       isApproved
       status
@@ -137,12 +137,29 @@ export const REVOKE_GROUP_INVITE_LINK_MUTATION = gql`
 `;
 
 export const ACCEPT_GROUP_INVITE_LINK_MUTATION = gql`
-  mutation AcceptGroupInviteLink($token: String!) {
-    acceptGroupInviteLink(token: $token) {
+  mutation AcceptGroupInviteLink($token: String!, $rulesAcceptance: GroupRulesAcceptanceInput) {
+    acceptGroupInviteLink(token: $token, rulesAcceptance: $rulesAcceptance) {
       success
       isApproved
       status
       groupSlug
+    }
+  }
+`;
+
+export const UPDATE_GROUP_RULES_MUTATION = gql`
+  mutation UpdateGroupRules($groupId: ID!, $version: Int!, $rules: [GroupRuleInput!]!) {
+    updateGroupRules(groupId: $groupId, version: $version, rules: $rules) {
+      rulesVersion
+      rules { id title body }
+    }
+  }
+`;
+
+export const INVITE_GROUP_LEADERSHIP_MUTATION = gql`
+  mutation InviteGroupLeadership($groupId: ID!, $userId: ID!, $role: GroupLeadershipRole!) {
+    inviteGroupLeadership(groupId: $groupId, userId: $userId, role: $role) {
+      id role status
     }
   }
 `;
@@ -188,35 +205,6 @@ export const UPDATE_GROUP_SETTINGS_MUTATION = gql`
       canModerate
       pendingRequestsCount
       pendingPostsCount
-    }
-  }
-`;
-
-export const TRANSFER_GROUP_OWNERSHIP_MUTATION = gql`
-  mutation TransferGroupOwnership($groupId: ID!, $newOwnerUserId: ID!) {
-    transferGroupOwnership(groupId: $groupId, newOwnerUserId: $newOwnerUserId) {
-      id
-      slug
-      ownerId
-      owner {
-        id
-        name
-        image
-      }
-      currentUserRole
-      canModerate
-      version
-      members {
-        id
-        userId
-        role
-        isApproved
-        user {
-          id
-          name
-          image
-        }
-      }
     }
   }
 `;

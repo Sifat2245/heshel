@@ -76,7 +76,9 @@ export const PostApprovalPolicyCard: React.FC<PostApprovalPolicyCardProps> = ({
           </p>
           <p className="text-xs text-gray-500 dark:text-gray-400">
             {joinMode === "ADMIN_APPROVAL"
-              ? "Join requests and regular member invites need admin/moderator approval. Staff invites join directly."
+              ? group.privacy === "PRIVATE"
+                ? "All new members need admin or moderator approval, including people invited by staff."
+                : "Join requests and regular member invites need approval. Staff invites join directly."
               : "Anyone can join directly or via an invitation link without approval."}
           </p>
         </div>

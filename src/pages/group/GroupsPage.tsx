@@ -101,7 +101,8 @@ const GroupsPage: React.FC = () => {
 
   const handleJoinToggle = async (group: any) => {
     if (!user) {
-      navigate('/login');
+      const pathname = `/group/${group.slug}?join=1`;
+      navigate('/login', { state: { from: { pathname } } });
       return;
     }
 
@@ -123,25 +124,7 @@ const GroupsPage: React.FC = () => {
       return;
     }
 
-    const willAwaitApproval = group.joinMode === 'ADMIN_APPROVAL';
-    updateGroupMembershipInCache(group.id, !willAwaitApproval, willAwaitApproval);
-
-    try {
-      const res = await groupsApi.joinGroup(group.id || group.slug, token);
-      if (res?.isApproved === false) {
-        updateGroupMembershipInCache(group.id, false, true);
-        notify.info(`Join request sent for ${group.name}. Waiting for admin approval.`);
-      } else {
-        updateGroupMembershipInCache(group.id, true, false);
-        notify.success(`Joined ${group.name}!`, 'Joined', true);
-      }
-      invalidateAllGroups();
-      invalidateGroupFeed();
-      invalidateFeed();
-    } catch (err: any) {
-      updateGroupMembershipInCache(group.id, false, false);
-      notify.error(err.message || 'Action failed');
-    }
+    navigate(`/group/${group.slug}?join=1`);
   };
 
   const getManagedRole = (group: any) => {

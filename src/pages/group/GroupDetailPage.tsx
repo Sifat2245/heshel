@@ -4,6 +4,8 @@ import { useSession } from '../../lib/auth-client';
 import SocialHeader from '../../widgets/navbar/SocialHeader';
 import GroupHeader from '../../features/groups/components/GroupHeader';
 import GroupInviteBanner from '../../features/groups/components/GroupInviteBanner';
+import GroupJoinRulesModal from '../../features/groups/components/GroupJoinRulesModal';
+import type { GroupInvitePreview, GroupRulesAcceptance } from '../../features/groups/types/group.types';
 import GroupAboutCard from '../../features/groups/components/GroupAboutCard';
 import { useSocial } from '../../features/community/model/useSocial';
 import { resolveGroup } from '../../features/community/model/community-domain';
@@ -80,7 +82,8 @@ const GroupDetailPage = () => {
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState('relevant');
   const [mediaIndex, setMediaIndex] = useState<number | null>(null);
-  const [invitePreview, setInvitePreview] = useState<any>(null);
+  const [invitePreview, setInvitePreview] = useState<GroupInvitePreview | null>(null);
+  const [joining, setJoining] = useState(false);
   const [loadingInvitePreview, setLoadingInvitePreview] = useState(false);
 
   useEffect(() => {
@@ -117,6 +120,7 @@ const GroupDetailPage = () => {
   // TanStack Query + localStorage SWR 10-minute caching
   const {
     data: baseGroup = null,
+    refetch: refetchGroup,
     isLoading: loadingGroup,
   } = useGroupDetailQuery(
     slug,
@@ -152,7 +156,8 @@ const GroupDetailPage = () => {
   };
 
   const handleJoinToggle = async () => {
-    if (!user || !group) return requireAuth();
+    if (!group) return;
+    if (!user) return openJoinDialog();
 
     const isPending = group.myMembershipStatus === 'PENDING';
     const wasMember = Boolean(group.isMember);
@@ -174,91 +179,108 @@ const GroupDetailPage = () => {
       return;
     }
 
-    const willAwaitApproval = group.joinMode === 'ADMIN_APPROVAL' && !group.myPendingInvite;
-    updateGroupMembershipInCache(group.id, !willAwaitApproval, willAwaitApproval);
-
-    try {
-      const res = await groupsApi.joinGroup(group.id || group.slug, session?.session?.token);
-      if (res?.isApproved === false) {
-        updateGroupMembershipInCache(group.id, false, true);
-        notify.info(`Join request sent for ${group.name}. Waiting for admin approval.`);
-      } else {
-        updateGroupMembershipInCache(group.id, true, false);
-        notify.success(`Joined ${group.name}!`, 'Joined', true);
-      }
-      invalidateGroupDetail(slug);
-      invalidateGroupPosts(group.id);
-      invalidateGroupFeed();
-      invalidateAllGroups();
-      invalidateFeed();
-    } catch (err: any) {
-      updateGroupMembershipInCache(group.id, false, false);
-      notify.error(err.message || 'Could not update your group membership. Please try again.');
-    }
+    openJoinDialog();
   };
 
-  const clearInviteParam = () => {
+  const setJoinParams = (show: boolean, removeInvite = false) => {
     const next = new URLSearchParams(searchParams);
-    next.delete('invite');
+    if (show) next.set('join', '1');
+    else next.delete('join');
+    if (removeInvite) next.delete('invite');
     setSearchParams(next, { replace: true });
-    setInvitePreview(null);
   };
 
-  const handleAcceptInviteLink = async () => {
-    if (!user) return requireAuth();
-    const destination = group ?? invitePreview?.group;
-    if (!inviteToken || !destination) return;
-    try {
-      const res = await groupsApi.acceptInviteLink(inviteToken, session?.session?.token);
-      clearInviteParam();
-      if (res?.isApproved) {
-        updateGroupMembershipInCache(destination.id, true, false);
-        notify.success(`Joined ${destination.name}!`, 'Welcome', true);
-      } else {
-        updateGroupMembershipInCache(destination.id, false, true);
-        notify.info(`Join request submitted for ${destination.name}. Waiting for admin approval.`);
-      }
-      invalidateGroupDetail(slug);
-      invalidateGroupPosts(destination.id);
-      invalidateGroupFeed();
-      invalidateAllGroups();
-      invalidateFeed();
-    } catch (err: any) {
-      notify.error(err?.message || 'Could not accept this invitation link.');
+  const openJoinDialog = async () => {
+    if (!user) {
+      const next = new URLSearchParams(searchParams);
+      next.set('join', '1');
+      navigate('/login', { state: { from: { pathname: location.pathname + '?' + next.toString() } } });
+      return;
     }
+    setJoinParams(true);
   };
 
-  const handleRespondDirectInvite = async (
-    invitationId: string,
-    action: 'ACCEPT' | 'DECLINE'
-  ) => {
-    if (!user || !group) return requireAuth();
+  const clearInviteParam = () => setJoinParams(false, true);
+  const previewGroup = inviteToken && invitePreview?.valid && invitePreview.group?.slug === slug ? invitePreview.group : null;
+  const joinDestination = previewGroup || group;
+  const awaitingApproval = previewGroup
+    ? Boolean(invitePreview?.requiresAdminApproval)
+    : (group?.myPendingInvite?.requiresAdminApproval ?? group?.joinMode === 'ADMIN_APPROVAL');
+
+  const refreshMembership = (groupId: string) => {
+    invalidateGroupDetail(slug);
+    invalidateGroupPosts(groupId);
+    invalidateGroupFeed();
+    invalidateAllGroups();
+    invalidateFeed();
+  };
+
+  const submitJoin = async (acceptance?: GroupRulesAcceptance) => {
+    if (!user || !joinDestination || joining) return;
+    setJoining(true);
+    const token = session?.session?.token;
     try {
-      const res = await groupsApi.respondToInvitation(
-        invitationId,
-        action,
-        session?.session?.token
-      );
-      if (action === 'ACCEPT') {
-        if (res?.isApproved === false) {
-          updateGroupMembershipInCache(group.id, false, true);
-          notify.info(`Request submitted for ${group.name}. Waiting for admin approval.`);
-        } else {
-          updateGroupMembershipInCache(group.id, true, false);
-          notify.success(`Joined ${group.name}!`, 'Welcome', true);
+      const result = previewGroup
+        ? await groupsApi.acceptInviteLink(inviteToken, token, acceptance)
+        : group?.myPendingInvite
+          ? await groupsApi.respondToInvitation(group.myPendingInvite.id, 'ACCEPT', token, acceptance)
+          : await groupsApi.joinGroup(joinDestination.id, token, acceptance);
+      if (!result || !['JOINED', 'ALREADY_MEMBER', 'ACCEPTED', 'PENDING_APPROVAL'].includes(result.status)) {
+        throw new Error('This group invitation is no longer available.');
+      }
+      if (result.status === 'PENDING_APPROVAL') {
+        updateGroupMembershipInCache(joinDestination.id, false, true);
+        notify.info(`Join request sent for ${joinDestination.name}. Waiting for approval.`);
+      } else {
+        updateGroupMembershipInCache(joinDestination.id, true, false);
+        notify.success(`Joined ${joinDestination.name}!`, 'Welcome', true);
+      }
+      refreshMembership(joinDestination.id);
+      setJoinParams(false, Boolean(previewGroup));
+    } catch (error) {
+      notify.error(error instanceof Error ? error.message : 'Could not join this group.');
+      if (previewGroup && slug) {
+        try {
+          setInvitePreview(await groupsApi.getInvitePreview(slug, inviteToken, token));
+        } catch {
+          setInvitePreview({ valid: false, reason: 'Could not validate this invitation link.' });
         }
       } else {
-        notify.info('Group invitation declined.');
+        await refetchGroup();
       }
-      invalidateGroupDetail(slug);
-      invalidateGroupPosts(group.id);
-      invalidateGroupFeed();
-      invalidateAllGroups();
-      invalidateFeed();
-    } catch (err: any) {
-      notify.error(err?.message || 'Could not respond to the invitation.');
+    } finally {
+      setJoining(false);
     }
   };
+
+  const handleRespondDirectInvite = async (invitationId: string, action: 'ACCEPT' | 'DECLINE') => {
+    if (action === 'ACCEPT') return openJoinDialog();
+    if (!user || !group) return requireAuth();
+    try {
+      await groupsApi.respondToInvitation(invitationId, 'DECLINE', session?.session?.token);
+      notify.info('Group invitation declined.');
+      refreshMembership(group.id);
+    } catch (error) {
+      notify.error(error instanceof Error ? error.message : 'Could not decline this invitation.');
+    }
+  };
+
+  const mayJoin = joinDestination && !group?.isMember && group?.myMembershipStatus !== 'PENDING'
+    && (!previewGroup || !['APPROVED', 'PENDING'].includes(invitePreview?.membershipStatus ?? 'NONE'))
+    && group?.status !== 'ARCHIVED'
+    && (previewGroup || group?.discoverability !== 'HIDDEN' || group?.myPendingInvite);
+  const joinModal = user && searchParams.get('join') === '1' && mayJoin && joinDestination && (
+    <GroupJoinRulesModal
+      key={`${joinDestination.id}:${joinDestination.rulesVersion ?? 0}`}
+      groupName={joinDestination.name}
+      rules={joinDestination.rules ?? []}
+      rulesVersion={joinDestination.rulesVersion ?? 0}
+      awaitsApproval={awaitingApproval}
+      joining={joining}
+      onClose={() => setJoinParams(false)}
+      onConfirm={submitJoin}
+    />
+  );
 
   // Skeleton Loading State
   if (loading && !group) {
@@ -294,10 +316,11 @@ const GroupDetailPage = () => {
             invitePreview={invitePreview}
             loadingPreview={loadingInvitePreview || !invitePreview}
             hasInviteToken
-            onAcceptInviteLink={handleAcceptInviteLink}
+            onAcceptInviteLink={openJoinDialog}
             onDismissInviteLink={clearInviteParam}
           />
         </main>
+        {joinModal}
       </div>
     );
   }
@@ -438,7 +461,7 @@ const GroupDetailPage = () => {
                 invitePreview={invitePreview}
                 loadingPreview={loadingInvitePreview}
                 hasInviteToken={Boolean(inviteToken)}
-                onAcceptInviteLink={handleAcceptInviteLink}
+                onAcceptInviteLink={openJoinDialog}
                 onDismissInviteLink={clearInviteParam}
                 onRespondDirectInvite={handleRespondDirectInvite}
                 onCancelPendingRequest={handleJoinToggle}
@@ -602,12 +625,6 @@ const GroupDetailPage = () => {
                   </div>
                 )}
 
-                {activeTab === 'ABOUT' && (
-                  <div className="max-w-[700px] mx-auto">
-                    <GroupAboutCard group={group} />
-                  </div>
-                )}
-
           {activeTab === 'COMMUNITY' && (
             <GroupCommunityTab
               key={group.id}
@@ -684,6 +701,7 @@ const GroupDetailPage = () => {
           onRequireAuth={requireAuth}
         />
       )}
+      {joinModal}
       {mediaIndex !== null && recentMedia.length > 0 && <ImageViewer images={recentMedia} initialIndex={mediaIndex} onClose={() => setMediaIndex(null)} />}
     </div>
   );

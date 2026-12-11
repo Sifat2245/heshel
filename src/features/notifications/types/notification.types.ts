@@ -4,6 +4,9 @@ export type NotificationType =
   | "FRIEND_REQUEST"
   | "FRIEND_ACCEPT"
   | "GROUP_INVITE"
+  | "GROUP_LEADERSHIP_INVITE"
+  | "GROUP_MEMBER_JOINED"
+  | "GROUP_JOIN_REQUEST"
   | "GROUP_POST_REVIEW"
   | "POST_LIKE"
   | "COMMENT_LIKE"
@@ -31,6 +34,7 @@ export interface Notification {
   postId?: string;
   commentId?: string;
   groupId?: string;
+  metadata?: { groupSlug?: string };
   invitationId?: string;
   friendshipRequestId?: string;
   actorCount?: number;

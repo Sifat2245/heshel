@@ -47,17 +47,18 @@ export const OwnershipLifecycleCard: React.FC<OwnershipLifecycleCardProps> = ({
     if (!isOwner || isArchived || !selectedCandidate) return;
     setTransferring(true);
     try {
-      await groupsApi.transferGroupOwnership(
+      await groupsApi.inviteLeadership(
         group.id,
         selectedCandidate.userId,
+        "OWNER",
         token || null
       );
-      notify.success("Group ownership transferred.");
+      notify.success("Ownership invitation sent.");
       setSelectedCandidate(null);
       setConfirmTransferModal(false);
       onUpdated?.();
     } catch (err: any) {
-      notify.error(err?.message || "Failed to transfer ownership.");
+      notify.error(err?.message || "Could not send the ownership invitation.");
     } finally {
       setTransferring(false);
     }
@@ -186,15 +187,14 @@ export const OwnershipLifecycleCard: React.FC<OwnershipLifecycleCardProps> = ({
       <Modal
         isOpen={confirmTransferModal}
         onClose={() => setConfirmTransferModal(false)}
-        title="Transfer group ownership?"
+        title="Invite this member to take ownership?"
         maxWidth="max-w-sm"
       >
         <div className="p-5 space-y-4">
           <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
             <strong>{selectedCandidate?.user?.name || "This member"}</strong>{" "}
-            will become the owner of <strong>{group.name}</strong> and receive
-            full Admin control. You will remain an Admin unless you leave or
-            are changed by the new owner.
+            will become the owner of <strong>{group.name}</strong> if they accept.
+            You’ll become an admin when the transfer is complete.
           </p>
           <div className="flex justify-end gap-2">
             <Button
@@ -208,7 +208,7 @@ export const OwnershipLifecycleCard: React.FC<OwnershipLifecycleCardProps> = ({
               loading={transferring}
               onClick={handleTransferOwnership}
             >
-              Confirm transfer
+              Send invitation
             </Button>
           </div>
         </div>

@@ -199,6 +199,15 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
       if (incoming.type === "GROUP_INVITE") {
         queryClient.invalidateQueries({ queryKey: [GROUPS_LIST_QUERY_KEY] });
       }
+      if (incoming.type === "GROUP_JOIN_REQUEST" || incoming.type === "GROUP_MEMBER_JOINED") {
+        const slug = incoming.metadata?.groupSlug;
+        queryClient.invalidateQueries({
+          predicate: ({ queryKey }) => queryKey[0] === GROUP_DETAIL_QUERY_KEY && queryKey[2] === slug,
+        });
+        if (incoming.type === "GROUP_MEMBER_JOINED" && incoming.groupId) {
+          queryClient.invalidateQueries({ queryKey: ["groupMembers", incoming.groupId] });
+        }
+      }
     };
 
     const handleUpdated = (patch: Partial<Notification> & { id: string }) => {
@@ -291,10 +300,13 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
     async (id: string, action: "ACCEPT" | "DECLINE" | string) => {
       const target = notifications.find((n) => n.id === id);
       try {
-        await notificationsApi.respond(id, action, token);
+        const actionStatus = await notificationsApi.respond(id, action, token);
         dismissPopup(id);
 
-        if (action === "DECLINE") {
+        if (actionStatus === "CANCELLED") {
+          setNotifications((prev) => prev.filter((n) => n.id !== id));
+          notify.info("This leadership invitation is no longer available.");
+        } else if (actionStatus === "DECLINED" || (!actionStatus && action === "DECLINE")) {
           setNotifications((prev) => prev.filter((n) => n.id !== id));
           notify.info(
             target?.type === "FRIEND_REQUEST"
@@ -317,7 +329,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
           notify.success(
             target?.type === "FRIEND_REQUEST"
               ? "Friend request accepted"
-              : "Group invitation accepted",
+              : target?.type === "GROUP_LEADERSHIP_INVITE" ? "Leadership invitation accepted" : "Group invitation accepted",
             "Accepted",
             true,
           );
@@ -327,10 +339,11 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
           queryClient.invalidateQueries({ queryKey: [FRIEND_REQUESTS_QUERY_KEY] });
           queryClient.invalidateQueries({ queryKey: ["friends"] });
         }
-        if (target?.type === "GROUP_INVITE") {
+        if (target?.type === "GROUP_INVITE" || target?.type === "GROUP_LEADERSHIP_INVITE") {
           queryClient.invalidateQueries({ queryKey: [GROUPS_LIST_QUERY_KEY] });
           queryClient.invalidateQueries({ queryKey: [GROUP_DETAIL_QUERY_KEY] });
           queryClient.invalidateQueries({ queryKey: [GROUP_FEED_POSTS_QUERY_KEY] });
+          queryClient.invalidateQueries({ queryKey: ["groupMembers"] });
         }
       } catch (err: any) {
         notify.error(err?.message || "Could not process your response.");

@@ -56,7 +56,7 @@ export const notificationsApi = {
     id: string,
     action: "ACCEPT" | "DECLINE" | string,
     token: string | null = null,
-  ): Promise<void> => {
+  ): Promise<string | undefined> => {
     if (isDemoMode()) {
       if (action === "ACCEPT") {
         const notification = readDemo().notifications.find(
@@ -76,11 +76,12 @@ export const notificationsApi = {
       return;
     }
 
-    await apiClient.post(
+    const result = await apiClient.post<{ data?: { actionStatus?: string } }>(
       `/api/user/notifications/${id}/respond`,
       { action },
       { token },
     );
+    return result.data?.actionStatus;
   },
 
   dismiss: async (
