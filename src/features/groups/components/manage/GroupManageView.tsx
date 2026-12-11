@@ -109,7 +109,7 @@ export const GroupManageView: React.FC<GroupManageViewProps> = ({
       )}
       {section === "REPORTED_CONTENT" && <ReportedContentPanel />}
       {section === "BANNED_MEMBERS" && (
-        <BannedMembersPanel groupName={group.name} />
+        <BannedMembersPanel key={group.id} group={group} token={token} onUpdated={onGroupUpdated} />
       )}
       {section === "GROUP_RULES" && (
         <GroupRulesPanel key={group.id} group={group} isAdmin={isAdmin} token={token} onUpdated={onGroupUpdated} />

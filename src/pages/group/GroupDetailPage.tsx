@@ -266,6 +266,7 @@ const GroupDetailPage = () => {
   };
 
   const mayJoin = joinDestination && !group?.isMember && group?.myMembershipStatus !== 'PENDING'
+    && !group?.isBannedFromGroup
     && (!previewGroup || !['APPROVED', 'PENDING'].includes(invitePreview?.membershipStatus ?? 'NONE'))
     && group?.status !== 'ARCHIVED'
     && (previewGroup || group?.discoverability !== 'HIDDEN' || group?.myPendingInvite);
@@ -338,7 +339,7 @@ const GroupDetailPage = () => {
 
   const effectiveOwnerId = group.ownerId || group.createdById;
   const currentRole = group.currentUserRole || group.membershipRole || (effectiveOwnerId === user?.id ? 'ADMIN' : null);
-  const isMember = Boolean(group.isMember || currentRole || effectiveOwnerId === user?.id);
+  const isMember = !group.isBannedFromGroup && Boolean(group.isMember || currentRole || (user?.id && effectiveOwnerId === user.id));
   const isAdmin = currentRole === 'ADMIN' || effectiveOwnerId === user?.id;
   const canModerate = Boolean(group.canModerate || isAdmin || currentRole === 'MODERATOR');
   const isPaused = group.status === 'PAUSED';
@@ -364,15 +365,16 @@ const GroupDetailPage = () => {
     memberRequests: group.pendingRequestsCount ?? 0,
     pendingPosts: group.pendingPostsCount ?? 0,
     reportedContent: 0,
-    bannedMembers: 0,
+    bannedMembers: group.bannedMembersCount ?? 0,
   };
   const pendingManageCount =
     manageCounts.memberRequests +
     manageCounts.pendingPosts +
     manageCounts.reportedContent;
-  const visiblePosts = posts.filter((post) => (activeTab !== 'FEATURED' || pinnedIn(post, social.pins, { type: 'group', groupId: group.id })) && `${post.title || ''} ${post.caption || ''}`.toLowerCase().includes(search.toLowerCase())).sort((a, b) => sort === 'newest' ? +new Date(b.createdAt) - +new Date(a.createdAt) : (b.likeCount || 0) - (a.likeCount || 0));
+  const groupPosts = group.isBannedFromGroup ? [] : posts;
+  const visiblePosts = groupPosts.filter((post) => (activeTab !== 'FEATURED' || pinnedIn(post, social.pins, { type: 'group', groupId: group.id })) && `${post.title || ''} ${post.caption || ''}`.toLowerCase().includes(search.toLowerCase())).sort((a, b) => sort === 'newest' ? +new Date(b.createdAt) - +new Date(a.createdAt) : (b.likeCount || 0) - (a.likeCount || 0));
 
-  const recentMedia = [...new Set<string>(posts.map((post) => post.image).filter(Boolean))];
+  const recentMedia = [...new Set<string>(groupPosts.map((post) => post.image).filter(Boolean))];
 
   return (
     <div className="h-dvh flex flex-col bg-[#f0f2f5] dark:bg-[#18191a] text-gray-900 dark:text-gray-100 transition-colors overflow-hidden">
@@ -629,7 +631,7 @@ const GroupDetailPage = () => {
             <GroupCommunityTab
               key={group.id}
               group={group}
-              posts={posts}
+              posts={groupPosts}
               isMember={isMember}
               token={session?.session?.token}
               onGroupUpdated={() => invalidateGroupDetail(slug)}

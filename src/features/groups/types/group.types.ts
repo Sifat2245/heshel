@@ -47,6 +47,16 @@ export interface GroupMembersPage {
   moderatorsCount: number | null;
 }
 
+export interface GroupBansPage {
+  nodes: {
+    id: string;
+    createdAt: string;
+    canUnban: boolean;
+    user: { id: string; name: string; image?: string | null; username?: string | null };
+  }[];
+  endCursor: string | null;
+}
+
 export interface GroupPendingInviteSummary {
   id: string;
   role: string;
@@ -141,6 +151,8 @@ export interface Group {
   canModerate?: boolean;
   pendingRequestsCount?: number;
   pendingPostsCount?: number;
+  bannedMembersCount?: number;
+  isBannedFromGroup?: boolean;
   members?: GroupMember[];
   lastActive?: string;
   createdAt: string;

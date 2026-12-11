@@ -3,6 +3,7 @@ import {
   GROUPS_QUERY,
   GROUP_QUERY,
   GROUP_MEMBERS_QUERY,
+  GROUP_BANS_QUERY,
   GROUP_JOIN_REQUESTS_QUERY,
   GROUP_PENDING_POSTS_QUERY,
   GROUP_PENDING_INVITATIONS_QUERY,
@@ -15,6 +16,8 @@ import {
   LEAVE_GROUP_MUTATION,
   UPDATE_GROUP_MEMBER_ROLE_MUTATION,
   REMOVE_GROUP_MEMBER_MUTATION,
+  BAN_GROUP_MEMBER_MUTATION,
+  UNBAN_GROUP_MEMBER_MUTATION,
   ADD_GROUP_MEMBER_MUTATION,
   INVITE_GROUP_MEMBER_MUTATION,
   RESPOND_GROUP_INVITATION_MUTATION,
@@ -30,9 +33,32 @@ import {
   UPDATE_GROUP_RULES_MUTATION,
   INVITE_GROUP_LEADERSHIP_MUTATION,
 } from "../../../lib/mutations/group.mutations";
-import { Group, GroupMembersPage, CreateGroupPayload, PendingGroupPostsPage, GroupPostReviewDecision, GroupRule, GroupRuleSet, GroupRulesAcceptance, GroupLeadershipRole } from "../types/group.types";
+import { Group, GroupBansPage, GroupMembersPage, CreateGroupPayload, PendingGroupPostsPage, GroupPostReviewDecision, GroupRule, GroupRuleSet, GroupRulesAcceptance, GroupLeadershipRole } from "../types/group.types";
 
 export const groupsApi = {
+  getBans: async (groupId: string, after: string | null, search: string, token?: string | null, signal?: AbortSignal) => {
+    const { data } = await apolloClient.query<{ groupBans: GroupBansPage }>({
+      query: GROUP_BANS_QUERY,
+      variables: { groupId, after, search },
+      fetchPolicy: "no-cache",
+      errorPolicy: "none",
+      context: { fetchOptions: { signal }, ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}) },
+    });
+    return data.groupBans;
+  },
+
+  banMember: async (groupId: string, memberId: string) => {
+    await apolloClient.mutate({ mutation: BAN_GROUP_MEMBER_MUTATION, variables: { groupId, memberId } });
+  },
+
+  unbanMember: async (groupId: string, banId: string, token?: string | null) => {
+    await apolloClient.mutate({
+      mutation: UNBAN_GROUP_MEMBER_MUTATION,
+      variables: { groupId, banId },
+      context: token ? { headers: { authorization: `Bearer ${token}` } } : undefined,
+    });
+  },
+
   updateRules: async (groupId: string, version: number, rules: Pick<GroupRule, "title" | "body">[], token?: string | null) => {
     const { data } = await apolloClient.mutate<{ updateGroupRules: GroupRuleSet }>({
       mutation: UPDATE_GROUP_RULES_MUTATION,

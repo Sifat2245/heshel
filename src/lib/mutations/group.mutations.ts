@@ -65,6 +65,18 @@ export const REMOVE_GROUP_MEMBER_MUTATION = gql`
   }
 `;
 
+export const BAN_GROUP_MEMBER_MUTATION = gql`
+  mutation BanGroupMember($groupId: ID!, $memberId: ID!) {
+    banGroupMember(groupId: $groupId, memberId: $memberId)
+  }
+`;
+
+export const UNBAN_GROUP_MEMBER_MUTATION = gql`
+  mutation UnbanGroupMember($groupId: ID!, $banId: ID!) {
+    unbanGroupMember(groupId: $groupId, banId: $banId)
+  }
+`;
+
 export const ADD_GROUP_MEMBER_MUTATION = gql`
   mutation AddGroupMember($groupId: ID!, $userId: ID!, $role: String) {
     addGroupMember(groupId: $groupId, userId: $userId, role: $role) {

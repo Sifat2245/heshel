@@ -519,6 +519,8 @@ export const GROUP_QUERY = gql`
       description
       rulesVersion
       rules { id title body }
+      bannedMembersCount
+      isBannedFromGroup
       coverImage
       avatar
       privacy
@@ -571,6 +573,18 @@ export const GROUP_QUERY = gql`
           name
           image
         }
+      }
+    }
+  }
+`;
+
+export const GROUP_BANS_QUERY = gql`
+  query GetGroupBans($groupId: ID!, $after: ID, $search: String) {
+    groupBans(groupId: $groupId, after: $after, search: $search) {
+      endCursor
+      nodes {
+        id createdAt canUnban
+        user { id name image username }
       }
     }
   }

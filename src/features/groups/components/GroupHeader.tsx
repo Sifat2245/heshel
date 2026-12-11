@@ -318,14 +318,16 @@ const GroupHeader = ({
               onClick={() =>
                 isMember || isPendingApproval ? setConfirmLeave(true) : handleAction()
               }
-              disabled={group.status === "ARCHIVED" || (
+              disabled={group.isBannedFromGroup || group.status === "ARCHIVED" || (
                 group.discoverability === "HIDDEN" && !isMember && !isPendingApproval && !group.myPendingInvite
               )}
               loading={loading}
-              variant={isMember || isPendingApproval ? "secondary" : "primary"}
+              variant={isMember || isPendingApproval || group.isBannedFromGroup ? "secondary" : "primary"}
               className="px-3.5 py-1.5 text-sm font-bold rounded-xl flex items-center gap-1.5 cursor-pointer"
             >
-              {isMember ? (
+              {group.isBannedFromGroup ? (
+                <span>Banned from group</span>
+              ) : isMember ? (
                 <>
                   <Check size={15} className="text-emerald-500" />
                   <span>Joined</span>

@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import {
   Shield,
+  Ban,
   Search,
   Users,
   MoreHorizontal,
@@ -23,13 +24,14 @@ import ProfileHoverCard from "../../profile/components/ProfileHoverCard";
 import { isDemoMode } from "../../../lib/demo/demo-store";
 import defaultUserAvatar from "../../../assets/user-image.png";
 
-export type GroupMemberAction = "ADMIN" | "MODERATOR" | "MEMBER" | "REMOVE";
+export type GroupMemberAction = "ADMIN" | "MODERATOR" | "MEMBER" | "REMOVE" | "BAN";
 
 const actionLabels: Record<GroupMemberAction, string> = {
   ADMIN: "Invite as admin",
   MODERATOR: "Invite as moderator",
   MEMBER: "Make regular member",
   REMOVE: "Remove from group",
+  BAN: "Ban member",
 };
 
 const actionExplanations: Record<GroupMemberAction, string> = {
@@ -41,6 +43,8 @@ const actionExplanations: Record<GroupMemberAction, string> = {
     "This person will remain a regular member without management permissions.",
   REMOVE:
     "They will be removed from the group and will need to rejoin to participate.",
+  BAN:
+    "This removes the member and blocks them from rejoining until a group staff member lifts the ban.",
 };
 
 function MemberOptions({
@@ -133,12 +137,12 @@ function MemberOptions({
               onSelect(action);
             }}
             className={`flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-left font-semibold ${
-              action === "REMOVE"
+              action === "REMOVE" || action === "BAN"
                 ? "text-red-600 hover:bg-red-50 focus-visible:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30 dark:focus-visible:bg-red-950/30"
                 : "text-gray-800 hover:bg-gray-100 focus-visible:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800 dark:focus-visible:bg-gray-800"
             }`}
           >
-            {action === "REMOVE"
+            {action === "BAN" ? <Ban size={16} aria-hidden="true" /> : action === "REMOVE"
               ? <UserMinus size={16} aria-hidden="true" />
               : <Shield size={16} aria-hidden="true" className="text-[#e02f21]" />}
             {actionLabels[action]}
@@ -168,6 +172,7 @@ export default function GroupMembersTab({
     updateMemberRoleInGroup,
     removeMemberFromGroup,
     invalidateGroupDetail,
+    invalidateAllGroups,
   } = useInvalidateGroupQueries();
 
   const [search, setSearch] = useState("");
@@ -251,14 +256,14 @@ export default function GroupMembersTab({
       if (targetRole !== "ADMIN") actions.push("ADMIN");
       if (targetRole !== "MODERATOR") actions.push("MODERATOR");
       if (targetRole !== "MEMBER") actions.push("MEMBER");
-      actions.push("REMOVE");
+      actions.push("REMOVE", "BAN");
       return actions;
     }
 
     if (isModerator) {
       // Moderators can only remove regular members
       if (targetRole === "MEMBER") {
-        return ["REMOVE"];
+        return ["REMOVE", "BAN"];
       }
     }
 
@@ -273,7 +278,13 @@ export default function GroupMembersTab({
     const targetName = selected.user?.name || "Member";
 
     try {
-      if (action === "REMOVE") {
+      if (action === "BAN") {
+        await groupsApi.banMember(group.id, targetMemberId);
+        removeMemberFromGroup(group.id, targetMemberId);
+        invalidateAllGroups();
+        void queryClient.invalidateQueries({ queryKey: ["groupBans", group.id] });
+        notify.success(`${targetName} was banned from the group.`);
+      } else if (action === "REMOVE") {
         await groupsApi.removeMember(group.id, targetMemberId);
         removeMemberFromGroup(group.id, targetMemberId);
         notify.success(`${targetName} removed from group.`);
@@ -291,7 +302,7 @@ export default function GroupMembersTab({
       close();
       onMembersChanged?.();
     } catch (err: any) {
-      notify.error(err.message || "Failed to update member role.");
+      notify.error(err.message || "Could not update this member.");
     } finally {
       setLoadingAction(false);
     }
@@ -510,12 +521,12 @@ export default function GroupMembersTab({
                 disabled={loadingAction}
                 onClick={execute}
                 className={`cursor-pointer px-4 py-2 text-xs font-bold text-white ${
-                  action === "REMOVE"
+                  action === "REMOVE" || action === "BAN"
                     ? "bg-red-600 hover:bg-red-700"
                     : "bg-[#e02f21] hover:bg-[#c92518]"
                 }`}
               >
-                {loadingAction ? <Loader2 size={14} className="animate-spin" /> : action === "ADMIN" || action === "MODERATOR" ? "Send invitation" : "Confirm"}
+                {loadingAction ? <Loader2 size={14} className="animate-spin" /> : action === "BAN" ? "Ban member" : action === "ADMIN" || action === "MODERATOR" ? "Send invitation" : "Confirm"}
               </Button>
             </div>
           </div>
