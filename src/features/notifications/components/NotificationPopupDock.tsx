@@ -92,9 +92,7 @@ const NotificationPopupCard: React.FC<{ notification: Notification }> = ({
 
         <div className="flex-1 min-w-0">
           <p className="text-[13px] text-gray-800 dark:text-gray-200 leading-snug line-clamp-3">
-            <span className="font-bold text-gray-900 dark:text-white mr-1">
-              {actor?.name || "Heshel Friend"}
-            </span>
+            {actor?.name && <span className="font-bold text-gray-900 dark:text-white mr-1">{actor.name}</span>}
             {notification.message}
           </p>
           <p className="text-xs font-bold text-[#e02f21] mt-1">

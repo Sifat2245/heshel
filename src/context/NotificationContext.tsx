@@ -199,13 +199,16 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
       if (incoming.type === "GROUP_INVITE") {
         queryClient.invalidateQueries({ queryKey: [GROUPS_LIST_QUERY_KEY] });
       }
-      if (incoming.type === "GROUP_JOIN_REQUEST" || incoming.type === "GROUP_MEMBER_JOINED") {
+      if (incoming.type === "GROUP_JOIN_REQUEST" || incoming.type === "GROUP_MEMBER_JOINED" || incoming.type === "GROUP_POST_REPORT") {
         const slug = incoming.metadata?.groupSlug;
         queryClient.invalidateQueries({
           predicate: ({ queryKey }) => queryKey[0] === GROUP_DETAIL_QUERY_KEY && queryKey[2] === slug,
         });
         if (incoming.type === "GROUP_MEMBER_JOINED" && incoming.groupId) {
           queryClient.invalidateQueries({ queryKey: ["groupMembers", incoming.groupId] });
+        }
+        if (incoming.type === "GROUP_POST_REPORT" && incoming.groupId) {
+          queryClient.invalidateQueries({ queryKey: ["groupPostReports", incoming.groupId] });
         }
       }
     };

@@ -59,6 +59,7 @@ export interface Post {
   author?: User;
   audience?: PostAudience;
   groupId?: string | null;
+  groupFeaturedAt?: string | null;
   postType: PostType;
   poll?: Poll;
   title?: string;

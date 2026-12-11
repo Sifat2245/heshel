@@ -4,6 +4,7 @@ import {
   GROUP_QUERY,
   GROUP_MEMBERS_QUERY,
   GROUP_BANS_QUERY,
+  GROUP_POST_REPORTS_QUERY,
   GROUP_JOIN_REQUESTS_QUERY,
   GROUP_PENDING_POSTS_QUERY,
   GROUP_PENDING_INVITATIONS_QUERY,
@@ -30,12 +31,53 @@ import {
   UPDATE_GROUP_SETTINGS_MUTATION,
   UPDATE_GROUP_LIFECYCLE_MUTATION,
   REVIEW_GROUP_POST_MUTATION,
+  SET_GROUP_POST_FEATURED_MUTATION,
+  SUBMIT_GROUP_POST_REPORT_MUTATION,
+  RESOLVE_GROUP_POST_REPORT_MUTATION,
   UPDATE_GROUP_RULES_MUTATION,
   INVITE_GROUP_LEADERSHIP_MUTATION,
 } from "../../../lib/mutations/group.mutations";
 import { Group, GroupBansPage, GroupMembersPage, CreateGroupPayload, PendingGroupPostsPage, GroupPostReviewDecision, GroupRule, GroupRuleSet, GroupRulesAcceptance, GroupLeadershipRole } from "../types/group.types";
+import type { GroupPostReportsPage, GroupReportAction } from "../types/group.types";
 
 export const groupsApi = {
+  submitPostReport: async (postId: string, reason: string, token?: string | null) => {
+    await apolloClient.mutate({
+      mutation: SUBMIT_GROUP_POST_REPORT_MUTATION,
+      variables: { postId, reason },
+      context: token ? { headers: { authorization: `Bearer ${token}` } } : undefined,
+    });
+  },
+
+  getPostReports: async (groupId: string, after: string | null, token?: string | null, signal?: AbortSignal) => {
+    const { data } = await apolloClient.query<{ groupPostReports: GroupPostReportsPage }>({
+      query: GROUP_POST_REPORTS_QUERY,
+      variables: { groupId, after },
+      fetchPolicy: "no-cache",
+      errorPolicy: "none",
+      context: { fetchOptions: { signal }, ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}) },
+    });
+    return data.groupPostReports;
+  },
+
+  resolvePostReport: async (groupId: string, reportId: string, action: GroupReportAction, token?: string | null) => {
+    await apolloClient.mutate({
+      mutation: RESOLVE_GROUP_POST_REPORT_MUTATION,
+      variables: { groupId, reportId, action },
+      context: token ? { headers: { authorization: `Bearer ${token}` } } : undefined,
+    });
+  },
+
+  setPostFeatured: async (groupId: string, postId: string, featured: boolean, token?: string | null) => {
+    const { data } = await apolloClient.mutate<{ setGroupPostFeatured: string | null }>({
+      mutation: SET_GROUP_POST_FEATURED_MUTATION,
+      variables: { groupId, postId, featured },
+      context: token ? { headers: { authorization: `Bearer ${token}` } } : undefined,
+    });
+    if (!data) throw new Error("Could not update this featured post.");
+    return data.setGroupPostFeatured;
+  },
+
   getBans: async (groupId: string, after: string | null, search: string, token?: string | null, signal?: AbortSignal) => {
     const { data } = await apolloClient.query<{ groupBans: GroupBansPage }>({
       query: GROUP_BANS_QUERY,

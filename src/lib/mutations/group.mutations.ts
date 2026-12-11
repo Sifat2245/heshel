@@ -239,3 +239,21 @@ export const REVIEW_GROUP_POST_MUTATION = gql`
   }
 `;
 
+export const SET_GROUP_POST_FEATURED_MUTATION = gql`
+  mutation SetGroupPostFeatured($groupId: ID!, $postId: ID!, $featured: Boolean!) {
+    setGroupPostFeatured(groupId: $groupId, postId: $postId, featured: $featured)
+  }
+`;
+
+export const SUBMIT_GROUP_POST_REPORT_MUTATION = gql`
+  mutation SubmitGroupPostReport($postId: ID!, $reason: String!) {
+    submitGroupPostReport(postId: $postId, reason: $reason)
+  }
+`;
+
+export const RESOLVE_GROUP_POST_REPORT_MUTATION = gql`
+  mutation ResolveGroupPostReport($groupId: ID!, $reportId: ID!, $action: GroupReportAction!) {
+    resolveGroupPostReport(groupId: $groupId, reportId: $reportId, action: $action)
+  }
+`;
+

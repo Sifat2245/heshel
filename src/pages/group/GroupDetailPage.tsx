@@ -23,7 +23,7 @@ import {
 } from '../../features/groups/components/manage/types';
 import CreatePostTrigger from '../../features/posts/components/CreatePostTrigger';
 import UploadProgressFeedCard from '../../features/posts/components/UploadProgressFeedCard';
-import { pinnedIn } from "../../features/posts/model/post-policy";
+import { uniquePreservingOrder } from "../../features/posts/model/post-policy";
 import PostCard from '../../features/posts/components/PostCard';
 import CreatePostModal from '../../features/posts/components/CreatePostModal';
 import PostDetailsModal from '../../features/posts/components/PostDetailsModal';
@@ -37,7 +37,7 @@ import {
 import { useInvalidateFeedQueries } from '../../features/posts/hooks/useFeedQueries';
 import { useToast } from '../../context/ToastContext';
 import ImageViewer from '../../components/ui/ImageViewer';
-import { ArchiveRestore, Utensils, Info, Image as ImageIcon, PauseCircle } from 'lucide-react';
+import { ArchiveRestore, Utensils, Image as ImageIcon, PauseCircle } from 'lucide-react';
 
 const GroupDetailPage = () => {
   const { slug, manageSection: manageParam } = useParams<{
@@ -80,7 +80,14 @@ const GroupDetailPage = () => {
   const [createInitialMode, setCreateInitialMode] = useState('CASUAL');
   const [selectedPostForComments, setSelectedPostForComments] = useState(null);
   const [search, setSearch] = useState('');
-  const [sort, setSort] = useState('relevant');
+  const [postSearch, setPostSearch] = useState('');
+  const [sort, setSort] = useState<'NEWEST' | 'MOST_LIKED'>('NEWEST');
+  const postEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setPostSearch(search.trim()), 200);
+    return () => window.clearTimeout(timer);
+  }, [search]);
   const [mediaIndex, setMediaIndex] = useState<number | null>(null);
   const [invitePreview, setInvitePreview] = useState<GroupInvitePreview | null>(null);
   const [joining, setJoining] = useState(false);
@@ -131,10 +138,30 @@ const GroupDetailPage = () => {
 
   const group = baseGroup ? resolveGroup(baseGroup, social.members[baseGroup.id], user?.id) : null;
 
+  const inPostTabs = activeTab === 'DISCUSSION' || activeTab === 'FEATURED';
+  const featured = activeTab === 'FEATURED';
   const {
-    data: posts = [],
-    isLoading: loadingPosts,
-  } = useGroupPostsQuery(baseGroup?.id, session?.session?.token, user?.id);
+    data: postData, isLoading: loadingPosts, isFetching: fetchingPosts, isError: postError,
+    fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError, refetch: refetchPosts,
+  } = useGroupPostsQuery(
+    baseGroup?.id,
+    { featured, search: inPostTabs ? postSearch : '', sort: inPostTabs && !featured ? sort : 'NEWEST' },
+    session?.session?.token,
+    user?.id,
+    !baseGroup?.isBannedFromGroup && (manageSection === 'HOME' || manageSection === 'MOBILE_HUB') && (inPostTabs || activeTab === 'COMMUNITY'),
+  );
+  const posts = uniquePreservingOrder(postData?.pages.flatMap((page) => page.posts) ?? []);
+  const canAutoPage = inPostTabs && hasNextPage && !fetchingPosts && !postError && (manageSection === 'HOME' || manageSection === 'MOBILE_HUB');
+  useEffect(() => {
+    const root = mainScrollRef.current;
+    const end = postEndRef.current;
+    if (!root || !end || !canAutoPage) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) void fetchNextPage({ cancelRefetch: false });
+    }, { root, rootMargin: '0px 0px 800px 0px' });
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, [canAutoPage, fetchNextPage]);
 
   const {
     invalidateGroupDetail,
@@ -364,7 +391,7 @@ const GroupDetailPage = () => {
   const manageCounts: GroupManageCounts = {
     memberRequests: group.pendingRequestsCount ?? 0,
     pendingPosts: group.pendingPostsCount ?? 0,
-    reportedContent: 0,
+    reportedContent: group.pendingGroupReportsCount ?? 0,
     bannedMembers: group.bannedMembersCount ?? 0,
   };
   const pendingManageCount =
@@ -372,7 +399,7 @@ const GroupDetailPage = () => {
     manageCounts.pendingPosts +
     manageCounts.reportedContent;
   const groupPosts = group.isBannedFromGroup ? [] : posts;
-  const visiblePosts = groupPosts.filter((post) => (activeTab !== 'FEATURED' || pinnedIn(post, social.pins, { type: 'group', groupId: group.id })) && `${post.title || ''} ${post.caption || ''}`.toLowerCase().includes(search.toLowerCase())).sort((a, b) => sort === 'newest' ? +new Date(b.createdAt) - +new Date(a.createdAt) : (b.likeCount || 0) - (a.likeCount || 0));
+  const visiblePosts = featured ? groupPosts.filter((post) => post.groupFeaturedAt) : groupPosts;
 
   const recentMedia = [...new Set<string>(groupPosts.map((post) => post.image).filter(Boolean))];
 
@@ -519,7 +546,7 @@ const GroupDetailPage = () => {
                     {/* Left Column: Discussion Posts & Featured Section */}
                     <div className="flex-1 min-w-0 w-full space-y-4">
                       {/* Write Something Card */}
-                      {isMember && !isPaused && !isArchived && (
+                      {isMember && !isPaused && !isArchived && !featured && (
                         <CreatePostTrigger
                           onClick={(mode) => {
                             setCreateInitialMode(mode);
@@ -532,34 +559,19 @@ const GroupDetailPage = () => {
                       {/* Upload Progress Feed Card (Background upload tracker) */}
                       <UploadProgressFeedCard />
 
-                      {/* Featured Section */}
-                      <div className="bg-white dark:bg-[#242526] rounded-2xl p-4 sm:p-5 border border-gray-100 dark:border-gray-800 shadow-xs space-y-3">
-                        <div className="flex items-center gap-2 text-base font-bold text-gray-900 dark:text-white">
-                          <span>Featured</span>
-                          <Info size={16} className="text-gray-400" />
+                      {!featured && (
+                        <div className="flex items-center justify-end px-1 text-sm font-semibold text-gray-500 dark:text-gray-400">
+                          <select aria-label="Sort group posts" value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} className="rounded-lg bg-transparent py-2 pr-2">
+                            <option value="NEWEST">Newest first</option>
+                            <option value="MOST_LIKED">Most liked</option>
+                          </select>
                         </div>
-
-                        <div className="p-4 sm:p-5 bg-gradient-to-r from-red-50 to-orange-50 dark:from-[#3a3b3c]/60 dark:to-gray-800 rounded-xl border border-red-100 dark:border-gray-700 flex items-start gap-3">
-
-                          <div className="min-w-0">
-                            <p className="font-bold text-base text-gray-900 dark:text-white break-words">
-                              Welcome to {group.name}!
-                            </p>
-                            <p className="text-sm sm:text-base text-gray-600 dark:text-gray-300 mt-2 leading-relaxed">
-                              Share your authentic family recipes, review local dining spots, and connect with fellow chefs. Be kind, credit original recipes, and happy cooking!
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Sort / Filter Row */}
-                      <div className="flex items-center justify-between gap-3 text-sm font-semibold text-gray-500 dark:text-gray-400 px-1">
-                        <select aria-label="Sort group posts" value={sort} onChange={(event) => setSort(event.target.value)} className="rounded-lg bg-transparent py-2 pr-2"><option value="relevant">Most relevant</option><option value="newest">Newest first</option></select>
-                        <span className="shrink-0">{visiblePosts.length} {visiblePosts.length === 1 ? 'post' : 'posts'}</span>
-                      </div>
+                      )}
 
                       {/* Post Cards Stream */}
-                      {loadingPosts && visiblePosts.length === 0 ? (
+                      {postError && !visiblePosts.length && !isFetchNextPageError ? (
+                        <button type="button" className="text-sm font-semibold text-red-600 hover:underline" onClick={() => void refetchPosts()}>Could not load posts. Retry</button>
+                      ) : (loadingPosts || search.trim() !== postSearch) && visiblePosts.length === 0 ? (
                         <div className="space-y-4">
                           <PostSkeleton />
                           <PostSkeleton />
@@ -570,8 +582,8 @@ const GroupDetailPage = () => {
                             key={post.id}
                             post={post}
                             pinContext={{ type: "group", groupId: group.id }}
-                            canManageGroupPins={canModerate}
-                            showPinBadge={activeTab === 'FEATURED'}
+                            canManageGroupPins={canModerate && !isArchived}
+                            showPinBadge
                             onOpenComments={(selected) => setSelectedPostForComments(selected)}
                             onRequireAuth={requireAuth}
                             onDeletePost={(deletedId) => {
@@ -592,6 +604,13 @@ const GroupDetailPage = () => {
                           <p className="text-sm sm:text-base text-gray-500 dark:text-gray-400 leading-relaxed">{search ? 'Try a different recipe name or keyword.' : activeTab === 'FEATURED' ? 'Pinned recipes and community announcements will appear here.' : 'No posts in this group yet. Be the first to share a recipe or kitchen story.'}</p>
                         </div>
                       )}
+                        {isFetchingNextPage && <p role="status" className="py-2 text-center text-sm text-gray-500">Loading more posts…</p>}
+                      {isFetchNextPageError && (
+                        <button type="button" className="text-sm font-semibold text-red-600 hover:underline" onClick={() => void fetchNextPage()}>
+                          Could not load more posts. Retry
+                        </button>
+                      )}
+                      {hasNextPage && <div ref={postEndRef} className="h-px" aria-hidden="true" />}
                     </div>
 
                     {/* Right Column: About Card + Recent Media */}

@@ -14,6 +14,7 @@ import Button from "../../../components/ui/Button";
 import Avatar from "../../../components/ui/Avatar";
 import { useToast } from "../../../context/ToastContext";
 import { postsApi } from "../../posts/api/posts.api";
+import { isDemoMode } from "../../../lib/demo/demo-store";
 
 export default function PostPoll({
   post,
@@ -30,26 +31,16 @@ export default function PostPoll({
     return post.poll || state.polls[post.poll?.id || post.id];
   });
 
-  const activePostId = useRef(post.id);
-  const activePollId = useRef(post.poll?.id);
+  const pending = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+  const displayedPoll = post.poll || state.polls[post.id];
 
   useEffect(() => {
-    if (
-      post.id !== activePostId.current ||
-      post.poll?.id !== activePollId.current
-    ) {
-      activePostId.current = post.id;
-      activePollId.current = post.poll?.id;
-      if (post.poll) {
-        setPoll(post.poll);
-      } else if (state.polls[post.poll?.id || post.id]) {
-        setPoll(state.polls[post.poll?.id || post.id]);
-      }
-    }
-  }, [post.id, post.poll, state.polls]);
+    setPoll(displayedPoll);
+  }, [displayedPoll]);
 
   const [votersOpen, setVotersOpen] = useState(false);
-  const localPoll = String(post.id).startsWith("local-post-");
+  const localPoll = isDemoMode() || String(post.id).startsWith("local-post-");
   const voterQuery = useQuery({
     queryKey: ["pollVoters", user?.id, poll?.id, poll?.options.map((option) => option.voterIds)],
     queryFn: () => postsApi.getPollVoters(poll.id),
@@ -71,7 +62,8 @@ export default function PostPoll({
   if (!poll) return null;
   const ended = pollEnded(poll);
   const voters = pollVoters(poll);
-  const memberRequired = post.group?.isMember === false;
+  const memberRequired = Boolean(user && post.group?.isMember === false);
+  const groupPaused = post.group?.status === "PAUSED" || post.group?.status === "ARCHIVED";
   const isAuthor = user?.id === (poll.authorId || post.authorId);
   const voted = (poll.options || []).some(
     (o) =>
@@ -80,7 +72,9 @@ export default function PostPoll({
 
   async function vote(optionId: string) {
     if (!user) return onRequireAuth?.();
-    if (memberRequired) return;
+    if (memberRequired || groupPaused || ended || pending.current) return;
+    pending.current = true;
+    setSubmitting(true);
 
     const prevPoll = poll;
     try {
@@ -88,33 +82,35 @@ export default function PostPoll({
       const nextPoll = castVote(poll, optionId, user.id);
       setPoll(nextPoll);
       onUpdatePoll?.(nextPoll);
-      update((s) => {
-        s.polls[poll.id] = nextPoll;
-        s.people[user.id] = user;
-      });
+      if (localPoll) {
+        update((s) => {
+          s.polls[poll.id] = nextPoll;
+          s.people[user.id] = user;
+        });
+        return;
+      }
 
       // 2. Call GraphQL API in background
       const updated = await postsApi.votePoll(poll.id, optionId);
       if (updated) {
         setPoll(updated);
         onUpdatePoll?.(updated);
-        update((s) => {
-          s.polls[poll.id] = updated;
-        });
       }
     } catch (e: any) {
       // Rollback on error
       setPoll(prevPoll);
       onUpdatePoll?.(prevPoll);
-      update((s) => {
-        s.polls[poll.id] = prevPoll;
-      });
       notify.error(e.message || "Failed to submit vote");
+    } finally {
+      pending.current = false;
+      setSubmitting(false);
     }
   }
 
   async function handleToggleStatus() {
-    if (!isAuthor) return;
+    if (!isAuthor || pending.current) return;
+    pending.current = true;
+    setSubmitting(true);
     setConfirm(false);
 
     const prevPoll = poll;
@@ -129,27 +125,25 @@ export default function PostPoll({
       // 1. Optimistic UI update immediately
       setPoll(nextPoll);
       onUpdatePoll?.(nextPoll);
-      update((s) => {
-        s.polls[poll.id] = nextPoll;
-      });
+      if (localPoll) {
+        update((s) => { s.polls[poll.id] = nextPoll; });
+        return;
+      }
 
       // 2. Call GraphQL API in background
       const updated = await postsApi.togglePollStatus(poll.id);
       if (updated) {
         setPoll(updated);
         onUpdatePoll?.(updated);
-        update((s) => {
-          s.polls[poll.id] = updated;
-        });
       }
     } catch (e: any) {
       // Rollback on error
       setPoll(prevPoll);
       onUpdatePoll?.(prevPoll);
-      update((s) => {
-        s.polls[poll.id] = prevPoll;
-      });
       notify.error(e.message || "Failed to update poll status");
+    } finally {
+      pending.current = false;
+      setSubmitting(false);
     }
   }
   return (
@@ -190,7 +184,7 @@ export default function PostPoll({
               type="button"
               key={option.id}
               aria-pressed={selected}
-              disabled={ended || memberRequired}
+              disabled={ended || memberRequired || groupPaused || submitting}
               onClick={() => vote(option.id)}
               className={`relative w-full overflow-hidden border rounded-xl flex items-center gap-3 px-3.5 py-3 text-left transition-all ${
                 selected
@@ -240,6 +234,7 @@ export default function PostPoll({
           <button
             type="button"
             onClick={() => setConfirm(true)}
+            disabled={submitting}
             className="font-semibold text-[#e02f21]"
           >
             {ended ? "Reopen voting" : "End poll"}
@@ -251,9 +246,11 @@ export default function PostPoll({
         className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed"
       >
         {memberRequired ? (
-          <Link to={`/group/${post.group.slug}`} className="text-[#e02f21]">
+          <Link to={`/group/${post.group.slug}?join=1`} className="text-[#e02f21]">
             Join this group to vote.
           </Link>
+        ) : groupPaused && !ended ? (
+          "This group is temporarily closed to voting."
         ) : ended ? (
           "The results are final unless the author reopens voting."
         ) : voted ? (

@@ -91,6 +91,7 @@ export const POST_FRAGMENT = gql`
     authorId
     authorGroupRole
     groupId
+    groupFeaturedAt
     postType
     status
     audience
@@ -151,6 +152,7 @@ export const POST_FRAGMENT = gql`
       avatar
       coverImage
       privacy
+      status
       isMember
     }
     originalPost {
@@ -210,6 +212,8 @@ export const FEED_QUERY = gql`
     $search: String
     $authorId: ID
     $groupId: ID
+    $groupFeatured: Boolean
+    $groupSort: GroupPostSort
     $filter: String
   ) {
     feed(
@@ -220,6 +224,8 @@ export const FEED_QUERY = gql`
       search: $search
       authorId: $authorId
       groupId: $groupId
+      groupFeatured: $groupFeatured
+      groupSort: $groupSort
       filter: $filter
     ) {
       edges {
@@ -520,6 +526,7 @@ export const GROUP_QUERY = gql`
       rulesVersion
       rules { id title body }
       bannedMembersCount
+      pendingGroupReportsCount
       isBannedFromGroup
       coverImage
       avatar
@@ -586,6 +593,15 @@ export const GROUP_BANS_QUERY = gql`
         id createdAt canUnban
         user { id name image username }
       }
+    }
+  }
+`;
+
+export const GROUP_POST_REPORTS_QUERY = gql`
+  query GetGroupPostReports($groupId: ID!, $after: ID) {
+    groupPostReports(groupId: $groupId, after: $after) {
+      endCursor
+      nodes { id reason createdAt post { id title caption authorName } }
     }
   }
 `;

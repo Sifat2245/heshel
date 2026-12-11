@@ -95,6 +95,30 @@ function localPosts(params: PostFilterParams, actorId?: string) {
 }
 
 export const postsApi = {
+  getGroupPostPage: async (
+    groupId: string,
+    params: { featured?: boolean; search?: string; sort?: "NEWEST" | "MOST_LIKED"; type?: string },
+    after: string | null,
+    token?: string | null,
+    signal?: AbortSignal,
+  ) => {
+    const { data } = await apolloClient.query({
+      query: FEED_QUERY,
+      variables: {
+        first: 12, after, groupId, groupFeatured: params.featured, groupSort: params.sort,
+        search: params.search || undefined, type: params.type,
+      },
+      fetchPolicy: "no-cache",
+      errorPolicy: "none",
+      context: { fetchOptions: { signal }, ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}) },
+    });
+    if (!data?.feed) throw new Error("Could not load group posts.");
+    return {
+      posts: data.feed.edges.map(({ node }: { node: Post }) => node),
+      cursor: data.feed.pageInfo.hasNextPage ? data.feed.pageInfo.endCursor as string : null,
+    };
+  },
+
   getPosts: async (
     params: PostFilterParams = {},
     token: string | null = null,

@@ -12,6 +12,8 @@ import { usePostLike } from "../model/usePostLike";
 import { useToast } from "../../../context/ToastContext";
 import Modal from "../../../components/ui/Modal";
 import { pinnedIn, canSharePost, type PinContext } from "../model/post-policy";
+import groupsApi from "../../groups/api/groups.api";
+import { useInvalidateGroupQueries } from "../../groups/hooks/useGroupQueries";
 import { isStepGalleryFullscreen, isShowNutritionOverlay } from "../../../lib/media-preferences";
 import SaveRecipeModal from "../../kitchen/components/SaveRecipeModal";
 import { useKitchen } from "../../kitchen/model/kitchen-store";
@@ -83,7 +85,10 @@ const PostCard: React.FC<PostCardProps> = ({
   // Post Actions Menu State
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
-  const isPinned = pinnedIn(post, social.pins, pinContext);
+  const groupPin = pinContext?.type === "group";
+  const isPinned = groupPin ? Boolean(post.groupFeaturedAt) : pinnedIn(post, social.pins, pinContext);
+  const [changingFeature, setChangingFeature] = useState(false);
+  const { invalidateGroupPosts } = useInvalidateGroupQueries();
   const canPin =
     pinContext?.type === "profile"
       ? user?.id === (post.authorId || post.author?.id)
@@ -94,7 +99,7 @@ const PostCard: React.FC<PostCardProps> = ({
         );
   const [isDeleted, setIsDeleted] = useState(false);
   const [isHidden, setIsHidden] = useState(false);
-  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [reportDestination, setReportDestination] = useState<"GROUP" | "PLATFORM" | null>(null);
 
   // Edit & Audience Modals State
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -155,25 +160,31 @@ const PostCard: React.FC<PostCardProps> = ({
     };
   }, [isMenuOpen]);
 
-  const handleTogglePin = () => {
-    if (!canPin || !pinContext) return;
+  const handleTogglePin = async () => {
+    if (!canPin || !pinContext || changingFeature) return;
     const nextState = !isPinned;
     try {
-      updateSocial((state) => {
+      if (pinContext.type === "group") {
+        setChangingFeature(true);
+        const groupFeaturedAt = await groupsApi.setPostFeatured(pinContext.groupId, post.id, nextState, session?.session?.token);
+        onUpdatePost?.({ ...post, groupFeaturedAt });
+        invalidateGroupPosts(pinContext.groupId);
+      } else updateSocial((state) => {
         const saved = (state.pins[post.id] ||= {});
-        if (pinContext.type === "profile") saved.profile = nextState;
-        else (saved.groups ||= {})[pinContext.groupId] = nextState;
+        saved.profile = nextState;
       });
       setIsMenuOpen(false);
       notify.success(
         nextState
           ? pinContext.type === "group"
-            ? "Post pinned in this group's Featured section"
+            ? "Post added to Featured."
             : "Post pinned to your profile"
-          : "Post unpinned",
+          : groupPin ? "Post removed from Featured." : "Post unpinned",
       );
-    } catch {
-      notify.error("Could not save this pin on your device. Please try again.");
+    } catch (error) {
+      notify.error(error instanceof Error ? error.message : "Could not update this pin. Please try again.");
+    } finally {
+      setChangingFeature(false);
     }
   };
 
@@ -416,7 +427,7 @@ const PostCard: React.FC<PostCardProps> = ({
             <Pin size={13} className="fill-[#e02f21]" />
             <span>
               {pinContext?.type === "group"
-                ? "Pinned in this group"
+                ? "Featured"
                 : "Pinned to profile"}
             </span>
           </div>
@@ -476,6 +487,7 @@ const PostCard: React.FC<PostCardProps> = ({
                 <button
                   type="button"
                   onClick={handleTogglePin}
+                  disabled={changingFeature}
                   className="w-full px-4 py-2.5 text-left text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition flex items-center gap-3 cursor-pointer"
                 >
                   <Pin
@@ -484,15 +496,11 @@ const PostCard: React.FC<PostCardProps> = ({
                   />
                   <div>
                     <p className="font-bold text-sm text-gray-900 dark:text-white">
-                      {isPinned
-                        ? "Unpin post"
-                        : pinContext?.type === "group"
-                          ? "Pin in group"
-                          : "Pin to profile"}
+                      {groupPin ? (isPinned ? "Remove from Featured" : "Feature post") : (isPinned ? "Unpin post" : "Pin to profile")}
                     </p>
                     <p className="text-xs text-gray-500 dark:text-gray-400 font-normal">
                       {isPinned
-                        ? "Remove from top"
+                        ? groupPin ? "Hide from the Featured tab" : "Remove from top"
                         : pinContext?.type === "group"
                           ? "Show in this group’s Featured section"
                           : "Keep at the top of your profile"}
@@ -613,18 +621,32 @@ const PostCard: React.FC<PostCardProps> = ({
                     </div>
                   </button>
 
+                  {post.groupId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMenuOpen(false);
+                        if (!user) return onRequireAuth?.();
+                        setReportDestination("GROUP");
+                      }}
+                      className="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-sm font-bold hover:bg-gray-100 dark:hover:bg-gray-800"
+                    >
+                      <AlertTriangle size={18} className="text-gray-500" />
+                      Report to group admins
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
                       setIsMenuOpen(false);
-                      setIsReportModalOpen(true);
+                      setReportDestination("PLATFORM");
                     }}
                     className="w-full px-4 py-2.5 text-left text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition flex items-center gap-3 cursor-pointer"
                   >
                     <AlertTriangle size={18} className="text-gray-500" />
                     <div>
                       <p className="font-bold text-sm text-gray-900 dark:text-white">
-                        Report post
+                        {post.groupId ? "Report to Heshel" : "Report post"}
                       </p>
                       <p className="text-xs text-gray-500 dark:text-gray-400 font-normal">
                         We won't let {post.author?.name || 'them'} know who reported it
@@ -1065,8 +1087,9 @@ const PostCard: React.FC<PostCardProps> = ({
 
       {/* Report Post Modal */}
       <ReportModal
-        isOpen={isReportModalOpen}
-        onClose={() => setIsReportModalOpen(false)}
+        isOpen={reportDestination !== null}
+        onClose={() => setReportDestination(null)}
+        toGroupStaff={reportDestination === "GROUP"}
         targetType="POST"
         targetId={post.id}
         targetAuthorName={post.author?.name}

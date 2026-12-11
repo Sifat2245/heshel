@@ -10,6 +10,17 @@ export interface GroupRule { id: string; title: string; body: string }
 export interface GroupRuleSet { rulesVersion: number; rules: GroupRule[] }
 export interface GroupRulesAcceptance { version: number; ruleIds: string[] }
 export type GroupPostReviewDecision = "APPROVE" | "REJECT";
+export type GroupReportAction = "RESOLVE" | "DISMISS" | "REMOVE_POST";
+
+export interface GroupPostReportsPage {
+  nodes: {
+    id: string;
+    reason: string;
+    createdAt: string;
+    post: { id: string; title: string | null; caption: string | null; authorName: string } | null;
+  }[];
+  endCursor: string | null;
+}
 
 export interface PendingGroupPost {
   id: string;
@@ -152,6 +163,7 @@ export interface Group {
   pendingRequestsCount?: number;
   pendingPostsCount?: number;
   bannedMembersCount?: number;
+  pendingGroupReportsCount?: number;
   isBannedFromGroup?: boolean;
   members?: GroupMember[];
   lastActive?: string;

@@ -40,7 +40,7 @@ const SECTION_META: Record<
   },
   REPORTED_CONTENT: {
     title: "Member-reported content",
-    subtitle: "Review posts, comments, or members flagged by the community.",
+    subtitle: "Review posts reported to group admins and moderators.",
   },
   BANNED_MEMBERS: {
     title: "Banned members",
@@ -107,7 +107,9 @@ export const GroupManageView: React.FC<GroupManageViewProps> = ({
           onUpdated={onGroupUpdated}
         />
       )}
-      {section === "REPORTED_CONTENT" && <ReportedContentPanel />}
+      {section === "REPORTED_CONTENT" && (
+        <ReportedContentPanel key={group.id} group={group} token={token} onUpdated={onGroupUpdated} />
+      )}
       {section === "BANNED_MEMBERS" && (
         <BannedMembersPanel key={group.id} group={group} token={token} onUpdated={onGroupUpdated} />
       )}

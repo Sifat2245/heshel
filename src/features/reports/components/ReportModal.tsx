@@ -21,12 +21,14 @@ import {
 import { reportsApi } from "../api/reports.api";
 import { friendsApi } from "../../friends/api/friends.api";
 import { useAuth } from "../../../context/AuthContext";
+import groupsApi from "../../groups/api/groups.api";
 
 export interface ReportModalProps {
   isOpen: boolean;
   onClose: () => void;
   targetType: "POST" | "USER" | "GROUP";
   targetId: string;
+  toGroupStaff?: boolean;
   targetAuthorName?: string;
   targetAuthorId?: string;
   onHide?: () => void;
@@ -39,6 +41,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   onClose,
   targetType,
   targetId,
+  toGroupStaff = false,
   targetAuthorName,
   targetAuthorId,
   onHide,
@@ -137,11 +140,11 @@ export const ReportModal: React.FC<ReportModalProps> = ({
       : selectedCategory.label;
 
     try {
-      await reportsApi.submitReport({
-        targetType,
-        targetId,
-        reason: formattedReason,
-      });
+      if (toGroupStaff) {
+        await groupsApi.submitPostReport(targetId, formattedReason, session?.session?.token);
+      } else {
+        await reportsApi.submitReport({ targetType, targetId, reason: formattedReason });
+      }
       setStep(4);
     } catch (err: any) {
       setError(err?.message || "Failed to submit report. Please try again.");
@@ -293,7 +296,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                 You're about to submit a report
               </h4>
               <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mb-5 leading-relaxed">
-                We only remove content that goes against our Community Standards.
+                {toGroupStaff ? "This report will go to the group’s admins and moderators." : "We only remove content that goes against our Community Standards."}
               </p>
 
               <div className="space-y-2 mb-6">
@@ -346,7 +349,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                 Thanks for letting us know
               </h4>
               <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mb-6 leading-relaxed max-w-sm mx-auto">
-                We use your feedback to help our systems learn when something's not right.
+                {toGroupStaff ? "You’ll get a notification once group staff review your report." : "We use your feedback to help our systems learn when something's not right."}
               </p>
 
               {/* Other steps you can take */}

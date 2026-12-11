@@ -1,6 +1,7 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import groupsApi from "../api/groups.api";
 import postsApi from "../../posts/api/posts.api";
+import type { Post } from "../../posts/types/post.types";
 import type { Group } from "../types/group.types";
 
 import { GROUPS_LIST_QUERY_KEY, GROUP_FEED_POSTS_QUERY_KEY, GROUP_DETAIL_QUERY_KEY } from "./group-query-keys";
@@ -199,31 +200,30 @@ export function useGroupDetailQuery(
   });
 }
 
+type GroupPostFilters = Parameters<typeof postsApi.getGroupPostPage>[1];
+type GroupPostPages = { pages: { posts: Post[]; cursor: string | null }[]; pageParams: (string | null)[] };
+
 export function useGroupPostsQuery(
-  groupId?: string,
+  groupId: string | undefined,
+  filters: GroupPostFilters,
   token?: string | null,
   userId?: string,
+  enabled = true,
 ) {
-  const scope = userId || "anonymous";
-  const cacheKey = groupId ? `posts:${scope}:${groupId}` : "";
-  const cached = cacheKey ? readGroupCache<any[]>(cacheKey) : undefined;
-
-  return useQuery({
-    queryKey: [GROUP_POSTS_QUERY_KEY, groupId, scope],
-    queryFn: async () => {
-      if (!groupId) return [];
-      const posts = await postsApi.getPosts({ groupId }, token, userId);
-      if (cacheKey) writeGroupCache(cacheKey, posts);
-      return posts;
-    },
-    initialData: cached?.data,
-    initialDataUpdatedAt: 0,
-    enabled: Boolean(groupId),
-    staleTime: 10 * 60 * 1000,
-    gcTime: 15 * 60 * 1000,
-    placeholderData: (previousData) => previousData,
-    refetchOnWindowFocus: false,
+  return useInfiniteQuery({
+    queryKey: [GROUP_POSTS_QUERY_KEY, groupId, userId ?? "anonymous", filters],
+    queryFn: ({ pageParam, signal }) => postsApi.getGroupPostPage(groupId!, filters, pageParam, token, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page, _pages, _pageParam, pageParams) =>
+      page.cursor && !pageParams.includes(page.cursor) ? page.cursor : undefined,
+    enabled: Boolean(groupId) && enabled,
+    staleTime: 30_000,
   });
+}
+
+function updateGroupPostPages(data: GroupPostPages | undefined, update: (posts: Post[]) => Post[]) {
+  if (!data?.pages.length) return data;
+  return { ...data, pages: data.pages.map((page) => ({ ...page, posts: update(page.posts) })) };
 }
 
 export function useInvalidateGroupQueries() {
@@ -355,14 +355,17 @@ export function useInvalidateGroupQueries() {
       });
     },
     prependPostToGroup: (groupId: string, newPost: any) => {
-      // Add to group posts query
-      queryClient.setQueriesData(
-        { queryKey: [GROUP_POSTS_QUERY_KEY, groupId] },
-        (oldPosts: any) => {
-          if (!Array.isArray(oldPosts)) return [newPost];
-          return [newPost, ...oldPosts.filter((p: any) => p.id !== newPost.id)];
-        }
-      );
+      queryClient.setQueriesData<GroupPostPages>({
+        queryKey: [GROUP_POSTS_QUERY_KEY, groupId],
+        predicate: ({ queryKey }) => {
+          const filters = queryKey[3] as GroupPostFilters | undefined;
+          return Boolean(filters && !filters.featured && !filters.search && !filters.type && filters.sort !== "MOST_LIKED");
+        },
+      }, (data) => {
+        if (!data?.pages.length || data.pages.some((page) => page.posts.some((post) => post.id === newPost.id))) return data;
+        const [first, ...rest] = data.pages;
+        return { ...data, pages: [{ ...first, posts: [newPost, ...first.posts] }, ...rest] };
+      });
       // Add to group feed query
       queryClient.setQueriesData(
         { queryKey: [GROUP_FEED_POSTS_QUERY_KEY] },
@@ -373,12 +376,9 @@ export function useInvalidateGroupQueries() {
       );
     },
     updatePostInGroup: (groupId: string, updatedPost: any) => {
-      queryClient.setQueriesData(
+      queryClient.setQueriesData<GroupPostPages>(
         { queryKey: [GROUP_POSTS_QUERY_KEY, groupId] },
-        (oldPosts: any) => {
-          if (!Array.isArray(oldPosts)) return oldPosts;
-          return oldPosts.map((p: any) => (p.id === updatedPost.id ? { ...p, ...updatedPost } : p));
-        }
+        (data) => updateGroupPostPages(data, (posts) => posts.map((post) => post.id === updatedPost.id ? { ...post, ...updatedPost } : post)),
       );
       queryClient.setQueriesData(
         { queryKey: [GROUP_FEED_POSTS_QUERY_KEY] },
@@ -389,12 +389,9 @@ export function useInvalidateGroupQueries() {
       );
     },
     deletePostFromGroup: (groupId: string, postId: string) => {
-      queryClient.setQueriesData(
+      queryClient.setQueriesData<GroupPostPages>(
         { queryKey: [GROUP_POSTS_QUERY_KEY, groupId] },
-        (oldPosts: any) => {
-          if (!Array.isArray(oldPosts)) return oldPosts;
-          return oldPosts.filter((p: any) => p.id !== postId);
-        }
+        (data) => updateGroupPostPages(data, (posts) => posts.filter((post) => post.id !== postId)),
       );
       queryClient.setQueriesData(
         { queryKey: [GROUP_FEED_POSTS_QUERY_KEY] },
