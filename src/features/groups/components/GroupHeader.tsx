@@ -318,6 +318,9 @@ const GroupHeader = ({
               onClick={() =>
                 isMember || isPendingApproval ? setConfirmLeave(true) : handleAction()
               }
+              disabled={group.status === "ARCHIVED" || (
+                group.discoverability === "HIDDEN" && !isMember && !isPendingApproval && !group.myPendingInvite
+              )}
               loading={loading}
               variant={isMember || isPendingApproval ? "secondary" : "primary"}
               className="px-3.5 py-1.5 text-sm font-bold rounded-xl flex items-center gap-1.5 cursor-pointer"
@@ -330,6 +333,8 @@ const GroupHeader = ({
                 </>
               ) : isPendingApproval ? (
                 <span>Pending approval</span>
+              ) : group.discoverability === "HIDDEN" && !group.myPendingInvite ? (
+                <span>Invitation required</span>
               ) : (
                 <span>Join Group</span>
               )}

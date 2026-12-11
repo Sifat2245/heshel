@@ -186,7 +186,7 @@ export function useGroupDetailQuery(
     queryFn: async () => {
       if (!slug) return null;
       const group = await groupsApi.getGroupBySlug(slug, token, memberLimit);
-      if (group && cacheKey) writeGroupCache(cacheKey, group);
+      if (cacheKey) writeGroupCache(cacheKey, group);
       return group;
     },
     initialData: cached?.data,

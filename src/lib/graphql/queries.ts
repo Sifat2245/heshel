@@ -610,6 +610,19 @@ export const GROUP_JOIN_REQUESTS_QUERY = gql`
   }
 `;
 
+export const GROUP_PENDING_POSTS_QUERY = gql`
+  query GetGroupPendingPosts($groupId: ID!, $after: ID) {
+    groupPendingPosts(groupId: $groupId, after: $after) {
+      endCursor
+      nodes {
+        id originalPostId postType title caption image images createdAt ingredients instructions
+        author { id name image }
+        poll { question options { text } }
+      }
+    }
+  }
+`;
+
 export const GROUP_PENDING_INVITATIONS_QUERY = gql`
   query GetGroupPendingInvitations($groupId: ID!) {
     groupPendingInvitations(groupId: $groupId) {

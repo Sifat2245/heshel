@@ -102,7 +102,9 @@ export const GroupManageView: React.FC<GroupManageViewProps> = ({
           group={group}
           isAdmin={isAdmin}
           pendingCount={counts.pendingPosts}
+          token={token}
           onSelectSection={onSelectSection}
+          onUpdated={onGroupUpdated}
         />
       )}
       {section === "REPORTED_CONTENT" && <ReportedContentPanel />}

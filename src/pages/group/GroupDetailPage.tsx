@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, Link, useNavigate, useMatch, useSearchParams } from 'react-router';
+import { useParams, Link, useLocation, useNavigate, useMatch, useSearchParams } from 'react-router';
 import { useSession } from '../../lib/auth-client';
 import SocialHeader from '../../widgets/navbar/SocialHeader';
 import GroupHeader from '../../features/groups/components/GroupHeader';
@@ -47,6 +47,7 @@ const GroupDetailPage = () => {
   const inviteToken = searchParams.get('invite') || '';
   const { data: session } = useSession();
   const navigate = useNavigate();
+  const location = useLocation();
   const { state: social, user } = useSocial();
   const { notify } = useToast();
 
@@ -55,8 +56,7 @@ const GroupDetailPage = () => {
     isManageRoute,
     manageParam
   );
-  const needsRoster = isManageRoute ? manageSection === 'SETTINGS'
-    : activeTab === 'COMMUNITY' || activeTab === 'SETTINGS';
+  const needsRoster = !isManageRoute && activeTab === 'COMMUNITY';
   const mainScrollRef = useRef<HTMLElement | null>(null);
 
   const navigateToManageSection = (section: GroupManageSection) => {
@@ -148,7 +148,7 @@ const GroupDetailPage = () => {
   const loading = loadingGroup || (loadingPosts && !group);
 
   const requireAuth = () => {
-    navigate('/login');
+    navigate('/login', { state: { from: { pathname: location.pathname + location.search } } });
   };
 
   const handleJoinToggle = async () => {
@@ -205,20 +205,21 @@ const GroupDetailPage = () => {
   };
 
   const handleAcceptInviteLink = async () => {
-    if (!user || !group) return requireAuth();
-    if (!inviteToken) return;
+    if (!user) return requireAuth();
+    const destination = group ?? invitePreview?.group;
+    if (!inviteToken || !destination) return;
     try {
       const res = await groupsApi.acceptInviteLink(inviteToken, session?.session?.token);
       clearInviteParam();
       if (res?.isApproved) {
-        updateGroupMembershipInCache(group.id, true, false);
-        notify.success(`Joined ${group.name}!`, 'Welcome', true);
+        updateGroupMembershipInCache(destination.id, true, false);
+        notify.success(`Joined ${destination.name}!`, 'Welcome', true);
       } else {
-        updateGroupMembershipInCache(group.id, false, true);
-        notify.info(`Join request submitted for ${group.name}. Waiting for admin approval.`);
+        updateGroupMembershipInCache(destination.id, false, true);
+        notify.info(`Join request submitted for ${destination.name}. Waiting for admin approval.`);
       }
       invalidateGroupDetail(slug);
-      invalidateGroupPosts(group.id);
+      invalidateGroupPosts(destination.id);
       invalidateGroupFeed();
       invalidateAllGroups();
       invalidateFeed();
@@ -277,6 +278,25 @@ const GroupDetailPage = () => {
               </div>
             </div>
           </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (!group && inviteToken) {
+    return (
+      <div className="min-h-screen bg-[#f0f2f5] dark:bg-[#18191a]">
+        <SocialHeader />
+        <main className="pt-[100px] md:pt-14">
+          <GroupInviteBanner
+            group={invitePreview?.group}
+            isMember={false}
+            invitePreview={invitePreview}
+            loadingPreview={loadingInvitePreview || !invitePreview}
+            hasInviteToken
+            onAcceptInviteLink={handleAcceptInviteLink}
+            onDismissInviteLink={clearInviteParam}
+          />
         </main>
       </div>
     );
@@ -389,7 +409,10 @@ const GroupDetailPage = () => {
               onSelectSection={navigateToManageSection}
               onBackMobileHub={() => navigateToManageSection('MOBILE_HUB')}
               onBackHome={() => navigateToManageSection('HOME')}
-              onGroupUpdated={() => invalidateGroupDetail(slug)}
+              onGroupUpdated={() => {
+                invalidateGroupDetail(slug);
+                invalidateAllGroups();
+              }}
             />
           ) : (
             <>
@@ -579,8 +602,6 @@ const GroupDetailPage = () => {
                   </div>
                 )}
 
-                {activeTab === 'COMMUNITY' && <GroupCommunityTab group={group} posts={posts} isMember={isMember} onCreatePost={() => { setCreateInitialMode('RECIPE'); setIsCreateOpen(true); }} />}
-
                 {activeTab === 'ABOUT' && (
                   <div className="max-w-[700px] mx-auto">
                     <GroupAboutCard group={group} />
@@ -589,9 +610,12 @@ const GroupDetailPage = () => {
 
           {activeTab === 'COMMUNITY' && (
             <GroupCommunityTab
+              key={group.id}
               group={group}
               posts={posts}
               isMember={isMember}
+              token={session?.session?.token}
+              onGroupUpdated={() => invalidateGroupDetail(slug)}
               onCreatePost={() => {
                 setCreateInitialMode('RECIPE');
                 setIsCreateOpen(true);

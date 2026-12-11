@@ -233,3 +233,9 @@ export const UPDATE_GROUP_LIFECYCLE_MUTATION = gql`
   }
 `;
 
+export const REVIEW_GROUP_POST_MUTATION = gql`
+  mutation ReviewGroupPost($groupId: ID!, $postId: ID!, $decision: GroupPostReviewDecision!) {
+    reviewGroupPost(groupId: $groupId, postId: $postId, decision: $decision)
+  }
+`;
+

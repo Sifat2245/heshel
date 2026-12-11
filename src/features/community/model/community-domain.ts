@@ -42,12 +42,17 @@ export type Challenge = {
   title: string;
   description: string;
   rules: string;
-  authorId: string;
+  authorId: string | null;
   createdAt: string;
-  endsAt?: string;
+  endsAt?: string | null;
   closed: boolean;
   participants: string[];
-  entries: { userId: string; recipeId: string }[];
+  people?: { id: string; name: string; image?: string | null }[];
+  entries: {
+    userId: string;
+    recipeId: string;
+    recipe?: { id: string; title?: string | null; image?: string | null };
+  }[];
 };
 export type MemberChanges = {
   roles: Record<string, MemberRole>;

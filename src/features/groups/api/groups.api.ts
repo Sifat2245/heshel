@@ -4,6 +4,7 @@ import {
   GROUP_QUERY,
   GROUP_MEMBERS_QUERY,
   GROUP_JOIN_REQUESTS_QUERY,
+  GROUP_PENDING_POSTS_QUERY,
   GROUP_PENDING_INVITATIONS_QUERY,
   GROUP_INVITE_LINK_QUERY,
   GROUP_INVITE_PREVIEW_QUERY,
@@ -26,10 +27,30 @@ import {
   UPDATE_GROUP_SETTINGS_MUTATION,
   TRANSFER_GROUP_OWNERSHIP_MUTATION,
   UPDATE_GROUP_LIFECYCLE_MUTATION,
+  REVIEW_GROUP_POST_MUTATION,
 } from "../../../lib/mutations/group.mutations";
-import { Group, GroupMembersPage, CreateGroupPayload } from "../types/group.types";
+import { Group, GroupMembersPage, CreateGroupPayload, PendingGroupPostsPage, GroupPostReviewDecision } from "../types/group.types";
 
 export const groupsApi = {
+  getPendingPosts: async (groupId: string, after: string | null, token?: string | null, signal?: AbortSignal) => {
+    const { data } = await apolloClient.query<{ groupPendingPosts: PendingGroupPostsPage }>({
+      query: GROUP_PENDING_POSTS_QUERY,
+      variables: { groupId, after },
+      fetchPolicy: "no-cache",
+      errorPolicy: "none",
+      context: { fetchOptions: { signal }, ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}) },
+    });
+    return data.groupPendingPosts;
+  },
+
+  reviewPost: async (groupId: string, postId: string, decision: GroupPostReviewDecision, token?: string | null) => {
+    await apolloClient.mutate({
+      mutation: REVIEW_GROUP_POST_MUTATION,
+      variables: { groupId, postId, decision },
+      context: token ? { headers: { authorization: `Bearer ${token}` } } : undefined,
+    });
+  },
+
   getGroups: async (
     params?: string | { search?: string; limit?: number; myGroups?: boolean },
     token: string | null = null,
@@ -65,7 +86,7 @@ export const groupsApi = {
     slug: string,
     token: string | null = null,
     memberLimit?: number,
-  ): Promise<Group> => {
+  ): Promise<Group | null> => {
     const { data } = await apolloClient.query({
       query: GROUP_QUERY,
       variables: { slug, memberLimit },
@@ -78,7 +99,7 @@ export const groupsApi = {
           }
         : undefined,
     });
-    return data?.group;
+    return data?.group ?? null;
   },
 
   getMembers: async (

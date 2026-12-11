@@ -30,6 +30,7 @@ export const MemberRequestsPanel: React.FC<MemberRequestsPanelProps> = ({
   const [invitations, setInvitations] = useState<GroupPendingInvitation[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const archived = group.status === "ARCHIVED";
 
   const loadData = useCallback(async () => {
     if (!group?.id) return;
@@ -56,6 +57,7 @@ export const MemberRequestsPanel: React.FC<MemberRequestsPanelProps> = ({
     memberId: string,
     action: "APPROVE" | "REJECT",
   ) => {
+    if (archived) return;
     setBusyId(memberId);
     try {
       await groupsApi.handleJoinRequest(group.id, memberId, action, token || null);
@@ -107,6 +109,7 @@ export const MemberRequestsPanel: React.FC<MemberRequestsPanelProps> = ({
 
   return (
     <div className="bg-white dark:bg-[#242526] rounded-2xl p-5 sm:p-6 border border-gray-100 dark:border-gray-800 shadow-xs space-y-4">
+      {archived && <p className="text-sm text-gray-500 dark:text-gray-400">Unarchive this group to review join requests.</p>}
       {/* Sub-tabs */}
       <div className="flex items-center gap-2 border-b border-gray-100 dark:border-gray-800 pb-3">
         <button
@@ -204,7 +207,7 @@ export const MemberRequestsPanel: React.FC<MemberRequestsPanelProps> = ({
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    disabled={busyId === req.id}
+                    disabled={archived || busyId === req.id}
                     onClick={() => handleRequestAction(req.id, "APPROVE")}
                     className="px-3.5 py-2 rounded-xl bg-[#e02f21] hover:bg-[#c92518] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-60"
                   >
@@ -217,7 +220,7 @@ export const MemberRequestsPanel: React.FC<MemberRequestsPanelProps> = ({
                   </button>
                   <button
                     type="button"
-                    disabled={busyId === req.id}
+                    disabled={archived || busyId === req.id}
                     onClick={() => handleRequestAction(req.id, "REJECT")}
                     className="px-3.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-[#3a3b3c] dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-60"
                   >

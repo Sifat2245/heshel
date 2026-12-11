@@ -5,6 +5,27 @@ export type GroupPrivacy = "PUBLIC" | "PRIVATE";
 export type GroupJoinMode = "DIRECT" | "ADMIN_APPROVAL";
 
 export type GroupMemberRole = "ADMIN" | "MODERATOR" | "MEMBER";
+export type GroupPostReviewDecision = "APPROVE" | "REJECT";
+
+export interface PendingGroupPost {
+  id: string;
+  originalPostId: string | null;
+  postType: string;
+  title: string | null;
+  caption: string | null;
+  image: string | null;
+  images: string[];
+  ingredients: string[];
+  instructions: string[];
+  createdAt: string;
+  author: { id: string; name: string; image: string | null };
+  poll?: { question: string; options: { text: string }[] } | null;
+}
+
+export interface PendingGroupPostsPage {
+  nodes: PendingGroupPost[];
+  endCursor: string | null;
+}
 
 export interface GroupMember {
   id: string;

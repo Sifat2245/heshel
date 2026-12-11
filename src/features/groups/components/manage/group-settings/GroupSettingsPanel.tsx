@@ -37,6 +37,7 @@ export const GroupSettingsPanel: React.FC<GroupSettingsPanelProps> = ({
         onUpdated={onUpdated}
       />
       <OwnershipLifecycleCard
+        key={group.id}
         group={group}
         token={token}
         onUpdated={onUpdated}

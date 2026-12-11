@@ -8,6 +8,8 @@ import { useAuth } from "../../../../../context/AuthContext";
 import groupsApi from "../../../api/groups.api";
 import { useInvalidateGroupQueries } from "../../../hooks/useGroupQueries";
 import { useInvalidateFeedQueries } from "../../../../posts/hooks/useFeedQueries";
+import type { GroupMember } from "../../../types/group.types";
+import OwnershipMemberPicker from "./OwnershipMemberPicker";
 
 interface OwnershipLifecycleCardProps {
   group: any;
@@ -26,7 +28,7 @@ export const OwnershipLifecycleCard: React.FC<OwnershipLifecycleCardProps> = ({
   const { invalidateAllGroups, invalidateGroupPosts, invalidateGroupFeed } = useInvalidateGroupQueries();
   const { invalidateFeed } = useInvalidateFeedQueries();
 
-  const [transferTargetId, setTransferTargetId] = useState("");
+  const [selectedCandidate, setSelectedCandidate] = useState<GroupMember | null>(null);
   const [transferring, setTransferring] = useState(false);
   const [confirmTransferModal, setConfirmTransferModal] = useState(false);
 
@@ -41,26 +43,17 @@ export const OwnershipLifecycleCard: React.FC<OwnershipLifecycleCardProps> = ({
   const resume = isPaused || isArchived;
   const lifecycleLabel = isArchived ? "Unarchive group" : isPaused ? "Resume group" : "Pause group";
 
-  const transferCandidates = (group.members || []).filter((m: any) => {
-    const uid = m.userId || m.user?.id;
-    return uid && uid !== effectiveOwnerId && m.isApproved;
-  });
-
-  const selectedCandidate = transferCandidates.find(
-    (m: any) => (m.userId || m.user?.id) === transferTargetId
-  );
-
   const handleTransferOwnership = async () => {
-    if (!transferTargetId) return;
+    if (!isOwner || isArchived || !selectedCandidate) return;
     setTransferring(true);
     try {
       await groupsApi.transferGroupOwnership(
         group.id,
-        transferTargetId,
+        selectedCandidate.userId,
         token || null
       );
       notify.success("Group ownership transferred.");
-      setTransferTargetId("");
+      setSelectedCandidate(null);
       setConfirmTransferModal(false);
       onUpdated?.();
     } catch (err: any) {
@@ -108,42 +101,30 @@ export const OwnershipLifecycleCard: React.FC<OwnershipLifecycleCardProps> = ({
 
       {/* Transfer Ownership */}
       <div className="space-y-2">
-        <label
-          htmlFor="transfer-owner-select"
-          className="block text-sm font-bold text-gray-900 dark:text-white"
-        >
+        <h3 className="text-sm font-bold text-gray-900 dark:text-white">
           Transfer group ownership
-        </label>
+        </h3>
         <p className="text-xs text-gray-500 dark:text-gray-400">
           Current owner:{" "}
           <span className="font-semibold text-gray-800 dark:text-gray-200">
             {group.owner?.name || group.createdBy?.name || "Group owner"}
           </span>
-          . Only the current owner can transfer ownership to another active
-          member.
+          . {isArchived
+            ? "Unarchive the group before transferring ownership."
+            : "Only the current owner can transfer ownership to another active member."}
         </p>
         <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-          <select
-            id="transfer-owner-select"
-            disabled={!isOwner}
-            value={transferTargetId}
-            onChange={(e) => setTransferTargetId(e.target.value)}
-            className="flex-1 px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-[#3a3b3c] border border-gray-200 dark:border-gray-700 text-sm dark:text-white disabled:opacity-50"
-          >
-            <option value="">Select a member...</option>
-            {transferCandidates.map((m: any) => (
-              <option
-                key={m.id || m.userId}
-                value={m.userId || m.user?.id}
-              >
-                {m.user?.name || "Member"} ({m.role})
-              </option>
-            ))}
-          </select>
+          <OwnershipMemberPicker
+            groupId={group.id}
+            ownerId={effectiveOwnerId}
+            disabled={!isOwner || isArchived}
+            selected={selectedCandidate}
+            onSelect={setSelectedCandidate}
+          />
           <Button
             type="button"
             variant="secondary"
-            disabled={!isOwner || !transferTargetId}
+            disabled={!isOwner || isArchived || !selectedCandidate || transferring}
             onClick={() => setConfirmTransferModal(true)}
             className="shrink-0 cursor-pointer"
           >

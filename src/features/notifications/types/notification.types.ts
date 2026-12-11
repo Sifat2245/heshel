@@ -4,6 +4,7 @@ export type NotificationType =
   | "FRIEND_REQUEST"
   | "FRIEND_ACCEPT"
   | "GROUP_INVITE"
+  | "GROUP_POST_REVIEW"
   | "POST_LIKE"
   | "COMMENT_LIKE"
   | "POST_COMMENT"

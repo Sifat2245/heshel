@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import {
   Trophy,
@@ -30,6 +31,8 @@ import Button from "../../../components/ui/Button";
 import Modal from "../../../components/ui/Modal";
 import Avatar from "../../../components/ui/Avatar";
 import { useToast } from "../../../context/ToastContext";
+import groupsApi from "../api/groups.api";
+import { groupChallengesApi, type ChallengeAction } from "../api/group-challenges.api";
 
 const freshChallenge = () => ({
   title: "",
@@ -41,18 +44,24 @@ export default function GroupCommunityTab({
   group,
   posts,
   isMember,
+  token,
+  onGroupUpdated,
   onCreatePost,
   onCreatePoll,
 }: {
   group: any;
   posts: any[];
   isMember: boolean;
+  token?: string | null;
+  onGroupUpdated?: () => void;
   onCreatePost: () => void;
   onCreatePoll?: () => void;
 }) {
   const { state, update, user } = useSocial();
   const { state: kitchen, update: updateKitchen } = useKitchen();
   const { notify } = useToast();
+  const queryClient = useQueryClient();
+  const demo = isDemoMode();
   const [filter, setFilter] = useState("ALL");
   const [editing, setEditing] = useState<{
     id?: string;
@@ -62,21 +71,33 @@ export default function GroupCommunityTab({
     endsAt: string;
   } | null>(null);
   const [selected, setSelected] = useState<Challenge | null>(null);
-  const [operation, setOperation] = useState("");
+  const [operation, setOperation] = useState<"" | "CLOSE" | "REOPEN" | "DELETE">("");
   const [entryChallenge, setEntryChallenge] = useState<Challenge | null>(null);
   const [participants, setParticipants] = useState<Challenge | null>(null);
   const [pollOpen, setPollOpen] = useState(false);
   const [poll, setPoll] = useState(emptyPoll);
   const [policyOpen, setPolicyOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [, tick] = useState(0);
+  const effectiveOwnerId = group.ownerId || group.createdById || group.creatorId;
   const role =
-    user?.id === group.creatorId
+    user?.id && user.id === effectiveOwnerId
       ? "ADMIN"
-      : group.members?.find((m) => m.userId === user?.id)?.role;
+      : group.currentUserRole || group.members?.find((m) => m.userId === user?.id)?.role;
+  const canParticipate = isMember && group.status !== "ARCHIVED";
   const staff = isMember && ["ADMIN", "MODERATOR"].includes(role);
-  const policy = state.challengeCreators[group.id] || "STAFF";
-  const canCreate = isMember && canCreateChallenge(group, user?.id, policy);
-  const challenges = state.challenges[group.id] || [];
+  const policy = (demo ? state.challengeCreators[group.id] : group.challengeCreatorPolicy) || "STAFF";
+  const canCreate = canParticipate && (staff || policy === "MEMBERS");
+  const challengeQueryKey = ["groupChallenges", group.id, user?.id];
+  const challengeQuery = useQuery({
+    queryKey: challengeQueryKey,
+    queryFn: ({ signal }) => groupChallengesApi.list(group.id, token, signal),
+    enabled: !demo && Boolean(group.id),
+  });
+  const challenges = (demo ? state.challenges[group.id] : challengeQuery.data) || [];
+  const localChallenges = demo ? [] : (state.challenges[group.id] || []).filter(
+    (challenge) => challenge.authorId === user?.id,
+  );
   const visible = challenges.filter(
     (challenge) =>
       filter === "ALL" || (filter === "CLOSED") === challengeEnded(challenge),
@@ -91,6 +112,7 @@ export default function GroupCommunityTab({
     return () => window.clearInterval(timer);
   }, []);
   useEffect(() => {
+    if (!demo) return;
     if (state.challenges[group.id] && state.groupPolls[group.id]) return;
     update((s) => {
       if (!s.challenges[group.id]) {
@@ -145,9 +167,25 @@ export default function GroupCommunityTab({
         }
       }
     });
-  }, [state.challenges, state.groupPolls, group, user?.id, update]);
+  }, [demo, state.challenges, state.groupPolls, group, user?.id, update]);
   const canManage = (challenge: Challenge) =>
-    isMember && (staff || challenge.authorId === user?.id);
+    canParticipate && (staff || challenge.authorId === user?.id);
+  async function commitChallenge(work: () => Promise<void>) {
+    setSaving(true);
+    try {
+      await work();
+      await queryClient.invalidateQueries({ queryKey: challengeQueryKey });
+      return true;
+    } catch (error) {
+      notify.error(error instanceof Error ? error.message : "Couldn’t update this challenge.");
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const performChallengeAction = (challenge: Challenge, action: ChallengeAction, recipeId?: string) =>
+    commitChallenge(() => groupChallengesApi.act(group.id, challenge.id, action, token, recipeId));
   function edit(challenge: Challenge) {
     setSelected(null);
     setOperation("");
@@ -163,13 +201,28 @@ export default function GroupCommunityTab({
         : "",
     });
   }
-  function saveChallenge(event) {
+  async function saveChallenge(event: React.FormEvent) {
     event.preventDefault();
+    if (!editing || saving) return;
     const endsAt = editing.endsAt
       ? new Date(editing.endsAt).toISOString()
       : undefined;
     const error = validateChallenge(editing.title, editing.description, endsAt);
     if (error) return notify.error(error);
+    const fields = {
+      title: editing.title.trim(),
+      description: editing.description.trim(),
+      rules: editing.rules.trim(),
+      endsAt: endsAt ?? null,
+    };
+    if (!demo) {
+      const saved = await commitChallenge(() => groupChallengesApi.save(group.id, editing.id, fields, token));
+      if (!saved) return;
+      setEditing(null);
+      setFilter("ALL");
+      notify.success(editing.id ? "Challenge updated" : "Your challenge is ready");
+      return;
+    }
     try {
       update((s) => {
         const existing = s.challenges[group.id].find(
@@ -185,12 +238,6 @@ export default function GroupCommunityTab({
               )
         )
           throw new Error("Your group role does not allow this action.");
-        const fields = {
-          title: editing.title.trim(),
-          description: editing.description.trim(),
-          rules: editing.rules.trim(),
-          endsAt,
-        };
         if (existing) Object.assign(existing, fields);
         else
           s.challenges[group.id].unshift({
@@ -212,7 +259,11 @@ export default function GroupCommunityTab({
       notify.error(e.message);
     }
   }
-  function toggleJoin(challenge: Challenge) {
+  async function toggleJoin(challenge: Challenge) {
+    if (!demo) {
+      await performChallengeAction(challenge, challenge.participants.includes(user?.id) ? "LEAVE" : "JOIN");
+      return;
+    }
     try {
       update((s) => {
         const current = s.challenges[group.id].find(
@@ -235,9 +286,12 @@ export default function GroupCommunityTab({
       notify.error(e.message);
     }
   }
-  function manageChallenge() {
+  async function manageChallenge() {
+    if (!selected || !operation) return;
     try {
-      update((s) => {
+      if (!demo) {
+        if (!await performChallengeAction(selected, operation)) return;
+      } else update((s) => {
         const current = s.challenges[group.id].find(
           (c) => c.id === selected.id,
         );
@@ -268,6 +322,24 @@ export default function GroupCommunityTab({
       );
     } catch (e: any) {
       notify.error(e.message);
+    }
+  }
+
+  async function updatePolicy(value: "STAFF" | "MEMBERS") {
+    if (demo) {
+      update((s) => { s.challengeCreators[group.id] = value; });
+      return;
+    }
+    setSaving(true);
+    try {
+      await groupsApi.updateGroupSettings(group.id, { challengeCreatorPolicy: value }, token);
+      onGroupUpdated?.();
+      setPolicyOpen(false);
+      notify.success("Challenge permissions updated.");
+    } catch (error) {
+      notify.error(error instanceof Error ? error.message : "Couldn’t update challenge permissions.");
+    } finally {
+      setSaving(false);
     }
   }
   function createPoll(event) {
@@ -380,7 +452,7 @@ export default function GroupCommunityTab({
                   <Button
                     icon={joined ? Check : Plus}
                     variant={joined ? "secondary" : "primary"}
-                    disabled={!isMember || ended}
+                    disabled={!canParticipate || ended || saving}
                     onClick={() => toggleJoin(challenge)}
                   >
                     {ended
@@ -389,7 +461,7 @@ export default function GroupCommunityTab({
                         ? "Joined · leave challenge"
                         : "Join the challenge"}
                   </Button>
-                  {joined && !ended && (
+                  {joined && !ended && canParticipate && (
                     <Button
                       variant="outline"
                       onClick={() => setEntryChallenge(challenge)}
@@ -427,7 +499,8 @@ export default function GroupCommunityTab({
                     {challenge.entries.map((item) => {
                       const recipe =
                         posts.find((p) => p.id === item.recipeId) ||
-                        kitchen.recipes.find((p) => p.id === item.recipeId);
+                        item.recipe ||
+                        (demo && kitchen.recipes.find((p) => p.id === item.recipeId));
                       return (
                         recipe && (
                           <Link
@@ -447,7 +520,7 @@ export default function GroupCommunityTab({
                                 {recipe.title}
                               </span>
                               <span className="block text-xs text-gray-500 dark:text-gray-400 mt-1">
-                                {recipe.author?.name}
+                                {challenge.people?.find((person) => person.id === item.userId)?.name || recipe.author?.name}
                               </span>
                             </span>
                           </Link>
@@ -465,7 +538,14 @@ export default function GroupCommunityTab({
             </section>
           );
         })}
-        {!visible.length && (
+        {!demo && challengeQuery.isPending && <p role="status" className="text-sm text-gray-500">Loading challenges…</p>}
+        {!demo && challengeQuery.isError && (
+          <div className="flex items-center gap-3">
+            <p role="status" className="text-sm">Couldn’t load challenges.</p>
+            <Button variant="secondary" size="sm" onClick={() => void challengeQuery.refetch()}>Retry</Button>
+          </div>
+        )}
+        {!visible.length && (demo || challengeQuery.isSuccess) && (
           <div className="kitchen-panel p-8 text-center">
             <Trophy size={32} className="mx-auto text-gray-400 mb-3" />
             <h3 className="font-bold">
@@ -478,6 +558,29 @@ export default function GroupCommunityTab({
                 : "Your group’s next cooking challenge will appear here."}
             </p>
           </div>
+        )}
+        {localChallenges.length > 0 && (
+          <details className="kitchen-panel space-y-3 p-4">
+            <summary className="cursor-pointer text-sm font-semibold">Challenges saved on this device</summary>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              You can copy your previous challenge prompts into a new group challenge.
+            </p>
+            {localChallenges.map((challenge) => (
+              <div key={challenge.id} className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-medium">{challenge.title}</span>
+                {canCreate && (
+                  <Button variant="secondary" size="sm" onClick={() => setEditing({
+                    ...freshChallenge(),
+                    title: challenge.title,
+                    description: challenge.description,
+                    rules: challenge.rules,
+                  })}>
+                    Copy to new challenge
+                  </Button>
+                )}
+              </div>
+            ))}
+          </details>
         )}
         <section className="space-y-4">
           <div className="flex flex-wrap gap-3 items-center justify-between">
@@ -549,9 +652,11 @@ export default function GroupCommunityTab({
             Challenge permissions
           </Button>
         )}
-        <p className="text-xs text-gray-400 border-t border-gray-100 dark:border-gray-700 pt-4">
-          Activities and moderation previews are saved on this device.
-        </p>
+        {demo && (
+          <p className="text-xs text-gray-400 border-t border-gray-100 dark:border-gray-700 pt-4">
+            Demo activities are saved on this device.
+          </p>
+        )}
       </aside>
       {editing && (
         <Modal
@@ -626,7 +731,7 @@ export default function GroupCommunityTab({
               <Button variant="secondary" onClick={() => setEditing(null)}>
                 Cancel
               </Button>
-              <Button type="submit">
+              <Button type="submit" loading={saving}>
                 {editing.id ? "Save challenge" : "Create challenge"}
               </Button>
             </div>
@@ -690,7 +795,7 @@ export default function GroupCommunityTab({
               <>
                 <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
                   {operation === "DELETE"
-                    ? "The challenge and its entries will be removed from this preview. This cannot be undone."
+                    ? "The challenge and its entries will be removed. This cannot be undone."
                     : operation === "CLOSE"
                       ? "Existing entries stay visible. New participants and entries will be stopped until you reopen it."
                       : "The community can join and submit recipes again. An expired closing time will be cleared."}
@@ -702,6 +807,7 @@ export default function GroupCommunityTab({
                   <Button
                     variant={operation === "DELETE" ? "danger" : "primary"}
                     onClick={manageChallenge}
+                    loading={saving}
                   >
                     Confirm
                   </Button>
@@ -724,7 +830,14 @@ export default function GroupCommunityTab({
               <button
                 type="button"
                 key={recipe.id}
-                onClick={() => {
+                disabled={saving}
+                onClick={async () => {
+                  if (!demo) {
+                    if (!await performChallengeAction(entryChallenge, "SUBMIT_RECIPE", recipe.id)) return;
+                    setEntryChallenge(null);
+                    notify.success("Your recipe is part of the challenge");
+                    return;
+                  }
                   try {
                     update((s) => {
                       const challenge = s.challenges[group.id].find(
@@ -796,6 +909,7 @@ export default function GroupCommunityTab({
           <div className="p-5 space-y-3">
             {participants.participants.map((id) => {
               const person =
+                participants.people?.find((person) => person.id === id) ||
                 state.people[id] ||
                 group.members?.find((m) => m.userId === id)?.user;
               return (
@@ -865,14 +979,8 @@ export default function GroupCommunityTab({
                   type="radio"
                   name="challenge-creators"
                   checked={policy === item.id}
-                  onChange={() => {
-                    if (role === "ADMIN")
-                      update((s) => {
-                        s.challengeCreators[group.id] = item.id as
-                          | "STAFF"
-                          | "MEMBERS";
-                      });
-                  }}
+                  disabled={saving}
+                  onChange={() => void updatePolicy(item.id as "STAFF" | "MEMBERS")}
                   className="h-4 w-4 shrink-0 mt-1 accent-[#e02f21]"
                 />
                 <span>
