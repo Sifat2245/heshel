@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { RouterProvider } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import { router } from "./router/index";
 import AppProviders from "./providers/AppProviders";
 import SplashScreen from "../components/common/SplashScreen";

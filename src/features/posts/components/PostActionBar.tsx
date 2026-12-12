@@ -31,7 +31,7 @@ export default function PostActionBar({
   const sortedCounts = [...summary.counts].sort((left, right) => right.count - left.count);
   const breakdown = sortedCounts.map(({ type, count }) => `${postReactions[type].label} ${count.toLocaleString()}`).join(", ");
   return (
-    <div className="flex min-h-12 items-center justify-between gap-1.5 border-t border-gray-100 px-2 py-1 text-gray-600 dark:border-gray-800 dark:text-gray-300">
+    <div className="flex min-h-12 items-center justify-between gap-1.5 px-2 py-1 text-gray-600 dark:text-gray-300">
       <div className="flex min-w-0 flex-wrap items-center gap-0.5 sm:gap-1.5">
         <PostReactionButton summary={summary} onReact={react} />
         {onComment && (

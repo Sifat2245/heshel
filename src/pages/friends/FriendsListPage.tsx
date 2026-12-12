@@ -163,7 +163,7 @@ export const FriendsListPage = () => {
       try {
         const [profileData, postsData] = await Promise.all([
           profileApi.getUserProfile(friendId, token),
-          postsApi.getPosts({ authorId: friendId }, token, session?.user?.id),
+          postsApi.getPosts({ authorId: friendId, filter: 'PROFILE' }, token, session?.user?.id),
         ]);
         setFriendProfile(profileData);
         setFriendPosts(postsData || []);
@@ -665,7 +665,6 @@ export const FriendsListPage = () => {
                         <PostCard
                           key={post.id}
                           post={post}
-                          onOpenComments={(selected) => navigate(`/post/${selected.id}`)}
                           onRequireAuth={() => navigate('/login')}
                         />
                       ))

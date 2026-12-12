@@ -1,6 +1,8 @@
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { Globe, Lock, Users, Shield } from "lucide-react";
 import { postAudience, audienceLabels } from "../model/post-policy";
+import { usePostPreview } from "../hooks/usePostPreview";
+import { postPermalink } from "../model/post-location";
 import Avatar from "../../../components/ui/Avatar";
 import GroupHoverLink from "../../groups/components/GroupHoverLink";
 import ProfileHoverCard from "../../profile/components/ProfileHoverCard";
@@ -78,6 +80,8 @@ function PrivateGroupPostIcon({ size = 13 }: { size?: number }) {
 export default function PostIdentity({
   post, showGroupIdentity = true,
 }: { post: any; showGroupIdentity?: boolean }) {
+  const location = useLocation();
+  const rememberPost = usePostPreview();
   const group = post.group;
   const showGroup = Boolean(group && showGroupIdentity);
   const author = post.author;
@@ -195,7 +199,8 @@ export default function PostIdentity({
               </>
             )}
             <Link
-              to={`/post/${post.id}`}
+              {...postPermalink(location, post.id)}
+              onClick={() => rememberPost(post)}
               className="hover:underline"
               aria-label="Open post"
             >

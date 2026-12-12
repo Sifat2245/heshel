@@ -18,7 +18,6 @@ import {
 } from "lucide-react";
 import SocialHeader from "../../widgets/navbar/SocialHeader";
 import PostCard from "../../features/posts/components/PostCard";
-import PostDetailsModal from "../../features/posts/components/PostDetailsModal";
 import SharePostModal from "../../features/posts/components/SharePostModal";
 import { PostSkeleton, SkeletonRows } from "../../components/ui/Skeleton";
 import ResponsiveTabs from "../../components/ui/ResponsiveTabs";
@@ -77,7 +76,6 @@ export const SearchResultsPage: React.FC = () => {
   const loading = !query.trim() ? false : isSearchLoading;
 
   // Modals state for post interactions
-  const [selectedPostForComments, setSelectedPostForComments] = useState<any>(null);
   const [sharingPost, setSharingPost] = useState<any>(null);
 
   // Optimistic tracking for friend requests and group joins
@@ -615,9 +613,6 @@ export const SearchResultsPage: React.FC = () => {
                       <PostCard
                         key={post.id}
                         post={post}
-                        onOpenComments={(selected) =>
-                          setSelectedPostForComments(selected)
-                        }
                         onOpenShare={(selected) => setSharingPost(selected)}
                         onDeletePost={(deletedId) =>
                           deletePostInSearch(deletedId)
@@ -635,14 +630,6 @@ export const SearchResultsPage: React.FC = () => {
         </main>
       </div>
 
-      {/* Post Comments Modal */}
-      {selectedPostForComments && (
-        <PostDetailsModal
-          isOpen={Boolean(selectedPostForComments)}
-          onClose={() => setSelectedPostForComments(null)}
-          post={selectedPostForComments}
-        />
-      )}
 
       {/* Share Post Modal */}
       {sharingPost && (

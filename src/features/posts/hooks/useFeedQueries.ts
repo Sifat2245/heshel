@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import postsApi from "../api/posts.api";
 import type { Post } from "../types/post.types";
+import { forgetPost } from "./usePostPreview";
 
 export const FEED_QUERY_KEY = "socialFeed";
 
@@ -109,6 +110,7 @@ export function useInvalidateFeedQueries() {
       });
     },
     deletePostFromFeed: (postId: string) => {
+      forgetPost(queryClient, postId);
       queryClient.setQueriesData({ queryKey: [FEED_QUERY_KEY] }, (oldData: any) => {
         if (!oldData || !oldData.pages) return oldData;
         return {

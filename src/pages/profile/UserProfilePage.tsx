@@ -1,8 +1,12 @@
+import { usePostPreview } from '../../features/posts/hooks/usePostPreview';
+import { postViewLink } from '../../features/posts/model/post-location';
+import { isPostVideo, postMedia } from '../../features/posts/model/post-media';
+import { subscribeToPostUpdates } from '../../features/posts/model/post-updates';
 import { useSocial } from '../../features/community/model/useSocial';
 import { useAuth } from '../../context/AuthContext';
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, Link, useNavigate } from 'react-router';
-import { Utensils, List, LayoutGrid, SlidersHorizontal } from 'lucide-react';
+import { useParams, Link, useLocation, useNavigate } from 'react-router';
+import { Play, Utensils, List, LayoutGrid, SlidersHorizontal } from 'lucide-react';
 import { useSession } from '../../lib/auth-client';
 import SocialHeader from '../../widgets/navbar/SocialHeader';
 import ProfileHeader from '../../features/profile/components/ProfileHeader';
@@ -15,7 +19,6 @@ import CreatePostTrigger from '../../features/posts/components/CreatePostTrigger
 import PostCard from '../../features/posts/components/PostCard';
 import EditProfileModal from '../../features/profile/components/EditProfileModal';
 import CreatePostModal from '../../features/posts/components/CreatePostModal';
-import PostDetailsModal from '../../features/posts/components/PostDetailsModal';
 import {
   ProfileHeaderSkeleton,
   ProfileIntroSkeleton,
@@ -52,6 +55,8 @@ const UserProfilePage = () => {
   const { notify } = useToast();
   const { runUpload } = useUpload();
   const navigate = useNavigate();
+  const location = useLocation();
+  const rememberPost = usePostPreview();
   const { user: currentUser, state: social } = useSocial();
   const token = session?.session?.token;
   const targetId = id || currentUser?.id || 'me';
@@ -68,6 +73,9 @@ const UserProfilePage = () => {
 
   const [profile, setProfile] = useState<any>(cachedProfile || null);
   const [posts, setPosts] = useState([]);
+  useEffect(() => subscribeToPostUpdates((updated) =>
+    setPosts((current) => current.map((post) => post.id === updated.id ? { ...post, ...updated } : post))
+  ), []);
   const [isPostsLoading, setIsPostsLoading] = useState(true);
   const [loading, setLoading] = useState(!cachedProfile && isProfileQueryLoading);
   const [activeTab, setActiveTab] = useState('POSTS'); // 'POSTS', 'RECIPES', 'PHOTOS', 'ABOUT', 'FRIENDS'
@@ -213,7 +221,6 @@ const UserProfilePage = () => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isCreatePostOpen, setIsCreatePostOpen] = useState(false);
   const [createInitialMode, setCreateInitialMode] = useState('CASUAL');
-  const [selectedPostForComments, setSelectedPostForComments] = useState(null);
 
   // Upload/Save states
   const [savingProfile, setSavingProfile] = useState(false);
@@ -247,7 +254,7 @@ const UserProfilePage = () => {
     setIsPostsLoading(true);
     try {
       const authorQuery = uid === 'me' && currentUser?.id ? currentUser.id : uid;
-      const data = await postsApi.getPosts({ authorId: authorQuery, limit: 50 }, token, currentUser?.id);
+      const data = await postsApi.getPosts({ authorId: authorQuery, filter: 'PROFILE', limit: 50 }, token, currentUser?.id);
       if (data) {
         setPosts(data);
       }
@@ -663,32 +670,42 @@ const UserProfilePage = () => {
                 ) : filteredPosts.length > 0 ? (
                   feedViewMode === 'grid' ? (
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
-                      {filteredPosts.map((post) => (
-                        <div
-                          key={post.id}
-                          onClick={() => setSelectedPostForComments(post)}
-                          className="group relative aspect-square rounded-2xl overflow-hidden bg-gray-100 dark:bg-gray-800 cursor-pointer border border-gray-100 dark:border-gray-800 shadow-xs hover:shadow-md transition"
-                        >
-                          {post.image || post.images?.[0] ? (
-                            <img
-                              src={post.image || post.images?.[0]}
-                              alt={post.title || 'Post preview'}
-                              className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                            />
-                          ) : (
-                            <div className="w-full h-full p-3.5 flex flex-col justify-between bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-900">
-                              <span className="text-[10px] font-bold text-[#e02f21] uppercase tracking-wider">{post.postType}</span>
-                              <p className="text-xs font-semibold line-clamp-3 text-gray-800 dark:text-gray-200">
-                                {post.caption || post.title}
-                              </p>
-                              <span className="text-[10px] text-gray-400">Click to view</span>
+                      {filteredPosts.map((post) => {
+                        const attachment = postMedia(post)[0];
+                        const video = attachment && isPostVideo(attachment);
+                        return (
+                          <Link
+                            key={post.id}
+                            {...postViewLink(location, post.id, attachment ? { mediaIndex: 0 } : "comments")}
+                            onClick={() => rememberPost(post)}
+                            className="group relative aspect-square rounded-2xl overflow-hidden bg-gray-100 dark:bg-gray-800 cursor-pointer border border-gray-100 dark:border-gray-800 shadow-xs hover:shadow-md transition"
+                          >
+                            {video ? (
+                              <>
+                                <video src={attachment} preload="metadata" muted playsInline aria-hidden="true" className="size-full object-cover" />
+                                <Play size={32} className="absolute inset-0 m-auto rounded-full bg-black/65 p-1.5 text-white" aria-hidden="true" />
+                              </>
+                            ) : attachment ? (
+                              <img
+                                src={attachment}
+                                alt={post.title || 'Post preview'}
+                                className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                              />
+                            ) : (
+                              <div className="w-full h-full p-3.5 flex flex-col justify-between bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-900">
+                                <span className="text-[10px] font-bold text-[#e02f21] uppercase tracking-wider">{post.postType}</span>
+                                <p className="text-xs font-semibold line-clamp-3 text-gray-800 dark:text-gray-200">
+                                  {post.caption || post.title}
+                                </p>
+                                <span className="text-[10px] text-gray-400">Click to view</span>
+                              </div>
+                            )}
+                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold p-2 text-center">
+                              <span className="line-clamp-2">{post.title || post.caption || 'View post'}</span>
                             </div>
-                          )}
-                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold p-2 text-center">
-                            <span className="line-clamp-2">{post.title || post.caption || 'View post'}</span>
-                          </div>
-                        </div>
-                      ))}
+                          </Link>
+                        );
+                      })}
                     </div>
                   ) : (
                     filteredPosts.map((post) => (
@@ -696,7 +713,6 @@ const UserProfilePage = () => {
                         key={post.id}
                         post={post}
                         pinContext={{ type: "profile" }}
-                        onOpenComments={(selected) => setSelectedPostForComments(selected)}
                         onRequireAuth={requireAuth}
                         onDeletePost={(deletedId) =>
                           setPosts((prev) => prev.filter((p) => p.id !== deletedId))
@@ -741,19 +757,6 @@ const UserProfilePage = () => {
         }}
       />
 
-      {/* Post Comments Details Modal */}
-      {selectedPostForComments && (
-        <PostDetailsModal
-          isOpen={Boolean(selectedPostForComments)}
-          post={selectedPostForComments}
-          onClose={() => setSelectedPostForComments(null)}
-          onPostUpdated={() => {
-            fetchProfile();
-            fetchUserPosts();
-          }}
-          onRequireAuth={requireAuth}
-        />
-      )}
 
       {/* Block User Modal */}
       <BlockUserModal

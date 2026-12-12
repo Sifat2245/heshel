@@ -7,7 +7,13 @@ import { useToast } from "../../../context/ToastContext";
 import { signIn } from "../../../lib/auth-client";
 import { Fingerprint } from "lucide-react";
 
-const LoginForm = ({ destination }: { destination: string }) => {
+interface LoginFormProps {
+  destination: string;
+  compact?: boolean;
+  onAuthenticated?: () => void;
+}
+
+const LoginForm = ({ destination, compact = false, onAuthenticated }: LoginFormProps) => {
   const navigate = useNavigate();
   const { notify } = useToast();
   const { loginUser, refetchUser } = useAuth();
@@ -15,6 +21,11 @@ const LoginForm = ({ destination }: { destination: string }) => {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
+
+  const completeSignIn = () => {
+    if (onAuthenticated) onAuthenticated();
+    else void navigate(destination, { replace: true });
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,12 +59,13 @@ const LoginForm = ({ destination }: { destination: string }) => {
         return navigate("/two-factor", {
           state: {
             email: cleanEmail,
+            destination,
             twoFactorMethods: res?.data?.twoFactorMethods || res?.twoFactorMethods || ["otp"],
           },
         });
       }
 
-      navigate(destination, { replace: true });
+      completeSignIn();
     } catch (err: any) {
       notify.error(err.message || "Invalid email or password.", "Login Failed");
     } finally {
@@ -70,7 +82,7 @@ const LoginForm = ({ destination }: { destination: string }) => {
         throw new Error(res.error.message || 'Passkey authentication failed.');
       }
       if (refetchUser) await refetchUser();
-      navigate(destination, { replace: true });
+      completeSignIn();
     } catch (err: any) {
       notify.error(err.message || 'Passkey authentication could not be completed.');
     } finally {
@@ -85,14 +97,14 @@ const LoginForm = ({ destination }: { destination: string }) => {
 
   return (
     <div className="w-full max-w-[440px] space-y-6">
-      <div className="space-y-1">
+      {!compact && <div className="space-y-1">
         <h2 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white tracking-tight">
           Log in to Heshel
         </h2>
         <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
           Enter your login credentials to continue to your food feed.
         </p>
-      </div>
+      </div>}
 
       <form onSubmit={handleLogin} className="space-y-3.5">
         {/* Email Address Input */}
@@ -171,11 +183,11 @@ const LoginForm = ({ destination }: { destination: string }) => {
       </form>
 
       {/* 1-Click Fill Demo Credentials for instant testing */}
-      <DemoAccountsBar onSelectAccount={handleFillDemo} />
+      {!compact && <DemoAccountsBar onSelectAccount={handleFillDemo} />}
 
-      <div className="text-center text-xs text-gray-400 pt-2 font-bold tracking-wider">
+      {!compact && <div className="text-center text-xs text-gray-400 pt-2 font-bold tracking-wider">
         হেঁশেল • Heshel
-      </div>
+      </div>}
     </div>
   );
 };

@@ -21,7 +21,7 @@ export interface ReportRecord {
 export const reportsApi = {
   submitReport: async (payload: SubmitReportPayload): Promise<ReportRecord> => {
     try {
-      const { data } = await apolloClient.mutate({
+      const { data } = await apolloClient.mutate<{ submitReport: ReportRecord }>({
         mutation: SUBMIT_REPORT_MUTATION,
         variables: {
           targetType: payload.targetType,

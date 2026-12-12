@@ -49,7 +49,7 @@ export const friendsApi = {
     userId?: string
   ): Promise<Friend[]> => {
     const targetId = userId && userId !== "me" && userId !== "undefined" && userId !== "null" ? userId : undefined;
-    const { data } = await apolloClient.query({
+    const { data } = await apolloClient.query<{ friends: (Friend & { mutualCount?: number })[] }>({
       query: FRIENDS_QUERY,
       variables: { userId: targetId, search: search?.trim() || undefined },
       fetchPolicy: "network-only",
@@ -64,7 +64,7 @@ export const friendsApi = {
   getFriendRequests: async (
     token: string | null = null
   ): Promise<FriendRequest[]> => {
-    const { data } = await apolloClient.query({
+    const { data } = await apolloClient.query<{ friendRequests: FriendRequest[] }>({
       query: FRIEND_REQUESTS_QUERY,
       fetchPolicy: "network-only",
       context: authContext(token),
@@ -90,7 +90,7 @@ export const friendsApi = {
     token: string | null = null,
     limit: number = 25
   ): Promise<FriendSuggestion[]> => {
-    const { data } = await apolloClient.query({
+    const { data } = await apolloClient.query<{ friendSuggestions: (FriendSuggestion & { mutualCount?: number })[] }>({
       query: SUGGESTIONS_QUERY,
       variables: { limit },
       fetchPolicy: "network-only",
@@ -107,7 +107,7 @@ export const friendsApi = {
     token: string | null = null
   ): Promise<RelationshipStatusResponse> => {
     try {
-      const { data } = await apolloClient.query({
+      const { data } = await apolloClient.query<{ relationshipStatus: RelationshipStatusResponse }>({
         query: RELATIONSHIP_STATUS_QUERY,
         variables: { targetUserId },
         fetchPolicy: "network-only",
@@ -123,7 +123,7 @@ export const friendsApi = {
     targetUserId: string,
     token: string | null = null
   ) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ sendFriendRequest: { success: boolean; status: string; message?: string } }>({
       mutation: SEND_FRIEND_REQUEST_MUTATION,
       variables: { receiverId: targetUserId },
       context: authContext(token),
@@ -135,7 +135,7 @@ export const friendsApi = {
     requestIdOrUserId: string,
     token: string | null = null
   ) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ acceptFriendRequest: boolean }>({
       mutation: ACCEPT_FRIEND_REQUEST_MUTATION,
       variables: { requestId: requestIdOrUserId },
       context: authContext(token),
@@ -147,7 +147,7 @@ export const friendsApi = {
     requestIdOrUserId: string,
     token: string | null = null
   ) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ declineFriendRequest: boolean }>({
       mutation: DECLINE_FRIEND_REQUEST_MUTATION,
       variables: { requestId: requestIdOrUserId },
       context: authContext(token),
@@ -159,7 +159,7 @@ export const friendsApi = {
     targetUserId: string,
     token: string | null = null
   ) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ cancelFriendRequest: boolean }>({
       mutation: CANCEL_FRIEND_REQUEST_MUTATION,
       variables: { receiverId: targetUserId },
       context: authContext(token),
@@ -171,7 +171,7 @@ export const friendsApi = {
     targetUserId: string,
     token: string | null = null
   ) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ unfriend: boolean }>({
       mutation: UNFRIEND_MUTATION,
       variables: { friendId: targetUserId },
       context: authContext(token),
@@ -183,7 +183,7 @@ export const friendsApi = {
     targetUserId: string,
     token: string | null = null
   ) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ blockUser: boolean }>({
       mutation: BLOCK_USER_MUTATION,
       variables: { userId: targetUserId },
       context: authContext(token),
@@ -195,7 +195,7 @@ export const friendsApi = {
     targetUserId: string,
     token: string | null = null
   ) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ unblockUser: boolean }>({
       mutation: UNBLOCK_USER_MUTATION,
       variables: { userId: targetUserId },
       context: authContext(token),
@@ -206,7 +206,7 @@ export const friendsApi = {
   getBlockedUsers: async (
     token: string | null = null
   ): Promise<BlockedUser[]> => {
-    const { data } = await apolloClient.query({
+    const { data } = await apolloClient.query<{ blockedUsers: BlockedUser[] }>({
       query: BLOCKED_USERS_QUERY,
       fetchPolicy: "network-only",
       context: authContext(token),

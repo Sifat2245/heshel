@@ -23,7 +23,7 @@ import PlanRecipeModal from "./PlanRecipeModal";
 import Avatar from "../../../components/ui/Avatar";
 import { useToast } from "../../../context/ToastContext";
 
-export default function RecipeExperience({ recipe }: { recipe: Recipe }) {
+export default function RecipeExperience({ recipe, readOnly = false }: { recipe: Recipe; readOnly?: boolean }) {
   const { state, update } = useKitchen();
   const { notify } = useToast();
   const [tool, setTool] = useState("");
@@ -42,35 +42,37 @@ export default function RecipeExperience({ recipe }: { recipe: Recipe }) {
   );
   return (
     <div className="space-y-5">
-      <div
-        className="grid grid-cols-2 sm:grid-cols-4 gap-2"
-        aria-label="Recipe tools"
-      >
-        {[
-          {
-            id: "save",
-            label: saved ? "Saved" : "Save recipe",
-            icon: Bookmark,
-          },
-          { id: "cook", label: "Cook now", icon: ChefHat },
-          { id: "plan", label: "Plan a meal", icon: CalendarPlus },
-          { id: "review", label: "I cooked this", icon: Star },
-        ].map(({ id, label, icon: Icon }) => (
-          <button
-            type="button"
-            key={id}
-            onClick={() => setTool(id)}
-            disabled={id === "cook" && !steps.length}
-            className={`flex flex-col sm:flex-row items-center justify-center gap-2 rounded-xl border py-3 px-2 text-sm font-semibold transition disabled:opacity-40 ${id === "cook" ? "bg-[#e02f21] border-[#e02f21] text-white hover:bg-[#c22417]" : "border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800"}`}
-          >
-            <Icon
-              size={18}
-              fill={id === "save" && saved ? "currentColor" : "none"}
-            />
-            {label}
-          </button>
-        ))}
-      </div>
+      {!readOnly && (
+        <div
+          className="grid grid-cols-2 sm:grid-cols-4 gap-2"
+          aria-label="Recipe tools"
+        >
+          {[
+            {
+              id: "save",
+              label: saved ? "Saved" : "Save recipe",
+              icon: Bookmark,
+            },
+            { id: "cook", label: "Cook now", icon: ChefHat },
+            { id: "plan", label: "Plan a meal", icon: CalendarPlus },
+            { id: "review", label: "I cooked this", icon: Star },
+          ].map(({ id, label, icon: Icon }) => (
+            <button
+              type="button"
+              key={id}
+              onClick={() => setTool(id)}
+              disabled={id === "cook" && !steps.length}
+              className={`flex flex-col sm:flex-row items-center justify-center gap-2 rounded-xl border py-3 px-2 text-sm font-semibold transition disabled:opacity-40 ${id === "cook" ? "bg-[#e02f21] border-[#e02f21] text-white hover:bg-[#c22417]" : "border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800"}`}
+            >
+              <Icon
+                size={18}
+                fill={id === "save" && saved ? "currentColor" : "none"}
+              />
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <section className="rounded-2xl bg-gray-50 dark:bg-[#18191a] p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap gap-3 items-center justify-between">
           <h3 className="font-bold text-base">Ingredients</h3>
@@ -139,35 +141,37 @@ export default function RecipeExperience({ recipe }: { recipe: Recipe }) {
             <p className="text-xs text-gray-400">
               Seasonings listed “to taste” stay the same when servings change.
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                update((s) => {
-                  const sourcePrefix = `${recipe.title} · serves `;
-                  const oldIds = s.shopping
-                    .filter((item) => item.source?.startsWith(sourcePrefix))
-                    .map((item) => item.id);
-                  s.shopping = s.shopping.filter(
-                    (item) => !oldIds.includes(item.id),
-                  );
-                  s.checkedShopping = s.checkedShopping.filter(
-                    (id) => !oldIds.includes(id),
-                  );
-                  ingredients.forEach((text) =>
-                    s.shopping.push({
-                      id: kitchenId(),
-                      text,
-                      source: `${recipe.title} · serves ${servings}`,
-                    }),
-                  );
-                });
-                notify.success("Ingredients added to your shopping list");
-              }}
-              className="inline-flex items-center gap-2 text-sm font-semibold text-[#e02f21]"
-            >
-              <ShoppingBasket size={17} />
-              Add ingredients to shopping list
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={() => {
+                  update((s) => {
+                    const sourcePrefix = `${recipe.title} · serves `;
+                    const oldIds = s.shopping
+                      .filter((item) => item.source?.startsWith(sourcePrefix))
+                      .map((item) => item.id);
+                    s.shopping = s.shopping.filter(
+                      (item) => !oldIds.includes(item.id),
+                    );
+                    s.checkedShopping = s.checkedShopping.filter(
+                      (id) => !oldIds.includes(id),
+                    );
+                    ingredients.forEach((text) =>
+                      s.shopping.push({
+                        id: kitchenId(),
+                        text,
+                        source: `${recipe.title} · serves ${servings}`,
+                      }),
+                    );
+                  });
+                  notify.success("Ingredients added to your shopping list");
+                }}
+                className="inline-flex items-center gap-2 text-sm font-semibold text-[#e02f21]"
+              >
+                <ShoppingBasket size={17} />
+                Add ingredients to shopping list
+              </button>
+            )}
           </>
         )}
       </section>
@@ -204,13 +208,15 @@ export default function RecipeExperience({ recipe }: { recipe: Recipe }) {
               ({reviews.length})
             </span>
           </h3>
-          <button
-            type="button"
-            onClick={() => setTool("review")}
-            className="text-sm font-semibold text-[#e02f21]"
-          >
-            Add your experience
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={() => setTool("review")}
+              className="text-sm font-semibold text-[#e02f21]"
+            >
+              Add your experience
+            </button>
+          )}
         </div>
         <div className="space-y-4">
           {reviews.map((review) => (
@@ -265,7 +271,7 @@ export default function RecipeExperience({ recipe }: { recipe: Recipe }) {
             </article>
           ))}
         </div>
-        {!reviews.length && (
+        {!reviews.length && !readOnly && (
           <p className="rounded-xl bg-gray-50 dark:bg-[#18191a] p-4 text-sm text-gray-500">
             Cooked this recipe? Be the first to share how it went.
           </p>

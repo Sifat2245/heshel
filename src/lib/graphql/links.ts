@@ -1,5 +1,6 @@
-import { HttpLink, from } from '@apollo/client';
-import { onError } from '@apollo/client/link/error';
+import { ApolloLink, HttpLink } from '@apollo/client';
+import { CombinedGraphQLErrors } from '@apollo/client/errors';
+import { ErrorLink } from '@apollo/client/link/error';
 import { API_BASE_URL } from '../env';
 
 export const GRAPHQL_URI = `${API_BASE_URL}/graphql`;
@@ -9,19 +10,17 @@ export const httpLink = new HttpLink({
   credentials: 'include', // Ensures Better Auth session cookies are transmitted
 });
 
-export const errorLink = onError(({ graphQLErrors, networkError }) => {
-  if (graphQLErrors) {
-    graphQLErrors.forEach(({ message, locations, path, extensions }) => {
+export const errorLink = new ErrorLink(({ error }) => {
+  if (CombinedGraphQLErrors.is(error)) {
+    error.errors.forEach(({ message, locations, path, extensions }) => {
       console.warn(
         `[GraphQL error]: Message: ${message}, Location: ${JSON.stringify(locations)}, Path: ${JSON.stringify(path)}, Code: ${extensions?.code}`
       );
     });
-  }
-
-  if (networkError) {
-    console.error(`[GraphQL Network error]: ${networkError.message}`);
+  } else {
+    console.error(`[GraphQL Network error]: ${error.message}`);
   }
 });
 
-export const appLink = from([errorLink, httpLink]);
+export const appLink = ApolloLink.from([errorLink, httpLink]);
 

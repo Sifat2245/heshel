@@ -1,14 +1,20 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback, useId } from "react";
 import { Link } from "react-router";
 import { useSession } from "../../../lib/auth-client";
 import Avatar from "../../../components/ui/Avatar";
-import { SkeletonRows } from "../../../components/ui/Skeleton";
+import { SkeletonLine, SkeletonRows } from "../../../components/ui/Skeleton";
 import Modal from "../../../components/ui/Modal";
 import postsApi from "../api/posts.api";
-import type { CommentPage } from "../types/post.types";
+import type { CommentMediaReference, CommentPage } from "../types/post.types";
+import {
+  mediaKey, trackCommentMediaShare,
+  type CommentMediaProvider, type SelectedMedia,
+} from "../api/comment-media.api";
+import { useCommentMedia } from "../hooks/useCommentMedia";
 import friendsApi from "../../friends/api/friends.api";
 import CommentMentionInput, { type MentionCandidate } from "./CommentMentionInput";
 import EmojiPicker from "./EmojiPicker";
+import CommentMediaPicker, { MediaAttribution } from "./CommentMediaPicker";
 import PostActionBar from "./PostActionBar";
 import { useToast } from "../../../context/ToastContext";
 import PostIdentity from "./PostIdentity";
@@ -18,10 +24,12 @@ import PostPoll from "../../community/components/PostPoll";
 import { useSocial } from "../../community/model/useSocial";
 import RecipeExperience from "../../kitchen/components/RecipeExperience";
 import SharePostModal from "./SharePostModal";
+import PostMediaGrid from "./PostMediaGrid";
 import {
   Heart,
   SendHorizontal,
   ImagePlus,
+  Sticker,
   Loader2,
   ChefHat,
   Clock,
@@ -33,10 +41,15 @@ import {
 interface PostDetailsModalProps {
   post: any;
   isOpen: boolean;
+  inline?: boolean;
+  hidePostContent?: boolean;
+  hidePostMedia?: boolean;
   focusedCommentId?: string | null;
   showGroupIdentity?: boolean;
   onClose: () => void;
   onPostUpdated?: (data?: { commentCount: number }) => void;
+  onCommentsChanged?: () => void;
+  waitForCommentPage?: boolean;
   onRequireAuth?: () => void;
 }
 
@@ -148,10 +161,15 @@ function CommentImage({ src }: { src: string }) {
 const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
   post,
   isOpen,
+  inline = false,
+  hidePostContent = false,
+  hidePostMedia = false,
   focusedCommentId,
   showGroupIdentity = true,
   onClose,
   onPostUpdated,
+  onCommentsChanged,
+  waitForCommentPage = false,
   onRequireAuth,
 }) => {
   const { data: session } = useSession();
@@ -160,20 +178,29 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
   const commentRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
   const commentsSectionRef = useRef<HTMLDivElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const gifButtonRef = useRef<HTMLButtonElement>(null);
+  const stickerButtonRef = useRef<HTMLButtonElement>(null);
+  const [focusMediaSearch, setFocusMediaSearch] = useState(false);
+  const mediaPickerId = useId();
   const submitRequest = useRef<symbol | null>(null);
 
-  const [comments, setComments] = useState<any[]>([]);
-  const [loadingComments, setLoadingComments] = useState(Boolean(post?.id && !post.commentPage));
+  const initialCommentPage: CommentPage | undefined = post?.commentPage ?? undefined;
+  const [comments, setComments] = useState<any[]>(() =>
+    initialCommentPage && !waitForCommentPage ? pageThreads(initialCommentPage) : []
+  );
+  const [loadingComments, setLoadingComments] = useState(Boolean(post?.id && (waitForCommentPage || !initialCommentPage)));
   const [commentsError, setCommentsError] = useState(false);
   const [commentCursor, setCommentCursor] = useState<string>();
   const nextCommentsRequest = useRef<AbortController | null>(null);
   const postId = post?.id;
-  const initialCommentPage: CommentPage | undefined = post?.commentPage ?? undefined;
   const [commentInput, setCommentInput] = useState("");
   const [commentTotal, setCommentTotal] = useState<number | undefined>(post?.commentCount);
   const [sending, setSending] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>();
+  const [pickerProvider, setPickerProvider] = useState<CommentMediaProvider | null>(null);
+  const closeMediaPicker = useCallback(() => setPickerProvider(null), []);
+  const [selectedMedia, setSelectedMedia] = useState<SelectedMedia | null>(null);
   const imageUpload = useRef<{ file: File; url: string } | null>(null);
   const [mentionedMap, setMentionedMap] = useState<Record<string, MentionCandidate>>({});
   const [friendCandidates, setFriendCandidates] = useState<MentionCandidate[]>([]);
@@ -189,7 +216,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
   // Inline Edit State
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
-  const [editingHasImage, setEditingHasImage] = useState(false);
+  const [editingHasAttachment, setEditingHasAttachment] = useState(false);
 
   // Delete Confirmation Popup State
   const [commentToDelete, setCommentToDelete] = useState<{
@@ -200,6 +227,8 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
 
   const isCommentsDisabled = Boolean(post?.isCommentDisabled);
   const token = session?.session?.token;
+  const commentMedia = useCommentMedia(isOpen, comments, expandedReplies, Boolean(pickerProvider), user?.id, token);
+  const mediaConfig = commentMedia.config.data;
 
   useEffect(() => {
     if (!imageFile) {
@@ -222,6 +251,8 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
       setCommentTotal(post?.commentCount);
       setExpandedReplies({});
       setImageFile(null);
+      setSelectedMedia(null);
+      setPickerProvider(null);
       setSending(false);
       imageUpload.current = null;
     }
@@ -249,6 +280,11 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
 
   useEffect(() => {
     if (!isOpen || !postId) return;
+    // GetPost already requests the first comment page while the preview is visible.
+    if (waitForCommentPage) {
+      setLoadingComments(true);
+      return;
+    }
     setCommentsError(false);
     setCommentCursor(initialCommentPage?.endCursor ?? undefined);
 
@@ -283,7 +319,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
       nextCommentsRequest.current?.abort();
       nextCommentsRequest.current = null;
     };
-  }, [isOpen, postId, user?.id, focusedCommentId, initialCommentPage, token]);
+  }, [isOpen, postId, user?.id, focusedCommentId, initialCommentPage, token, waitForCommentPage]);
 
   async function loadOlderComments() {
     if (!postId || nextCommentsRequest.current) return;
@@ -406,6 +442,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
     try {
       const res = await postsApi.toggleCommentLike(commentId);
       if (res?.data) {
+        onCommentsChanged?.();
         const { liked, likeCount: serverCount } = res.data;
         setComments((prev) =>
           prev.map((c) => {
@@ -453,13 +490,14 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
       return;
     }
     imageUpload.current = null;
+    setSelectedMedia(null);
     setImageFile(file);
   };
 
   const handleAddComment = async (e: React.FormEvent) => {
     e.preventDefault();
     const content = commentInput.trim();
-    if ((!content && !imageFile) || submitRequest.current || loadingComments || isCommentsDisabled) return;
+    if ((!content && !imageFile && !selectedMedia) || submitRequest.current || loadingComments || isCommentsDisabled) return;
     if (!user) {
       onRequireAuth?.();
       return;
@@ -485,9 +523,11 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
           if (submitRequest.current === request) imageUpload.current = { file: imageFile, url: imageUrl };
         }
       }
+      const reference = selectedMedia ? { provider: selectedMedia.provider, id: selectedMedia.id } : undefined;
       const { data: saved } = await postsApi.addComment(
-        post.id, content, parentId, token, user, mentionedUserIds, imageUrl,
+        post.id, content, parentId, token, user, mentionedUserIds, imageUrl, reference,
       );
+      if (selectedMedia && mediaConfig) trackCommentMediaShare(selectedMedia, mediaConfig);
       if (submitRequest.current === request) {
         setComments((current) => parentId
           ? current.map((thread) => thread.id === parentId
@@ -500,6 +540,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
         setMentionedMap({});
         setReplyingTo(null);
         setImageFile(null);
+        setSelectedMedia(null);
         imageUpload.current = null;
         requestAnimationFrame(() => commentRef.current?.focus({ preventScroll: true }));
       }
@@ -517,16 +558,16 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
   };
 
   // Start Inline Edit
-  const handleStartEdit = (commentId: string, currentText: string, imageUrl?: string) => {
+  const handleStartEdit = (commentId: string, currentText: string, hasAttachment: boolean) => {
     setEditingCommentId(commentId);
     setEditingText(currentText);
-    setEditingHasImage(Boolean(imageUrl));
+    setEditingHasAttachment(hasAttachment);
   };
 
   // Save Inline Edit (Optimistic update: closes editor & renders new text immediately)
   const handleSaveEdit = async (commentId: string) => {
     const nextText = editingText.trim();
-    if (!nextText && !editingHasImage) return;
+    if (!nextText && !editingHasAttachment) return;
 
     // 1. Immediately exit edit mode & reset input
     setEditingCommentId(null);
@@ -568,6 +609,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
       const res = await postsApi.updateComment(commentId, nextText);
       const updated = res.data;
       if (updated) {
+        onCommentsChanged?.();
         setComments((prev) =>
           prev.map((c) => {
             if (c.id === commentId) {
@@ -648,129 +690,118 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
   );
 
   const totalCommentsCount = commentTotal ?? loadedCommentCount;
-  const canSend = Boolean(commentInput.trim() || imageFile) && !sending && !loadingComments;
+  const canSend = Boolean(commentInput.trim() || imageFile || selectedMedia) && !sending && !loadingComments;
+  const openMediaPicker = (provider: CommentMediaProvider, event: React.MouseEvent<HTMLButtonElement>) => {
+    if (!user?.id) {
+      onRequireAuth?.();
+      return;
+    }
+    setFocusMediaSearch(event.detail === 0 || window.matchMedia("(pointer: fine)").matches);
+    setPickerProvider((current) => current === provider ? null : provider);
+  };
 
-  return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={post.author?.name ? `${post.author.name}'s post` : "Post details"}
-      maxWidth="max-w-2xl"
-    >
+  const renderMedia = (reference: CommentMediaReference) => {
+    const item = commentMedia.lookup?.get(mediaKey(reference));
+    if (item) {
+      return (
+        <div className="mt-2 space-y-1">
+          <img src={item.url} alt={item.title} loading="lazy" referrerPolicy="no-referrer"
+            className="block max-h-56 max-w-full rounded-lg object-contain" />
+          <MediaAttribution provider={item.provider} />
+        </div>
+      );
+    }
+    if (commentMedia.loading) return <SkeletonLine className="mt-2 h-20 w-32" />;
+    const label = reference.provider === "GIPHY" ? "GIF" : "Sticker";
+    return user?.id ? (
+      <button type="button" onClick={commentMedia.retry} className="mt-2 block text-xs text-gray-600 hover:underline dark:text-gray-300">
+        {label} unavailable. Try again
+      </button>
+    ) : <p className="mt-2 text-xs text-gray-600 dark:text-gray-300">Sign in to view this {label.toLowerCase()}.</p>;
+  };
+
+  const details = (
+    <>
       <div className="flex flex-col">
         {/* Post Content */}
-        <div className="p-4 sm:p-5 border-b border-gray-100 dark:border-gray-800 space-y-4">
-          <PostIdentity post={post} showGroupIdentity={showGroupIdentity} />
+        {!hidePostContent && (
+          <div className="p-4 sm:p-5 border-b border-gray-100 dark:border-gray-800 space-y-4">
+            <PostIdentity post={post} showGroupIdentity={showGroupIdentity} />
 
-          {/* Recipe Title & Badges */}
-          {isRecipe && post.title && (
-            <div className="space-y-2">
-              <h4 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white flex items-center gap-2">
-                <ChefHat size={22} className="text-[#e02f21]" />
-                <span>{post.title}</span>
-              </h4>
+            {/* Recipe Title & Badges */}
+            {isRecipe && post.title && (
+              <div className="space-y-2">
+                <h4 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white flex items-center gap-2">
+                  <ChefHat size={22} className="text-[#e02f21]" />
+                  <span>{post.title}</span>
+                </h4>
 
-              <div className="flex items-center gap-2 flex-wrap text-sm sm:text-base">
-                {post.preparationTime && (
-                  <span className="px-3 py-1 rounded-full bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:orange-400 font-semibold flex items-center gap-1.5">
-                    <Clock size={14} />
-                    <span>{post.preparationTime} mins</span>
-                  </span>
-                )}
-                {post.servings && (
-                  <span className="px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-semibold flex items-center gap-1.5">
-                    <Users size={14} />
-                    <span>{post.servings} servings</span>
-                  </span>
-                )}
-                {post.cuisine && (
-                  <span className="px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 font-semibold">
-                    {post.cuisine}
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Caption */}
-          <PostCaption
-            caption={post.caption}
-            mentionedUsers={post.mentionedUsers}
-            taggedUsers={post.taggedUsers}
-            className="text-sm text-gray-800 dark:text-gray-200 whitespace-pre-line"
-          />
-
-          {post.postType === "POLL" && (
-            <PostPoll
-              post={post}
-              onRequireAuth={onRequireAuth}
-              onUpdatePoll={(_updatedPoll) => {
-                if (onPostUpdated) onPostUpdated();
-              }}
-            />
-          )}
-          {post.postType === "REPOST" && <SharedPostPreview post={post} />}
-
-          {/* Media Images */}
-          {(() => {
-            const modalImages: string[] =
-              Array.isArray(post.images) && post.images.length > 0
-                ? post.images
-                : post.image
-                ? [post.image]
-                : [];
-
-            if (modalImages.length === 0) return null;
-
-            if (modalImages.length === 1) {
-              return (
-                <div className="rounded-xl overflow-hidden bg-black/5 dark:bg-black/20 max-h-96">
-                  <img
-                    src={modalImages[0]}
-                    alt={post.title || "Post image"}
-                    className="w-full h-full object-cover"
-                  />
+                <div className="flex items-center gap-2 flex-wrap text-sm sm:text-base">
+                  {post.preparationTime && (
+                    <span className="px-3 py-1 rounded-full bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:orange-400 font-semibold flex items-center gap-1.5">
+                      <Clock size={14} />
+                      <span>{post.preparationTime} mins</span>
+                    </span>
+                  )}
+                  {post.servings && (
+                    <span className="px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-semibold flex items-center gap-1.5">
+                      <Users size={14} />
+                      <span>{post.servings} servings</span>
+                    </span>
+                  )}
+                  {post.cuisine && (
+                    <span className="px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 font-semibold">
+                      {post.cuisine}
+                    </span>
+                  )}
                 </div>
-              );
-            }
-
-            return (
-              <div
-                className={`rounded-xl overflow-hidden bg-black/5 dark:bg-black/20 gap-1.5 p-1 ${
-                  modalImages.length === 2
-                    ? "grid grid-cols-2"
-                    : "grid grid-cols-2 sm:grid-cols-3"
-                }`}
-              >
-                {modalImages.map((img, idx) => (
-                  <div
-                    key={idx}
-                    className="aspect-square rounded-lg overflow-hidden bg-black/10"
-                  >
-                    <img
-                      src={img}
-                      alt={`Photo ${idx + 1}`}
-                      className="w-full h-full object-cover hover:scale-105 transition duration-200"
-                    />
-                  </div>
-                ))}
               </div>
-            );
-          })()}
+            )}
 
-          {isRecipe && <RecipeExperience key={post.id} recipe={post} />}
-          <PostActionBar
-            post={post}
-            commentCount={totalCommentsCount}
-            commentDisabled={isCommentsDisabled}
-            onComment={() => {
-              if (commentRef.current) commentRef.current.focus();
-              else commentsSectionRef.current?.scrollIntoView({ block: "nearest" });
-            }}
-            onShare={() => setIsShareModalOpen(true)}
-            onRequireAuth={onRequireAuth}
-          />
-        </div>
+            {/* Caption */}
+            <PostCaption
+              caption={post.caption}
+              mentionedUsers={post.mentionedUsers}
+              taggedUsers={post.taggedUsers}
+              className="text-sm text-gray-800 dark:text-gray-200 whitespace-pre-line"
+            />
+
+            {post.postType === "POLL" && (
+              <PostPoll
+                post={post}
+                onRequireAuth={onRequireAuth}
+                onUpdatePoll={(_updatedPoll) => {
+                  if (onPostUpdated) onPostUpdated();
+                }}
+              />
+            )}
+            {post.postType === "REPOST" && <SharedPostPreview post={post} />}
+
+            {!hidePostMedia && post.postType !== "REPOST" && <PostMediaGrid post={post} compact />}
+            {isRecipe && <RecipeExperience key={post.id} recipe={post} readOnly={!user} />}
+            <PostActionBar
+              post={post}
+              commentCount={totalCommentsCount}
+              commentDisabled={isCommentsDisabled}
+              onComment={() => {
+                if (!user && !isCommentsDisabled) {
+                  onRequireAuth?.();
+                  return;
+                }
+                if (commentRef.current) commentRef.current.focus();
+                else commentsSectionRef.current?.scrollIntoView({ block: "nearest" });
+              }}
+              onShare={user ? () => setIsShareModalOpen(true) : undefined}
+              onRequireAuth={onRequireAuth}
+            />
+          </div>
+        )}
+
+        {hidePostContent && isRecipe && (
+          <div className="border-b border-gray-100 p-4 sm:p-5 dark:border-gray-800">
+            <RecipeExperience key={post.id} recipe={post} readOnly={!user} />
+          </div>
+        )}
 
         {/* Comments Section */}
         <div ref={commentsSectionRef} className="p-4 sm:p-5 space-y-4 bg-gray-50/50 dark:bg-[#1e1f20]/50 flex-1">
@@ -788,7 +819,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
           {loadingComments && !comments.length ? (
             <SkeletonRows label="Loading comments" count={2} />
           ) : comments.length > 0 ? (
-            <div className="space-y-4 max-h-80 overflow-y-auto no-scrollbar pr-1">
+            <div className={`space-y-4 pr-1 ${inline ? "" : "max-h-80 overflow-y-auto no-scrollbar"}`}>
               {comments.map((comment) => {
                 const commentAuthor = comment.user || comment.author;
                 const authorName = commentAuthor?.name || "Home cook";
@@ -852,7 +883,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleSaveEdit(comment.id)}
-                                disabled={!editingText.trim() && !editingHasImage}
+                                disabled={!editingText.trim() && !editingHasAttachment}
                                 className="px-3 py-1 rounded-lg bg-[#e02f21] text-white hover:bg-[#c22417] font-semibold disabled:opacity-50 flex items-center gap-1 cursor-pointer"
                               >
                                 Save
@@ -874,6 +905,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                                 </div>
                               )}
                               {comment.imageUrl && <CommentImage src={comment.imageUrl} />}
+                              {comment.media && renderMedia(comment.media)}
                             </div>
 
                             {/* Action Row & Like Count Badge */}
@@ -911,7 +943,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      handleStartEdit(comment.id, comment.content, comment.imageUrl)
+                                      handleStartEdit(comment.id, comment.content, Boolean(comment.imageUrl || comment.media))
                                     }
                                     className="hover:underline cursor-pointer text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
                                   >
@@ -1036,7 +1068,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                                       <button
                                         type="button"
                                         onClick={() => handleSaveEdit(reply.id)}
-                                        disabled={!editingText.trim() && !editingHasImage}
+                                        disabled={!editingText.trim() && !editingHasAttachment}
                                         className="px-3 py-0.5 rounded-lg bg-[#e02f21] text-white hover:bg-[#c22417] font-semibold disabled:opacity-50 flex items-center gap-1 cursor-pointer"
                                       >
                                         Save
@@ -1058,6 +1090,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                                         </div>
                                       )}
                                       {reply.imageUrl && <CommentImage src={reply.imageUrl} />}
+                                      {reply.media && renderMedia(reply.media)}
                                     </div>
 
                                     {reply.isPosting ? (
@@ -1104,7 +1137,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                                               handleStartEdit(
                                                 reply.id,
                                                 reply.content,
-                                                reply.imageUrl,
+                                                Boolean(reply.imageUrl || reply.media),
                                               )
                                             }
                                             className="hover:underline cursor-pointer text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
@@ -1183,6 +1216,14 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
             <div className="p-3.5 rounded-xl bg-gray-100 dark:bg-[#242526] border border-gray-200 dark:border-gray-800 text-xs sm:text-sm text-gray-500 dark:text-gray-400 text-center font-medium">
               Commenting has been turned off for this post.
             </div>
+          ) : !user ? (
+            <button
+              type="button"
+              onClick={onRequireAuth}
+              className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#e02f21] hover:bg-red-50 dark:bg-[#242526] dark:hover:bg-red-950/30"
+            >
+              Log in to comment
+            </button>
           ) : (
             <div>
               {/* Replying banner */}
@@ -1228,15 +1269,19 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                     label={replyingTo ? "Write a reply" : "Write a comment"}
                     placeholder={replyingTo ? `Reply to ${replyingTo.authorName}…` : "Write a comment…"}
                   />
-                  {imagePreview && (
+                  {(imagePreview || selectedMedia) && (
                     <div className="relative my-1.5 inline-block max-w-full">
-                      <img src={imagePreview} alt="Comment image preview" className="block max-h-28 max-w-full rounded-lg object-contain" />
+                      <img src={selectedMedia?.url ?? imagePreview}
+                        alt={selectedMedia ? `${selectedMedia.provider === "GIPHY" ? "GIF" : "Sticker"} preview` : "Comment image preview"}
+                        referrerPolicy="no-referrer" className="block max-h-28 max-w-full rounded-lg object-contain" />
+                      {selectedMedia && <MediaAttribution provider={selectedMedia.provider} />}
                       <button
                         type="button"
-                        aria-label="Remove attached image"
+                        aria-label={selectedMedia ? "Remove animated attachment" : "Remove attached image"}
                         disabled={sending}
                         onClick={() => {
                           setImageFile(null);
+                          setSelectedMedia(null);
                           imageUpload.current = null;
                         }}
                         className="absolute right-1 top-1 grid size-7 place-items-center rounded-full bg-gray-900/75 text-white hover:bg-gray-900"
@@ -1264,6 +1309,22 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                       onClick={() => user ? imageInputRef.current?.click() : onRequireAuth?.()}
                       className="grid size-9 place-items-center rounded-lg text-gray-600 hover:bg-gray-100 disabled:opacity-50 dark:text-gray-300 dark:hover:bg-[#3a3b3c]"
                     ><ImagePlus size={19} aria-hidden="true" /></button>
+                    {(!mediaConfig || mediaConfig.giphyKey || pickerProvider === "GIPHY") && (
+                      <button type="button" aria-label="Add GIF" title="Add GIF" disabled={sending}
+                        ref={gifButtonRef} aria-expanded={pickerProvider === "GIPHY"}
+                        aria-controls={pickerProvider === "GIPHY" ? mediaPickerId : undefined}
+                        onClick={(event) => openMediaPicker("GIPHY", event)}
+                        className="grid size-9 place-items-center rounded-lg text-gray-600 hover:bg-gray-100 aria-expanded:bg-red-50 aria-expanded:text-[#e02f21] disabled:opacity-50 dark:text-gray-300 dark:hover:bg-[#3a3b3c] dark:aria-expanded:bg-red-950/40"
+                      ><span aria-hidden="true" className="rounded-sm border border-current px-0.5 text-[10px] font-bold leading-tight">GIF</span></button>
+                    )}
+                    {(!mediaConfig || mediaConfig.klipyKey || pickerProvider === "KLIPY") && (
+                      <button type="button" aria-label="Add sticker" title="Add sticker" disabled={sending}
+                        ref={stickerButtonRef} aria-expanded={pickerProvider === "KLIPY"}
+                        aria-controls={pickerProvider === "KLIPY" ? mediaPickerId : undefined}
+                        onClick={(event) => openMediaPicker("KLIPY", event)}
+                        className="grid size-9 place-items-center rounded-lg text-gray-600 hover:bg-gray-100 aria-expanded:bg-red-50 aria-expanded:text-[#e02f21] disabled:opacity-50 dark:text-gray-300 dark:hover:bg-[#3a3b3c] dark:aria-expanded:bg-red-950/40"
+                      ><Sticker size={19} aria-hidden="true" /></button>
+                    )}
                     <button
                       type="submit"
                       disabled={!canSend}
@@ -1329,6 +1390,40 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
           onPostUpdated?.();
         }}
       />
+      {pickerProvider && (
+        <CommentMediaPicker
+          key={pickerProvider}
+          id={mediaPickerId}
+          anchorRef={pickerProvider === "GIPHY" ? gifButtonRef : stickerButtonRef}
+          focusSearch={focusMediaSearch}
+          provider={pickerProvider}
+          config={mediaConfig}
+          configLoading={commentMedia.config.isFetching}
+          configError={commentMedia.config.isError}
+          retryConfig={() => void commentMedia.config.refetch()}
+          onClose={closeMediaPicker}
+          onSelect={(item) => {
+            setImageFile(null);
+            imageUpload.current = null;
+            setSelectedMedia(item);
+            closeMediaPicker();
+            if (window.matchMedia("(pointer: fine)").matches) {
+              requestAnimationFrame(() => commentRef.current?.focus({ preventScroll: true }));
+            }
+          }}
+        />
+      )}
+    </>
+  );
+
+  return inline ? details : (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={post.author?.name ? `${post.author.name}'s post` : "Post details"}
+      maxWidth="max-w-2xl"
+    >
+      {details}
     </Modal>
   );
 };

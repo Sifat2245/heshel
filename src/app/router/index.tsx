@@ -1,8 +1,32 @@
-import { createBrowserRouter } from "react-router";
+import { createBrowserRouter, createPath, Navigate, Outlet, useLocation } from "react-router";
+import { lazy, Suspense } from "react";
 import type { ComponentType } from "react";
 import NotFound from "../../pages/NotFound";
 import PrivateRoute from "../../components/guards/PrivateRoute";
 import PagePlaceholder from "../../components/common/PagePlaceholder";
+
+import { useSession } from "../../lib/auth-client";
+import { maskedPost } from "../../features/posts/model/post-location";
+
+const loadPost = () => import("../../pages/feed/PostPage");
+const PostOverlay = lazy(loadPost);
+
+function PostRouteLayout() {
+  const location = useLocation();
+  const overlay = maskedPost(location);
+  const { data: session, isPending } = useSession();
+  // A restored browser entry may have a protected background after the session expires.
+  if (overlay && !session?.user) {
+    if (isPending) return <PagePlaceholder label="Loading post" />;
+    return <Navigate to={createPath(location.mask)} replace />;
+  }
+  return (
+    <>
+      <Outlet />
+      {overlay && <Suspense fallback={null}><PostOverlay overlay={overlay} /></Suspense>}
+    </>
+  );
+}
 
 type PageLoader = () => Promise<{ default: ComponentType }>;
 
@@ -19,7 +43,6 @@ function page(load: PageLoader, requiresAuth = true) {
 
 const protectedPages: [string, PageLoader][] = [
   ["/", () => import("../../pages/feed/SocialFeed")],
-  ["/post/:id", () => import("../../pages/feed/PostPage")],
   ["/search", () => import("../../pages/search/SearchResultsPage")],
   ["/groups", () => import("../../pages/group/GroupsPage")],
   ["/groups/create", () => import("../../pages/group/CreateGroupPage")],
@@ -44,6 +67,7 @@ const protectedPages: [string, PageLoader][] = [
   ["/drafts", () => import("../../pages/kitchen/DraftsPage")],
 ];
 const publicPages: [string, PageLoader][] = [
+  ["/post/:id", loadPost],
   ["/login", () => import("../../pages/auth/LoginPage")],
   ["/register", () => import("../../pages/auth/RegisterPage")],
   ["/verify-email", () => import("../../pages/auth/VerifyEmailPage")],
@@ -53,9 +77,14 @@ const publicPages: [string, PageLoader][] = [
 ];
 
 export const router = createBrowserRouter([
-  ...protectedPages.map(([path, load]) => ({ path, lazy: page(load), HydrateFallback: PagePlaceholder, errorElement: <NotFound /> })),
-  ...publicPages.map(([path, load]) => ({ path, lazy: page(load, false), HydrateFallback: PagePlaceholder, errorElement: <NotFound /> })),
-  { path: "*", Component: NotFound },
+  {
+    Component: PostRouteLayout,
+    children: [
+      ...protectedPages.map(([path, load]) => ({ path, lazy: page(load), HydrateFallback: PagePlaceholder, errorElement: <NotFound /> })),
+      ...publicPages.map(([path, load]) => ({ path, lazy: page(load, false), HydrateFallback: PagePlaceholder, errorElement: <NotFound /> })),
+      { path: "*", Component: NotFound },
+    ],
+  },
 ]);
 
 export default router;

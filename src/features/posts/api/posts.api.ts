@@ -31,7 +31,7 @@ import {
   UNHIDE_POST_MUTATION,
 } from "../../../lib/mutations/feed.mutations";
 import { optimizeImageForUpload } from "../../../lib/media-preferences";
-import type { Post, CommentPage, CreatePostPayload, PostFilterParams, PostReaction, PostReactionSummary } from "../types/post.types";
+import type { Post, Comment, CommentMediaReference, CommentPage, CreatePostPayload, PostFilterParams, PostReaction, PostReactionSummary } from "../types/post.types";
 import { changePostReaction, readPostReactions } from "../model/post-reactions";
 import {
   localPost,
@@ -43,11 +43,17 @@ import {
 } from "../../community/model/social-store";
 import {
   type Person,
+  type Poll,
   validatePoll,
 } from "../../community/model/community-domain";
 
 import { isDemoMode, readDemo } from "../../../lib/demo/demo-store";
 import friendsApi from "../../friends/api/friends.api";
+
+interface PostConnection {
+  edges: { node: Post }[];
+  pageInfo: { hasNextPage: boolean; endCursor: string | null };
+}
 import {
   postForViewer,
   canSharePost,
@@ -95,6 +101,8 @@ function localPosts(params: PostFilterParams, actorId?: string) {
     );
 }
 
+export class UnavailablePostError extends Error {}
+
 export const postsApi = {
   getGroupPostPage: async (
     groupId: string,
@@ -103,7 +111,7 @@ export const postsApi = {
     token?: string | null,
     signal?: AbortSignal,
   ) => {
-    const { data } = await apolloClient.query({
+    const { data } = await apolloClient.query<{ feed: PostConnection }>({
       query: FEED_QUERY,
       variables: {
         first: 12, after, groupId, groupFeatured: params.featured, groupSort: params.sort,
@@ -130,7 +138,7 @@ export const postsApi = {
   ): Promise<Post[]> => {
     const limit = Math.min(100, Math.max(1, Number(params.limit) || 50));
     try {
-      const { data } = await apolloClient.query({
+      const { data } = await apolloClient.query<{ feed: PostConnection }>({
         query: FEED_QUERY,
         variables: {
           first: limit,
@@ -166,7 +174,7 @@ export const postsApi = {
     const afterCursor = typeof cursor === "string" ? cursor : cursor?.endCursor || null;
 
     try {
-      const { data } = await apolloClient.query({
+      const { data } = await apolloClient.query<{ feed: PostConnection }>({
         query: FEED_QUERY,
         variables: {
           first: 12,
@@ -219,29 +227,38 @@ export const postsApi = {
     postId: string,
     token: string | null = null,
     actorId?: string,
-    focusCommentId?: string | null,
+    { focusCommentId, signal, includeComments = false }: {
+      focusCommentId?: string | null;
+      signal?: AbortSignal;
+      includeComments?: boolean;
+    } = {},
   ): Promise<Post> => {
     const local = localPost(postId, actorId);
     if (local) {
       const [visible] = await visiblePosts([local], actorId, token);
       if (!visible)
-        throw new Error("This post is not available to this audience.");
+        throw new UnavailablePostError("This post is not available to this audience.");
       return visible;
     }
     if (postId.startsWith("local-post-"))
-      throw new Error("This post is no longer available.");
+      throw new UnavailablePostError("This post is no longer available.");
 
-    const { data } = await apolloClient.query({
+    const { data } = await apolloClient.query<{ post: Post | null; postComments?: CommentPage }>({
       query: POST_QUERY,
-      variables: { id: postId, focusCommentId },
-      fetchPolicy: "network-only",
+      variables: { id: postId, focusCommentId, includeComments },
+      fetchPolicy: "no-cache",
+      errorPolicy: "none",
+      context: {
+        ...(signal ? { queryDeduplication: false, fetchOptions: { signal } } : {}),
+        ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}),
+      },
     });
 
-    if (!data?.post) throw new Error("This post is no longer available.");
+    if (!data?.post) throw new UnavailablePostError("This post is no longer available.");
     const [visible] = await visiblePosts([data.post], actorId, token);
     if (!visible)
-      throw new Error("This post is not available to this audience.");
-    return visible;
+      throw new UnavailablePostError("This post is not available to this audience.");
+    return data.postComments ? { ...visible, commentPage: data.postComments } : visible;
   },
 
   getPostComments: async (
@@ -326,7 +343,7 @@ export const postsApi = {
           )
       : [];
 
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ createPost: Post }>({
       mutation: CREATE_POST_MUTATION,
       variables: {
         input: {
@@ -354,7 +371,7 @@ export const postsApi = {
   },
 
   getPollVoters: async (pollId: string): Promise<Person[]> => {
-    const { data } = await apolloClient.query({
+    const { data } = await apolloClient.query<{ pollVoters: Person[] }>({
       query: POLL_VOTERS_QUERY,
       variables: { pollId },
       fetchPolicy: "no-cache",
@@ -364,7 +381,7 @@ export const postsApi = {
   },
 
   votePoll: async (pollId: string, optionId: string) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ votePoll: Poll }>({
       mutation: VOTE_POLL_MUTATION,
       variables: { pollId, optionId },
     });
@@ -372,7 +389,7 @@ export const postsApi = {
   },
 
   togglePollStatus: async (pollId: string) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ togglePollStatus: Poll }>({
       mutation: TOGGLE_POLL_STATUS_MUTATION,
       variables: { pollId },
     });
@@ -380,7 +397,7 @@ export const postsApi = {
   },
 
   updatePoll: async (id: string, input: any) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ updatePoll: Poll }>({
       mutation: UPDATE_POLL_MUTATION,
       variables: { id, input },
     });
@@ -388,7 +405,7 @@ export const postsApi = {
   },
 
   deletePoll: async (id: string) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ deletePoll: boolean }>({
       mutation: DELETE_POLL_MUTATION,
       variables: { id },
     });
@@ -434,6 +451,7 @@ export const postsApi = {
     actor?: Person,
     mentionedUserIds: string[] = [],
     imageUrl?: string,
+    media?: CommentMediaReference,
   ) => {
     if (postId.startsWith("local-post-")) {
       if (!actor?.id) throw new Error("Sign in to comment.");
@@ -443,6 +461,7 @@ export const postsApi = {
         postId,
         content,
         imageUrl,
+        media,
         parentId: parentId || null,
         mentionedUserIds,
         authorId: actor.id,
@@ -458,7 +477,7 @@ export const postsApi = {
       return { success: true, data: comment };
     }
 
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ createComment: Comment }>({
       mutation: CREATE_COMMENT_MUTATION,
       errorPolicy: "none",
       context: token ? { headers: { authorization: `Bearer ${token}` } } : undefined,
@@ -466,6 +485,7 @@ export const postsApi = {
         postId,
         content,
         imageUrl,
+        media,
         parentId: parentId || undefined,
         mentionedUserIds: mentionedUserIds.length > 0 ? mentionedUserIds : undefined,
       },
@@ -476,7 +496,7 @@ export const postsApi = {
   },
 
   updateComment: async (id: string, content: string) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ updateComment: Comment }>({
       mutation: UPDATE_COMMENT_MUTATION,
       variables: { id, content },
     });
@@ -484,7 +504,7 @@ export const postsApi = {
   },
 
   deleteComment: async (id: string) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ deleteComment: boolean }>({
       mutation: DELETE_COMMENT_MUTATION,
       variables: { id },
     });
@@ -492,7 +512,7 @@ export const postsApi = {
   },
 
   toggleCommentLike: async (commentId: string) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ toggleCommentLike: { liked: boolean; likeCount: number } }>({
       mutation: TOGGLE_COMMENT_LIKE_MUTATION,
       variables: { commentId },
     });
@@ -500,7 +520,7 @@ export const postsApi = {
   },
 
   toggleCommentsDisabled: async (postId: string) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ toggleCommentsDisabled: Pick<Post, "id" | "isCommentDisabled"> }>({
       mutation: TOGGLE_COMMENTS_DISABLED_MUTATION,
       variables: { postId },
     });
@@ -522,7 +542,7 @@ export const postsApi = {
     if (postId.startsWith("local-post-"))
       return shareLocalPost(post, actor, caption, audience);
 
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ repostPost: Post }>({
       mutation: REPOST_MUTATION,
       variables: { originalPostId: postId, caption, audience },
     });
@@ -545,7 +565,7 @@ export const postsApi = {
       return { success: true, data: { id: postId } };
     }
 
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ deletePost: { success: boolean; id: string } }>({
       mutation: DELETE_POST_MUTATION,
       variables: { postId },
     });
@@ -584,7 +604,7 @@ export const postsApi = {
       return { success: true, data: localPost(postId, actorId) };
     }
 
-    const res = await apolloClient.mutate({
+    const res = await apolloClient.mutate<{ updatePost: Post }>({
       mutation: UPDATE_POST_MUTATION,
       variables: { id: postId, input: {
         ...data,
@@ -613,7 +633,7 @@ export const postsApi = {
   },
 
   getTrash: async (_token: string | null = null): Promise<Post[]> => {
-    const { data } = await apolloClient.query({
+    const { data } = await apolloClient.query<{ trash: PostConnection }>({
       query: TRASH_QUERY,
       variables: { first: 50 },
       fetchPolicy: "network-only",
@@ -622,7 +642,7 @@ export const postsApi = {
   },
 
   restorePost: async (postId: string, _token: string | null = null) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ restorePost: Post }>({
       mutation: RESTORE_POST_MUTATION,
       variables: { postId },
     });
@@ -630,7 +650,7 @@ export const postsApi = {
   },
 
   permanentDeletePost: async (postId: string, _token: string | null = null) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ permanentDeletePost: { success: boolean; id: string } }>({
       mutation: PERMANENT_DELETE_POST_MUTATION,
       variables: { postId },
     });
@@ -638,14 +658,14 @@ export const postsApi = {
   },
 
   emptyTrash: async (_token: string | null = null) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ emptyTrash: boolean }>({
       mutation: EMPTY_TRASH_MUTATION,
     });
     return { success: true, data: data?.emptyTrash };
   },
 
   hidePost: async (postId: string) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ hidePost: boolean }>({
       mutation: HIDE_POST_MUTATION,
       variables: { postId },
     });
@@ -653,7 +673,7 @@ export const postsApi = {
   },
 
   unhidePost: async (postId: string) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ unhidePost: boolean }>({
       mutation: UNHIDE_POST_MUTATION,
       variables: { postId },
     });

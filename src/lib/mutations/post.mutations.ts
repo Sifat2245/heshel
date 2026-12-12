@@ -59,8 +59,8 @@ export const TOGGLE_COMMENTS_DISABLED_MUTATION = gql`
 
 export const CREATE_COMMENT_MUTATION = gql`
   ${COMMENT_FIELDS}
-  mutation CreateComment($postId: ID!, $content: String!, $parentId: ID, $mentionedUserIds: [ID!], $imageUrl: String) {
-    createComment(postId: $postId, content: $content, parentId: $parentId, mentionedUserIds: $mentionedUserIds, imageUrl: $imageUrl) {
+  mutation CreateComment($postId: ID!, $content: String!, $parentId: ID, $mentionedUserIds: [ID!], $imageUrl: String, $media: CommentMediaInput) {
+    createComment(postId: $postId, content: $content, parentId: $parentId, mentionedUserIds: $mentionedUserIds, imageUrl: $imageUrl, media: $media) {
       ...CommentFields
     }
   }

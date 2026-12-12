@@ -1,9 +1,14 @@
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { ArrowUpRight } from "lucide-react";
 import { originalPost } from "../../community/model/community-domain";
 import PostIdentity from "./PostIdentity";
+import PostMediaGrid from "./PostMediaGrid";
+import { usePostPreview } from "../hooks/usePostPreview";
+import { postPermalink } from "../model/post-location";
 
 export default function SharedPostPreview({ post }: { post: any }) {
+  const location = useLocation();
+  const rememberPost = usePostPreview();
   const original = originalPost(post.originalPost);
   const id = original?.id || post.originalPostId;
   if (!id || !original)
@@ -12,6 +17,7 @@ export default function SharedPostPreview({ post }: { post: any }) {
         The original post is no longer available.
       </div>
     );
+  const permalink = postPermalink(location, id);
   return (
     <article
       aria-label="Shared original post"
@@ -23,7 +29,8 @@ export default function SharedPostPreview({ post }: { post: any }) {
         </div>
       )}
       <Link
-        to={`/post/${id}`}
+        {...permalink}
+        onClick={() => rememberPost(original)}
         aria-label={`Open original post${original?.title ? ": " + original.title : ""}`}
         className="block hover:bg-gray-50 dark:hover:bg-[#18191a]/40 transition"
       >
@@ -42,14 +49,9 @@ export default function SharedPostPreview({ post }: { post: any }) {
             <p className="font-semibold text-sm">{original.poll.question}</p>
           )}
         </div>
-        {original?.image && (
-          <img
-            src={original.image}
-            alt={original.title || "Photo from the original post"}
-            className="w-full max-h-80 object-cover"
-            loading="lazy"
-          />
-        )}
+      </Link>
+      <PostMediaGrid post={original} compact />
+      <Link {...permalink} onClick={() => rememberPost(original)} className="block hover:bg-gray-50 dark:hover:bg-[#18191a]/40">
         <span className="flex items-center justify-between px-3 sm:px-4 py-3 border-t border-gray-100 dark:border-gray-700 text-xs font-semibold text-gray-500 dark:text-gray-400">
           View original post
           <ArrowUpRight size={15} />

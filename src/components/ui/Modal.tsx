@@ -13,6 +13,8 @@ export interface ModalProps {
   subtitle?: string;
   children: React.ReactNode;
   maxWidth?: string;
+  fullScreen?: boolean;
+  label?: string;
   showClose?: boolean;
   className?: string;
 }
@@ -24,6 +26,8 @@ export const Modal: React.FC<ModalProps> = ({
   subtitle,
   children,
   maxWidth = "max-w-xl",
+  fullScreen = false,
+  label = "Dialog",
   showClose = true,
   className = "",
 }) => {
@@ -130,7 +134,7 @@ export const Modal: React.FC<ModalProps> = ({
   if (!isOpen) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/65 backdrop-blur-xs animate-in fade-in duration-200 ${fullScreen ? "" : "p-3 sm:p-4"}`}>
       {/* Backdrop overlay (clicking closes modal) */}
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
 
@@ -140,9 +144,9 @@ export const Modal: React.FC<ModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
-        aria-label={title ? undefined : "Dialog"}
+        aria-label={title ? undefined : label}
         tabIndex={-1}
-        className={`relative w-full ${maxWidth} bg-white dark:bg-[#242526] text-gray-900 dark:text-gray-100 rounded-2xl sm:rounded-3xl shadow-2xl border border-gray-100 dark:border-gray-800 overflow-hidden flex flex-col max-h-[92dvh] z-10 animate-in zoom-in-95 duration-200 outline-none ${className}`}
+        className={`relative z-10 flex w-full flex-col overflow-hidden bg-white text-gray-900 outline-none dark:bg-[#242526] dark:text-gray-100 ${fullScreen ? "h-dvh" : `${maxWidth} max-h-[92dvh] rounded-2xl border border-gray-100 shadow-2xl animate-in zoom-in-95 duration-200 sm:rounded-3xl dark:border-gray-800`} ${className}`}
       >
         {/* Header */}
         {(title || showClose) && (

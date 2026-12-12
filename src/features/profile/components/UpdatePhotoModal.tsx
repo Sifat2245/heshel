@@ -149,8 +149,8 @@ export const UpdatePhotoModal: React.FC<UpdatePhotoModalProps> = ({
       const maxW = dispW - pad * 2;
       const maxH = dispH - pad * 2;
 
-      let w = maxW;
-      let h = maxH;
+      let w: number;
+      let h: number;
 
       if (aspect) {
         if (maxW / maxH > aspect) {
@@ -193,8 +193,8 @@ export const UpdatePhotoModal: React.FC<UpdatePhotoModalProps> = ({
     const imgAspect = natW / natH;
     const contAspect = contW / contH;
 
-    let dispW = contW;
-    let dispH = contH;
+    let dispW: number;
+    let dispH: number;
 
     if (imgAspect > contAspect) {
       dispW = contW * 0.96;

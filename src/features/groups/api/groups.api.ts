@@ -41,7 +41,17 @@ import {
   INVITE_GROUP_LEADERSHIP_MUTATION,
 } from "../../../lib/mutations/group.mutations";
 import { Group, GroupBansPage, GroupMembersPage, CreateGroupPayload, PendingGroupPostsPage, GroupPostReviewDecision, GroupRule, GroupRuleSet, GroupRulesAcceptance, GroupLeadershipRole } from "../types/group.types";
-import type { GroupPostReportsPage, GroupPreview, GroupReportAction } from "../types/group.types";
+import type {
+  GroupInviteLink, GroupInvitePreview, GroupJoinRequest, GroupMember, GroupPendingInvitation,
+  GroupPostReportsPage, GroupPreview, GroupReportAction,
+} from "../types/group.types";
+
+interface GroupJoinResult {
+  success: boolean;
+  isApproved: boolean;
+  status: string;
+  groupSlug: string | null;
+}
 
 export const groupsApi = {
   submitPostReport: async (postId: string, reason: string, token?: string | null) => {
@@ -177,7 +187,7 @@ export const groupsApi = {
       myGroups = params.myGroups || undefined;
     }
 
-    const { data } = await apolloClient.query({
+    const { data } = await apolloClient.query<{ groups: Group[] }>({
       query: GROUPS_QUERY,
       variables: { search, myGroups },
       fetchPolicy: "network-only",
@@ -199,7 +209,7 @@ export const groupsApi = {
     token: string | null = null,
     memberLimit?: number,
   ): Promise<Group | null> => {
-    const { data } = await apolloClient.query({
+    const { data } = await apolloClient.query<{ group: Group | null }>({
       query: GROUP_QUERY,
       variables: { slug, memberLimit },
       fetchPolicy: "network-only",
@@ -246,7 +256,7 @@ export const groupsApi = {
     groupData: CreateGroupPayload,
     token: string | null = null,
   ) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ createGroup: Group }>({
       mutation: CREATE_GROUP_MUTATION,
       variables: {
         name: groupData.name,
@@ -273,7 +283,7 @@ export const groupsApi = {
   },
 
   joinGroup: async (groupId: string, token: string | null = null, rulesAcceptance?: GroupRulesAcceptance) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ joinGroup: GroupJoinResult }>({
       mutation: JOIN_GROUP_MUTATION,
       variables: { groupId, rulesAcceptance },
       context: token
@@ -291,7 +301,7 @@ export const groupsApi = {
   },
 
   leaveGroup: async (groupId: string, token: string | null = null) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ leaveGroup: boolean }>({
       mutation: LEAVE_GROUP_MUTATION,
       variables: { groupId },
       context: token
@@ -314,7 +324,7 @@ export const groupsApi = {
     role: string,
     token: string | null = null,
   ) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ updateGroupMemberRole: GroupMember & { isApproved: boolean } }>({
       mutation: UPDATE_GROUP_MEMBER_ROLE_MUTATION,
       variables: { groupId, memberId, role },
       context: token
@@ -333,7 +343,7 @@ export const groupsApi = {
     memberId: string,
     token: string | null = null,
   ) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ removeGroupMember: boolean }>({
       mutation: REMOVE_GROUP_MEMBER_MUTATION,
       variables: { groupId, memberId },
       context: token
@@ -353,7 +363,7 @@ export const groupsApi = {
     role: string = "MEMBER",
     token: string | null = null,
   ) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ addGroupMember: GroupMember & { isApproved: boolean } }>({
       mutation: ADD_GROUP_MEMBER_MUTATION,
       variables: { groupId, userId, role },
       context: token
@@ -373,7 +383,7 @@ export const groupsApi = {
     role: string = "MEMBER",
     token: string | null = null,
   ) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ inviteGroupMember: Pick<GroupPendingInvitation, "id" | "groupId" | "inviteeId" | "role" | "status"> }>({
       mutation: INVITE_GROUP_MEMBER_MUTATION,
       variables: { groupId, userId, role },
       context: token
@@ -393,7 +403,7 @@ export const groupsApi = {
     token: string | null = null,
     rulesAcceptance?: GroupRulesAcceptance,
   ) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ respondGroupInvitation: GroupJoinResult }>({
       mutation: RESPOND_GROUP_INVITATION_MUTATION,
       variables: { invitationId, action, rulesAcceptance },
       context: token
@@ -406,7 +416,7 @@ export const groupsApi = {
   },
 
   getJoinRequests: async (groupId: string, token: string | null = null) => {
-    const { data } = await apolloClient.query({
+    const { data } = await apolloClient.query<{ groupJoinRequests: GroupJoinRequest[] }>({
       query: GROUP_JOIN_REQUESTS_QUERY,
       variables: { groupId },
       fetchPolicy: "network-only",
@@ -423,7 +433,7 @@ export const groupsApi = {
     action: "APPROVE" | "REJECT",
     token: string | null = null,
   ) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ handleGroupJoinRequest: boolean }>({
       mutation: HANDLE_GROUP_JOIN_REQUEST_MUTATION,
       variables: { groupId, memberId, action },
       context: token
@@ -434,7 +444,7 @@ export const groupsApi = {
   },
 
   getPendingInvitations: async (groupId: string, token: string | null = null) => {
-    const { data } = await apolloClient.query({
+    const { data } = await apolloClient.query<{ groupPendingInvitations: GroupPendingInvitation[] }>({
       query: GROUP_PENDING_INVITATIONS_QUERY,
       variables: { groupId },
       fetchPolicy: "network-only",
@@ -450,7 +460,7 @@ export const groupsApi = {
     invitationId: string,
     token: string | null = null,
   ) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ cancelGroupInvitation: boolean }>({
       mutation: CANCEL_GROUP_INVITATION_MUTATION,
       variables: { groupId, invitationId },
       context: token
@@ -461,7 +471,7 @@ export const groupsApi = {
   },
 
   getInviteLink: async (groupId: string, token: string | null = null) => {
-    const { data } = await apolloClient.query({
+    const { data } = await apolloClient.query<{ groupInviteLink: GroupInviteLink | null }>({
       query: GROUP_INVITE_LINK_QUERY,
       variables: { groupId },
       fetchPolicy: "network-only",
@@ -473,7 +483,7 @@ export const groupsApi = {
   },
 
   regenerateInviteLink: async (groupId: string, token: string | null = null) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ regenerateGroupInviteLink: GroupInviteLink }>({
       mutation: REGENERATE_GROUP_INVITE_LINK_MUTATION,
       variables: { groupId },
       context: token
@@ -488,7 +498,7 @@ export const groupsApi = {
     linkId?: string,
     token: string | null = null,
   ) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ revokeGroupInviteLink: boolean }>({
       mutation: REVOKE_GROUP_INVITE_LINK_MUTATION,
       variables: { groupId, linkId: linkId || undefined },
       context: token
@@ -503,7 +513,7 @@ export const groupsApi = {
     inviteToken: string,
     token: string | null = null,
   ) => {
-    const { data } = await apolloClient.query({
+    const { data } = await apolloClient.query<{ groupInvitePreview: GroupInvitePreview }>({
       query: GROUP_INVITE_PREVIEW_QUERY,
       variables: { slug, token: inviteToken },
       fetchPolicy: "network-only",
@@ -519,7 +529,7 @@ export const groupsApi = {
     token: string | null = null,
     rulesAcceptance?: GroupRulesAcceptance,
   ) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ acceptGroupInviteLink: GroupJoinResult }>({
       mutation: ACCEPT_GROUP_INVITE_LINK_MUTATION,
       variables: { token: inviteToken, rulesAcceptance },
       context: token
@@ -536,7 +546,7 @@ export const groupsApi = {
     coverImage: string,
     token: string | null = null,
   ) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ updateGroupCover: Pick<Group, "id" | "slug" | "coverImage"> }>({
       mutation: UPDATE_GROUP_COVER_MUTATION,
       variables: { groupId, coverImage },
       context: token
@@ -565,7 +575,7 @@ export const groupsApi = {
     },
     token: string | null = null,
   ) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ updateGroupSettings: Partial<Group> }>({
       mutation: UPDATE_GROUP_SETTINGS_MUTATION,
       variables: { groupId, input: settings },
       context: token
@@ -586,7 +596,7 @@ export const groupsApi = {
     action: "PAUSE" | "RESUME" | "ARCHIVE" | "DELETE",
     token: string | null = null,
   ) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ updateGroupLifecycle: Pick<Group, "id" | "slug" | "status" | "archivedAt" | "version"> }>({
       mutation: UPDATE_GROUP_LIFECYCLE_MUTATION,
       variables: { groupId, action },
       context: token

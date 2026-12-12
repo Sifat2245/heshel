@@ -5,7 +5,7 @@ import { appLink } from './links';
 export const apolloClient = new ApolloClient({
   link: appLink,
   cache,
-  connectToDevTools: import.meta.env.DEV,
+  devtools: { enabled: import.meta.env.DEV },
   defaultOptions: {
     watchQuery: {
       fetchPolicy: 'cache-and-network',

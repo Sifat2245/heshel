@@ -133,6 +133,17 @@ test("local polls and recipes use consistent text, cuisine, category and time fi
   );
   assert.equal(matchesPost(recipe, { maxTime: 15 }), false);
 });
+test("profile filters hide group posts from both current and older payloads", () => {
+  const profile = { authorId: "cook", filter: "PROFILE" };
+  const personalPost = post("personal", 1, { groupId: null });
+  const groupPost = post("group", 2, { groupId: "kitchen" });
+  const olderGroupPost = post("older-group", 3, { group: { id: "kitchen" } });
+
+  assert.equal(matchesPost(personalPost, profile), true);
+  assert.equal(matchesPost(groupPost, profile), false);
+  assert.equal(matchesPost(olderGroupPost, profile), false);
+  assert.equal(matchesPost(groupPost, { groupId: "kitchen" }), true);
+});
 test("pagination merges both sources chronologically and drains all unread posts exactly once", async () => {
   const remote = [
     post("r9", 9),

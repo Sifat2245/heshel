@@ -254,6 +254,7 @@ export const COMMENT_FIELDS = gql`
     parentId
     content
     imageUrl
+    media { provider id }
     mentionedUserIds
     mentionedUsers {
       id
@@ -275,6 +276,7 @@ export const COMMENT_FIELDS = gql`
       userId
       content
       imageUrl
+      media { provider id }
       mentionedUserIds
       mentionedUsers {
         id
@@ -306,10 +308,12 @@ const COMMENT_PAGE_FIELDS = gql`
 export const POST_QUERY = gql`
   ${POST_FRAGMENT}
   ${COMMENT_PAGE_FIELDS}
-  query GetPost($id: ID!, $focusCommentId: ID) {
+  query GetPost($id: ID!, $focusCommentId: ID, $includeComments: Boolean!) {
     post(id: $id) {
       ...PostFields
-      commentPage(focusCommentId: $focusCommentId) { ...CommentPageFields }
+    }
+    postComments(postId: $id, focusCommentId: $focusCommentId) @include(if: $includeComments) {
+      ...CommentPageFields
     }
   }
 `;

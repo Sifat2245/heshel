@@ -6,7 +6,6 @@ import { FeedLayout } from "../../app/layouts/FeedLayout";
 import CreatePostTrigger from "../../features/posts/components/CreatePostTrigger";
 import PostCard from "../../features/posts/components/PostCard";
 import CreatePostModal from "../../features/posts/components/CreatePostModal";
-import PostDetailsModal from "../../features/posts/components/PostDetailsModal";
 import SharePostModal from "../../features/posts/components/SharePostModal";
 import FeedPeopleYouMayKnow from "../../features/friends/components/FeedPeopleYouMayKnow";
 import UploadProgressFeedCard from "../../features/posts/components/UploadProgressFeedCard";
@@ -94,7 +93,6 @@ const SocialFeed = () => {
   // Modals state
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [createInitialMode, setCreateInitialMode] = useState("CASUAL");
-  const [selectedPostForComments, setSelectedPostForComments] = useState<any>(null);
   const [sharingPost, setSharingPost] = useState<any>(null);
 
   const requireAuth = () => {
@@ -259,9 +257,6 @@ const SocialFeed = () => {
             <React.Fragment key={post.id}>
               <PostCard
                 post={post}
-                onOpenComments={(selected) =>
-                  setSelectedPostForComments(selected)
-                }
                 onOpenShare={handleSharePost}
                 onRequireAuth={requireAuth}
                 onDeletePost={(deletedId) => deletePostFromFeed(deletedId)}
@@ -345,26 +340,6 @@ const SocialFeed = () => {
         onPostCreated={() => invalidateFeed()}
       />
 
-      {/* Post Details Modal */}
-      {selectedPostForComments && (
-        <PostDetailsModal
-          isOpen={Boolean(selectedPostForComments)}
-          post={selectedPostForComments}
-          onClose={() => setSelectedPostForComments(null)}
-          onPostUpdated={(change) => {
-            if (!change) {
-              invalidateFeed();
-              return;
-            }
-            const postId = selectedPostForComments.id;
-            updatePostInFeed({
-              id: postId,
-              commentCount: change.commentCount,
-            });
-          }}
-          onRequireAuth={requireAuth}
-        />
-      )}
       {/* Share Post Modal Popup */}
       <SharePostModal
         post={sharingPost}

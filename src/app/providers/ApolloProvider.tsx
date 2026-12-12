@@ -1,5 +1,5 @@
 import React from "react";
-import { ApolloProvider as BaseApolloProvider } from "@apollo/client";
+import { ApolloProvider as BaseApolloProvider } from "@apollo/client/react";
 import { apolloClient } from "../../lib/graphql/client";
 
 export interface ApolloProviderProps {

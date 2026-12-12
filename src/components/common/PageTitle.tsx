@@ -1,18 +1,18 @@
-import React from "react";
-import { Helmet } from "react-helmet";
+import { useEffect, type FC } from "react";
 
 export interface PageTitleProps {
   title: string;
 }
 
-export const PageTitle: React.FC<PageTitleProps> = ({ title }) => {
-  return (
-    <div>
-      <Helmet>
-        <title>{title}</title>
-      </Helmet>
-    </div>
-  );
+export const PageTitle: FC<PageTitleProps> = ({ title }) => {
+  useEffect(() => {
+    const previous = document.title;
+    document.title = title;
+    return () => {
+      if (document.title === title) document.title = previous;
+    };
+  }, [title]);
+  return null;
 };
 
 export default PageTitle;

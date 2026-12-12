@@ -176,7 +176,7 @@ export const authApi = {
   getMe: async () => {
     if (isDemoMode()) return getDemoSession().user;
     try {
-      const { data } = await apolloClient.query({
+      const { data } = await apolloClient.query<{ me: SessionData["user"] | null }>({
         query: ME_QUERY,
         fetchPolicy: 'network-only',
       });

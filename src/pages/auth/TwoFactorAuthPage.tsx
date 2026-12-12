@@ -166,8 +166,10 @@ export const TwoFactorAuthPage: React.FC = () => {
       setIsSuccess(true);
       if (refetchUser) await refetchUser();
 
+      const destination = typeof state.destination === "string" && /^\/post\/[A-Za-z0-9_-]+(?:[?#]|$)/.test(state.destination)
+        ? state.destination : "/";
       setTimeout(() => {
-        navigate('/', { replace: true });
+        navigate(destination, { replace: true });
       }, 700);
     } catch (err: any) {
       notify.error(err.message || 'Verification failed. Please check the code and try again.');

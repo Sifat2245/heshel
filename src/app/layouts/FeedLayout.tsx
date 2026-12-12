@@ -56,22 +56,22 @@ export const FeedLayout: React.FC<FeedLayoutProps> = ({
       {/* Main 3-Column Layout: Left Sidebar + Central Feed + Right Sidebar */}
       <div className="flex-1 min-h-0 mt-[100px] md:mt-14 flex overflow-hidden">
         {/* Left Sticky Sidebar with generous top gap and breathing room */}
-        <aside className="hidden lg:block w-[300px] xl:w-[320px] 2xl:w-[340px] h-full shrink-0 overflow-y-auto no-scrollbar pt-4 pb-6 px-3">
+        <aside className="hidden lg:block w-60 xl:w-64 2xl:w-80 h-full shrink-0 overflow-y-auto no-scrollbar pt-4 pb-6 px-3">
           <LeftSidebar />
         </aside>
 
         {/* Center Scrollable Feed Stream */}
         <main
           ref={scrollContainerRef}
-          className="flex-1 min-w-0 min-h-0 h-full overflow-y-auto no-scrollbar py-0 sm:py-5 px-0 sm:px-6"
+          className="flex-1 min-w-0 min-h-0 h-full overflow-y-auto no-scrollbar py-0 sm:py-5 px-0 sm:px-4 2xl:px-6"
         >
-          <div className="max-w-[680px] 2xl:max-w-[720px] mx-auto space-y-2.5 sm:space-y-4">
+          <div className="mx-auto max-w-[760px] space-y-2.5 sm:space-y-4 xl:max-w-[800px]">
             {children}
           </div>
         </main>
 
         {/* Right Sticky Sidebar with generous top gap and breathing room */}
-        <aside className="hidden xl:block w-[300px] 2xl:w-[320px] h-full shrink-0 overflow-y-auto no-scrollbar pt-4 pb-6 px-3">
+        <aside className="hidden xl:block w-60 2xl:w-72 h-full shrink-0 overflow-y-auto no-scrollbar pt-4 pb-6 px-3">
           <RightSidebar
             activeCuisine={activeCuisine}
             onSelectCuisine={onSelectCuisine}

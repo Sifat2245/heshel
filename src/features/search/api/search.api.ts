@@ -1,4 +1,5 @@
 import { apolloClient } from "../../../lib/graphql/client";
+import type { Post } from "../../posts/types/post.types";
 import {
   RECENT_SEARCHES_QUERY,
   SEARCH_SUGGESTIONS_QUERY,
@@ -71,10 +72,19 @@ export interface PostSearchFilters {
   taggedLocation?: string;
 }
 
+interface SearchResults {
+  users: UserSearchResult[];
+  groups: GroupSearchResult[];
+  posts: Post[];
+  totalUsers: number;
+  totalGroups: number;
+  totalPosts: number;
+}
+
 export const searchApi = {
   getRecentSearches: async (limit = 8): Promise<RecentSearchItem[]> => {
     try {
-      const { data } = await apolloClient.query({
+      const { data } = await apolloClient.query<{ recentSearches: RecentSearchItem[] }>({
         query: RECENT_SEARCHES_QUERY,
         variables: { limit },
         fetchPolicy: "network-only",
@@ -92,7 +102,7 @@ export const searchApi = {
     targetId?: string
   ) => {
     try {
-      const { data } = await apolloClient.mutate({
+      const { data } = await apolloClient.mutate<{ saveRecentSearch: RecentSearchItem }>({
         mutation: SAVE_RECENT_SEARCH_MUTATION,
         variables: { query, targetType, targetId: targetId || null },
       });
@@ -105,7 +115,7 @@ export const searchApi = {
 
   removeRecentSearch: async (id: string): Promise<boolean> => {
     try {
-      const { data } = await apolloClient.mutate({
+      const { data } = await apolloClient.mutate<{ removeRecentSearch: boolean }>({
         mutation: REMOVE_RECENT_SEARCH_MUTATION,
         variables: { id },
       });
@@ -118,7 +128,7 @@ export const searchApi = {
 
   clearRecentSearches: async (): Promise<boolean> => {
     try {
-      const { data } = await apolloClient.mutate({
+      const { data } = await apolloClient.mutate<{ clearRecentSearches: boolean }>({
         mutation: CLEAR_RECENT_SEARCHES_MUTATION,
       });
       return Boolean(data?.clearRecentSearches);
@@ -133,7 +143,7 @@ export const searchApi = {
       return { users: [], groups: [] };
     }
     try {
-      const { data } = await apolloClient.query({
+      const { data } = await apolloClient.query<{ searchSuggestions: { users: UserSearchResult[]; groups: GroupSearchResult[] } }>({
         query: SEARCH_SUGGESTIONS_QUERY,
         variables: { query },
         fetchPolicy: "network-only",
@@ -159,7 +169,7 @@ export const searchApi = {
         totalPosts: 0,
       };
     }
-    const { data } = await apolloClient.query({
+    const { data } = await apolloClient.query<{ searchAll: SearchResults }>({
       query: SEARCH_ALL_QUERY,
       variables: {
         query,

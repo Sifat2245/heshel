@@ -44,7 +44,7 @@ const UploadContext = createContext<UploadContextType | null>(null);
 
 export const UploadProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [activeUploads, setActiveUploads] = useState<UploadTask[]>([]);
-  const timersRef = useRef<Map<string, NodeJS.Timeout>>(new Map());
+  const timersRef = useRef<Map<string, ReturnType<typeof setInterval>>>(new Map());
 
   const dismissUpload = useCallback((id: string) => {
     const timer = timersRef.current.get(id);

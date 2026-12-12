@@ -1,9 +1,13 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router";
+import { ArrowUpRight, Play, ChevronLeft, ChevronRight } from "lucide-react";
 import { PostSkeleton, SkeletonGroup } from "../../../components/ui/Skeleton";
 import PostActionBar from "../../posts/components/PostActionBar";
 import PostCaption from "../../posts/components/PostCaption";
 import PostIdentity from "../../posts/components/PostIdentity";
+import { usePostPreview } from "../../posts/hooks/usePostPreview";
+import { postViewLink } from "../../posts/model/post-location";
+import { isPostVideo, postMedia } from "../../posts/model/post-media";
 import type { Post } from "../../posts/types/post.types";
 
 interface GroupFeaturedPostsProps {
@@ -11,31 +15,35 @@ interface GroupFeaturedPostsProps {
   loading: boolean;
   onRetry?: () => void;
   onViewAll: () => void;
-  onOpenPost: (post: Post) => void;
   onRequireAuth: () => void;
 }
 
 function FeaturedPostPreview({
-  post, onOpen, onRequireAuth,
-}: { post: Post; onOpen: () => void; onRequireAuth: () => void }) {
+  post, onRequireAuth,
+}: { post: Post; onRequireAuth: () => void }) {
+  const location = useLocation();
+  const rememberPost = usePostPreview();
+  const navigate = useNavigate();
+  const commentsLink = postViewLink(location, post.id, "comments");
   const preview = post.postType === "REPOST" ? post.originalPost : post;
   const captionPost = post.caption || post.taggedUsers?.length ? post : preview;
-  const image = preview?.images?.[0] || preview?.image;
+  const attachment = preview && postMedia(preview)[0];
+  const video = Boolean(attachment && isPostVideo(attachment));
   const title = preview?.poll?.question || preview?.title;
 
   return (
     <article className="flex h-full min-w-0 flex-col rounded-xl border border-gray-200 bg-white shadow-xs dark:border-gray-700 dark:bg-[#242526]">
       <div className="flex items-start gap-1 p-3">
         <PostIdentity post={post} showGroupIdentity={false} />
-        <button
-          type="button"
+        <Link
+          {...commentsLink}
+          onClick={() => rememberPost(post)}
           aria-label="View featured post"
           title="View featured post"
-          onClick={onOpen}
           className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
         >
           <ArrowUpRight size={17} />
-        </button>
+        </Link>
       </div>
       <div className="flex flex-1 flex-col">
         <div className="max-h-40 space-y-1 overflow-hidden px-3 pb-3">
@@ -44,22 +52,31 @@ function FeaturedPostPreview({
             caption={captionPost?.caption}
             mentionedUsers={captionPost?.mentionedUsers}
             taggedUsers={captionPost?.taggedUsers}
-            className={`${image ? "line-clamp-2" : "line-clamp-5"} break-words whitespace-pre-line text-sm leading-relaxed`}
+            className={`${attachment ? "line-clamp-2" : "line-clamp-5"} break-words whitespace-pre-line text-sm leading-relaxed`}
           />
         </div>
-        {image && (
-          <button type="button" aria-label="View post photo" onClick={onOpen} className="mt-auto block h-40 w-full cursor-pointer overflow-hidden bg-gray-100 dark:bg-black/20">
-            <img src={image} alt="" loading="lazy" className="h-full w-full object-cover" />
-          </button>
+        {attachment && (
+          <Link {...postViewLink(location, preview.id, { mediaIndex: 0 })} onClick={() => rememberPost(preview)} aria-label={video ? "View post video" : "View post photo"} className="relative mt-auto block h-40 w-full overflow-hidden bg-gray-100 dark:bg-black/20">
+            {video ? (
+              <>
+                <video src={attachment} preload="metadata" muted playsInline aria-hidden="true" className="size-full object-cover" />
+                <Play size={30} className="absolute inset-0 m-auto rounded-full bg-black/65 p-1.5 text-white" aria-hidden="true" />
+              </>
+            ) : <img src={attachment} alt="" loading="lazy" className="size-full object-cover" />}
+          </Link>
         )}
       </div>
-      <PostActionBar post={post} onComment={onOpen} onRequireAuth={onRequireAuth} />
+      <PostActionBar post={post} onComment={() => {
+        rememberPost(post);
+        const { to, ...options } = commentsLink;
+        void navigate(to, options);
+      }} onRequireAuth={onRequireAuth} />
     </article>
   );
 }
 
 export default function GroupFeaturedPosts({
-  posts, loading, onRetry, onViewAll, onOpenPost, onRequireAuth,
+  posts, loading, onRetry, onViewAll, onRequireAuth,
 }: GroupFeaturedPostsProps) {
   const headingId = useId();
   const listRef = useRef<HTMLDivElement>(null);
@@ -123,7 +140,7 @@ export default function GroupFeaturedPosts({
           <div ref={listRef} className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1">
             {posts.map((post) => (
               <div key={post.id} className={`min-w-0 shrink-0 snap-start ${posts.length === 1 ? "basis-full" : "basis-[85%] @md:basis-[47%]"}`}>
-                <FeaturedPostPreview post={post} onOpen={() => onOpenPost(post)} onRequireAuth={onRequireAuth} />
+                <FeaturedPostPreview post={post} onRequireAuth={onRequireAuth} />
               </div>
             ))}
           </div>

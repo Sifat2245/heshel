@@ -4,7 +4,6 @@ import {
   Briefcase,
   GraduationCap,
   Globe,
-  Instagram,
   Phone,
   Mail,
   Edit2,
@@ -14,6 +13,7 @@ import {
   ChefHat,
   ExternalLink,
 } from "lucide-react";
+import { FaInstagram as Instagram } from "react-icons/fa";
 import Modal from "../../../components/ui/Modal";
 import Button from "../../../components/ui/Button";
 import { useToast } from "../../../context/ToastContext";

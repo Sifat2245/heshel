@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Link } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { useSession } from "../../../lib/auth-client";
 import PostIdentity from "./PostIdentity";
 import PostCaption from "./PostCaption";
@@ -8,12 +8,16 @@ import PostPoll from "../../community/components/PostPoll";
 import Avatar from "../../../components/ui/Avatar";
 import postsApi from "../api/posts.api";
 import PostActionBar from "./PostActionBar";
+import PostMediaGrid from "./PostMediaGrid";
+import { useQueryClient } from "@tanstack/react-query";
+import { forgetPost, postDetailsKey, usePostPreview } from "../hooks/usePostPreview";
+import { postViewLink } from "../model/post-location";
 import { useToast } from "../../../context/ToastContext";
 import Modal from "../../../components/ui/Modal";
 import { pinnedIn, type PinContext } from "../model/post-policy";
 import groupsApi from "../../groups/api/groups.api";
 import { useInvalidateGroupQueries } from "../../groups/hooks/useGroupQueries";
-import { isStepGalleryFullscreen, isShowNutritionOverlay } from "../../../lib/media-preferences";
+import { isShowNutritionOverlay } from "../../../lib/media-preferences";
 import SaveRecipeModal from "../../kitchen/components/SaveRecipeModal";
 import { useKitchen } from "../../kitchen/model/kitchen-store";
 import { useSocial } from "../../community/model/useSocial";
@@ -44,7 +48,6 @@ import {
 
 interface PostCardProps {
   post: any;
-  onOpenComments?: (post: any) => void;
   onOpenShare?: (post: any) => void;
   onRequireAuth?: () => void;
   onDeletePost?: (postId: string) => void;
@@ -57,7 +60,6 @@ interface PostCardProps {
 
 const PostCard: React.FC<PostCardProps> = ({
   post,
-  onOpenComments,
   onOpenShare,
   onRequireAuth,
   onDeletePost,
@@ -67,6 +69,11 @@ const PostCard: React.FC<PostCardProps> = ({
   canManageGroupPins = false,
   showPinBadge = true,
 }) => {
+  const location = useLocation();
+  const queryClient = useQueryClient();
+  const rememberPost = usePostPreview();
+  const invalidatePost = () => queryClient.invalidateQueries({ queryKey: postDetailsKey(post.id), refetchType: "none" });
+  const navigate = useNavigate();
   const { data: session } = useSession();
   const { user, state: social, update: updateSocial } = useSocial();
   const { notify } = useToast();
@@ -124,6 +131,7 @@ const PostCard: React.FC<PostCardProps> = ({
       const res = await postsApi.toggleCommentsDisabled(post.id);
       const nextStatus = res.data?.isCommentDisabled ?? !isCommentsDisabled;
       setIsCommentsDisabled(nextStatus);
+      void invalidatePost();
       if (onUpdatePost) {
         onUpdatePost({ ...post, isCommentDisabled: nextStatus });
       }
@@ -294,6 +302,7 @@ const PostCard: React.FC<PostCardProps> = ({
         user?.id,
       );
       if (result.data) {
+        void invalidatePost();
         setCaption(result.data.caption || "");
         setTitle(result.data.title || "");
         onUpdatePost?.({ ...updatedPost, ...result.data });
@@ -338,6 +347,7 @@ const PostCard: React.FC<PostCardProps> = ({
         session?.session?.token,
         user?.id,
       );
+      void invalidatePost();
     } catch (err: any) {
       // Rollback on failure
       if (onUpdatePost) {
@@ -362,6 +372,7 @@ const PostCard: React.FC<PostCardProps> = ({
     // 3. Call API in background
     try {
       await postsApi.deletePost(post.id, session?.session?.token, user?.id);
+      forgetPost(queryClient, post.id);
     } catch (err: any) {
       // Rollback on failure
       setIsDeleted(false);
@@ -410,6 +421,16 @@ const PostCard: React.FC<PostCardProps> = ({
       </div>
     );
   }
+
+  const openComments = () => {
+    if (!session?.user && onRequireAuth) {
+      onRequireAuth();
+      return;
+    }
+    rememberPost({ ...post, isCommentDisabled: isCommentsDisabled });
+    const { to, ...options } = postViewLink(location, post.id, "comments");
+    void navigate(to, options);
+  };
 
   const isRecipe = post.postType === "RECIPE";
   const isRepost = post.postType === "REPOST";
@@ -706,12 +727,7 @@ const PostCard: React.FC<PostCardProps> = ({
               <button
                 type="button"
                 className="text-left hover:underline"
-                onClick={() =>
-                  onOpenComments?.({
-                    ...post,
-                    isCommentDisabled: isCommentsDisabled,
-                  })
-                }
+                onClick={openComments}
               >
                 {title || post.title}
               </button>
@@ -766,167 +782,7 @@ const PostCard: React.FC<PostCardProps> = ({
         </div>
       )}
 
-      {/* Media Photos (Single or Multi-Image Grid) */}
-      {!isRepost && (() => {
-        const postImages: string[] =
-          Array.isArray(post.images) && post.images.length > 0
-            ? post.images
-            : post.image
-            ? [post.image]
-            : [];
-
-        if (postImages.length === 0) return null;
-
-        const handleImageClick = () => {
-          if (isStepGalleryFullscreen() && onOpenComments) {
-            onOpenComments({
-              ...post,
-              isCommentDisabled: isCommentsDisabled,
-            });
-          }
-        };
-
-        const showNutrition = isShowNutritionOverlay() && (post.preparationTime || post.servings);
-
-        if (postImages.length === 1) {
-          return (
-            <div className="relative block w-full overflow-hidden max-h-[560px] bg-black/5 dark:bg-black/20">
-              <button
-                type="button"
-                aria-label={`View ${post.title || "post from " + post.author?.name}`}
-                onClick={handleImageClick}
-                className="block w-full cursor-pointer overflow-hidden max-h-[560px]"
-              >
-                <img
-                  src={postImages[0]}
-                  alt={
-                    post.title || "A kitchen moment shared by " + post.author?.name
-                  }
-                  loading="lazy"
-                  className="w-full max-h-[560px] object-cover hover:opacity-95 transition"
-                />
-              </button>
-              {showNutrition && (
-                <div className="absolute top-3 left-3 bg-black/70 backdrop-blur-xs text-white text-[11px] font-bold px-2.5 py-1 rounded-full flex items-center gap-2 shadow-md pointer-events-none">
-                  {post.preparationTime && <span>⏱️ {post.preparationTime}m</span>}
-                  {post.servings && <span>🍽️ Serves {post.servings}</span>}
-                </div>
-              )}
-            </div>
-          );
-        }
-
-        if (postImages.length === 2) {
-          return (
-            <div className="relative">
-              <div
-                onClick={handleImageClick}
-                className="grid grid-cols-2 gap-1 w-full max-h-[460px] cursor-pointer overflow-hidden bg-black/5 dark:bg-black/20"
-              >
-                {postImages.map((img, idx) => (
-                  <div key={idx} className="h-64 sm:h-80 w-full overflow-hidden">
-                    <img
-                      src={img}
-                      alt={`Photo ${idx + 1}`}
-                      loading="lazy"
-                      className="w-full h-full object-cover hover:scale-[1.02] transition duration-200"
-                    />
-                  </div>
-                ))}
-              </div>
-              {showNutrition && (
-                <div className="absolute top-3 left-3 bg-black/70 backdrop-blur-xs text-white text-[11px] font-bold px-2.5 py-1 rounded-full flex items-center gap-2 shadow-md pointer-events-none">
-                  {post.preparationTime && <span>⏱️ {post.preparationTime}m</span>}
-                  {post.servings && <span>🍽️ Serves {post.servings}</span>}
-                </div>
-              )}
-            </div>
-          );
-        }
-
-        if (postImages.length === 3) {
-          return (
-            <div className="relative">
-              <div
-                onClick={handleImageClick}
-                className="grid grid-cols-2 gap-1 w-full max-h-[500px] cursor-pointer overflow-hidden bg-black/5 dark:bg-black/20"
-              >
-                <div className="row-span-2 h-full min-h-[260px] overflow-hidden">
-                  <img
-                    src={postImages[0]}
-                    alt="Photo 1"
-                    loading="lazy"
-                    className="w-full h-full object-cover hover:scale-[1.02] transition duration-200"
-                  />
-                </div>
-                <div className="h-36 sm:h-48 overflow-hidden">
-                  <img
-                    src={postImages[1]}
-                    alt="Photo 2"
-                    loading="lazy"
-                    className="w-full h-full object-cover hover:scale-[1.02] transition duration-200"
-                  />
-                </div>
-                <div className="h-36 sm:h-48 overflow-hidden">
-                  <img
-                    src={postImages[2]}
-                    alt="Photo 3"
-                    loading="lazy"
-                    className="w-full h-full object-cover hover:scale-[1.02] transition duration-200"
-                  />
-                </div>
-              </div>
-              {showNutrition && (
-                <div className="absolute top-3 left-3 bg-black/70 backdrop-blur-xs text-white text-[11px] font-bold px-2.5 py-1 rounded-full flex items-center gap-2 shadow-md pointer-events-none">
-                  {post.preparationTime && <span>⏱️ {post.preparationTime}m</span>}
-                  {post.servings && <span>🍽️ Serves {post.servings}</span>}
-                </div>
-              )}
-            </div>
-          );
-        }
-
-        // 4 or more photos: 2x2 grid with overlay on 4th photo
-        const displayed = postImages.slice(0, 4);
-        const remainingCount = postImages.length - 4;
-
-        return (
-          <div className="relative">
-            <div
-              onClick={handleImageClick}
-              className="grid grid-cols-2 gap-1 w-full cursor-pointer overflow-hidden bg-black/5 dark:bg-black/20"
-            >
-              {displayed.map((img, idx) => {
-                const isLast = idx === 3 && remainingCount > 0;
-                return (
-                  <div
-                    key={idx}
-                    className="relative h-40 sm:h-52 w-full overflow-hidden"
-                  >
-                    <img
-                      src={img}
-                      alt={`Photo ${idx + 1}`}
-                      loading="lazy"
-                      className="w-full h-full object-cover hover:scale-[1.02] transition duration-200"
-                    />
-                    {isLast && (
-                      <div className="absolute inset-0 bg-black/50 flex items-center justify-center text-white text-2xl font-black">
-                        +{remainingCount}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-            {showNutrition && (
-              <div className="absolute top-3 left-3 bg-black/70 backdrop-blur-xs text-white text-[11px] font-bold px-2.5 py-1 rounded-full flex items-center gap-2 shadow-md pointer-events-none">
-                {post.preparationTime && <span>⏱️ {post.preparationTime}m</span>}
-                {post.servings && <span>🍽️ Serves {post.servings}</span>}
-              </div>
-            )}
-          </div>
-        );
-      })()}
+      {!isRepost && <PostMediaGrid post={post} showNutrition={isShowNutritionOverlay()} />}
 
       {showSave && (
         <SaveRecipeModal recipe={post} onClose={() => setShowSave(false)} />
@@ -936,7 +792,7 @@ const PostCard: React.FC<PostCardProps> = ({
         post={post}
         commentDisabled={isCommentsDisabled}
         onRequireAuth={onRequireAuth}
-        onComment={onOpenComments && (() => onOpenComments({ ...post, isCommentDisabled: isCommentsDisabled }))}
+        onComment={openComments}
         onShare={() => {
           if (!session?.user) {
             onRequireAuth?.();

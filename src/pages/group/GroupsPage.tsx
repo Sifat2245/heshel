@@ -423,7 +423,6 @@ const GroupsPage: React.FC = () => {
                   <PostCard
                     key={post.id}
                     post={post}
-                    onOpenComments={(post) => navigate(`/post/${post.id}`)}
                     onRequireAuth={() => navigate('/login')}
                     onDeletePost={(deletedId) => {
                       deletePostFromGroup(post.groupId || '', deletedId);

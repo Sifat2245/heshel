@@ -29,7 +29,6 @@ import UploadProgressFeedCard from '../../features/posts/components/UploadProgre
 import { uniquePreservingOrder } from "../../features/posts/model/post-policy";
 import PostCard from '../../features/posts/components/PostCard';
 import CreatePostModal from '../../features/posts/components/CreatePostModal';
-import PostDetailsModal from '../../features/posts/components/PostDetailsModal';
 import { GroupHeaderSkeleton, PostSkeleton, ProfileIntroSkeleton, SkeletonGroup, SkeletonLine } from '../../components/ui/Skeleton';
 import GroupRouteSkeleton from '../../features/groups/components/GroupRouteSkeleton';
 import groupsApi from '../../features/groups/api/groups.api';
@@ -85,7 +84,6 @@ const GroupDetailPage = () => {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isRestoringGroup, setIsRestoringGroup] = useState(false);
   const [createInitialMode, setCreateInitialMode] = useState('CASUAL');
-  const [selectedPostForComments, setSelectedPostForComments] = useState(null);
   const [search, setSearch] = useState('');
   const [postSearch, setPostSearch] = useState('');
   const [sort, setSort] = useState<'NEWEST' | 'MOST_LIKED'>('NEWEST');
@@ -600,7 +598,6 @@ const GroupDetailPage = () => {
                           loading={fetchingFeatured && !featuredData}
                           onRetry={featuredError ? () => void refetchFeatured() : undefined}
                           onViewAll={() => setActiveTab('FEATURED')}
-                          onOpenPost={setSelectedPostForComments}
                           onRequireAuth={requireAuth}
                         />
                       )}
@@ -630,7 +627,6 @@ const GroupDetailPage = () => {
                             pinContext={{ type: "group", groupId: group.id }}
                             canManageGroupPins={canModerate && !isArchived}
                             showPinBadge
-                            onOpenComments={(selected) => setSelectedPostForComments(selected)}
                             onRequireAuth={requireAuth}
                             onDeletePost={(deletedId) => {
                               deletePostFromGroup(group.id, deletedId);
@@ -762,23 +758,6 @@ const GroupDetailPage = () => {
         }}
       />
 
-      {selectedPostForComments && (
-        <PostDetailsModal
-          isOpen={Boolean(selectedPostForComments)}
-          post={selectedPostForComments}
-          showGroupIdentity={false}
-          onClose={() => setSelectedPostForComments(null)}
-          onPostUpdated={(updated) => {
-            if (updated) {
-              const counts = { id: selectedPostForComments.id, commentCount: updated.commentCount };
-              updatePostInGroup(group.id, counts);
-              updatePostInFeed(counts);
-            }
-            invalidateGroupPosts(group.id);
-          }}
-          onRequireAuth={requireAuth}
-        />
-      )}
       {joinModal}
       {mediaIndex !== null && recentMedia.length > 0 && <ImageViewer images={recentMedia} initialIndex={mediaIndex} onClose={() => setMediaIndex(null)} />}
     </div>

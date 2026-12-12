@@ -120,6 +120,7 @@ export function matchesPost(post: any, params: any): boolean {
   return (
     (!params.authorId || post.authorId === params.authorId) &&
     (!params.groupId || (post.groupId || post.group?.id) === params.groupId) &&
+    (params.filter !== "PROFILE" || !(post.groupId || post.group?.id)) &&
     (!params.type ||
       post.postType === params.type ||
       (params.type === "CASUAL" && post.postType === "POLL")) &&

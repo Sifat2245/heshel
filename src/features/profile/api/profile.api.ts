@@ -15,13 +15,31 @@ import {
   UpdateBioPayload,
 } from "../types/profile.types";
 
+interface ProfilePreferences {
+  id: string;
+  theme: string;
+  locale: string;
+  timezone: string;
+  defaultPostAudience: string;
+  friendRequestPolicy: string;
+  messagePolicy: string;
+  twoFactorEnabled?: boolean;
+  highQualityUploads: boolean;
+  hdrVideo: boolean;
+  autoplay: string;
+  dataSaver: boolean;
+  stepGalleryFullscreen: boolean;
+  showNutritionOverlay: boolean;
+  version?: number;
+}
+
 export const profileApi = {
   getUserProfile: async (
     userId: string,
     _token: string | null = null,
   ): Promise<UserProfile> => {
     const isMe = !userId || userId === "me";
-    const { data } = await apolloClient.query({
+    const { data } = await apolloClient.query<{ userProfile: UserProfile }>({
       query: USER_PROFILE_QUERY,
       variables: { id: isMe ? undefined : userId },
       fetchPolicy: "network-only",
@@ -33,7 +51,7 @@ export const profileApi = {
     profileData: UpdateProfilePayload,
     _token: string | null = null,
   ) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ updateProfile: UserProfile }>({
       mutation: UPDATE_PROFILE_MUTATION,
       variables: { input: profileData },
     });
@@ -41,7 +59,7 @@ export const profileApi = {
   },
 
   updateBio: async (bioData: UpdateBioPayload, _token: string | null = null) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ updateProfile: UserProfile }>({
       mutation: UPDATE_PROFILE_MUTATION,
       variables: { input: { bio: bioData.bio } },
     });
@@ -49,7 +67,7 @@ export const profileApi = {
   },
 
   getPreferences: async (_token: string | null = null) => {
-    const { data } = await apolloClient.query({
+    const { data } = await apolloClient.query<{ userPreferences: ProfilePreferences }>({
       query: USER_PREFERENCES_QUERY,
       fetchPolicy: "network-only",
     });
@@ -57,7 +75,7 @@ export const profileApi = {
   },
 
   updatePreferences: async (preferencesData: any, _token: string | null = null) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ updatePreferences: ProfilePreferences }>({
       mutation: UPDATE_PREFERENCES_MUTATION,
       variables: { input: preferencesData },
     });
@@ -65,7 +83,7 @@ export const profileApi = {
   },
 
   toggleFollow: async (targetUserId: string, _token: string | null = null) => {
-    const { data } = await apolloClient.mutate({
+    const { data } = await apolloClient.mutate<{ toggleFollow: { isFollowing: boolean; followersCount: number } }>({
       mutation: TOGGLE_FOLLOW_MUTATION,
       variables: { targetUserId },
     });

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { useApolloClient } from "@apollo/client";
+import { useApolloClient } from "@apollo/client/react";
+import { CombinedGraphQLErrors } from "@apollo/client/errors";
 import { SessionContext, authApi, getSessionHint, signOut, storeSessionHint } from "../../lib/auth-client";
 import { AuthContext } from "../../context/AuthContext";
 import { APP_VIEWER_QUERY } from "../../lib/graphql/queries";
@@ -45,14 +46,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     setCheckFailed(false);
 
     try {
-      const { data, errors } = await client.query<AppViewerData>({
+      const { data, error } = await client.query<AppViewerData>({
         query: APP_VIEWER_QUERY,
         fetchPolicy: "no-cache",
         errorPolicy: "all",
         context: { queryDeduplication: false, fetchOptions: { cache: "no-store", signal: request.signal } },
       });
       if (request.signal.aborted) return;
-      if (data?.me === undefined || errors?.some((issue) => issue.path?.[0] === "me")) {
+      if (data?.me === undefined || (CombinedGraphQLErrors.is(error) && error.errors.some((issue) => issue.path?.[0] === "me"))) {
         setCheckFailed(true);
         return;
       }

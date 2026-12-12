@@ -38,7 +38,7 @@ const FriendProfilePreview = ({ friend, token }) => {
       try {
         const [userData, postsData] = await Promise.all([
           profileApi.getUserProfile(friend.id, token),
-          postsApi.getPosts({ authorId: friend.id, limit: 5 }, token, user?.id),
+          postsApi.getPosts({ authorId: friend.id, filter: "PROFILE", limit: 5 }, token, user?.id),
         ]);
         if (isMounted) {
           setProfileData(userData);
@@ -196,7 +196,6 @@ const FriendProfilePreview = ({ friend, token }) => {
                 <PostCard
                   key={post.id}
                   post={post}
-                  onOpenComments={(post) => navigate(`/post/${post.id}`)}
                   onRequireAuth={() => navigate("/login")}
                 />
               ))}

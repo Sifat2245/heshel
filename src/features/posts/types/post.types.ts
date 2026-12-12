@@ -14,6 +14,11 @@ export interface PostReactionSummary {
   counts: { type: PostReaction; count: number }[];
 }
 
+export interface CommentMediaReference {
+  provider: "GIPHY" | "KLIPY";
+  id: string;
+}
+
 export interface CommentReply {
   id: string;
   postId: string;
@@ -23,6 +28,8 @@ export interface CommentReply {
   author?: User;
   content: string;
   imageUrl?: string | null;
+  media?: CommentMediaReference | null;
+  mentionedUsers?: Pick<User, "id" | "name" | "image">[];
   likeCount?: number;
   hasLiked?: boolean;
   isPosting?: boolean;
@@ -39,6 +46,8 @@ export interface Comment {
   author?: User;
   content: string;
   imageUrl?: string | null;
+  media?: CommentMediaReference | null;
+  mentionedUsers?: Pick<User, "id" | "name" | "image">[];
   parentId?: string | null;
   replies?: CommentReply[];
   likeCount?: number;
@@ -71,6 +80,7 @@ export interface Post {
   groupId?: string | null;
   groupFeaturedAt?: string | null;
   postType: PostType;
+  status?: string;
   poll?: Poll;
   title?: string;
   content: string;
