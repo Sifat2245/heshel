@@ -119,7 +119,7 @@ const FriendsPage: React.FC = () => {
         />
       }
     >
-      <div className="max-w-[1280px] mx-auto pb-12">
+      <div className={`mx-auto pb-12 ${activeSection === "all" ? "max-w-[1200px]" : "max-w-[1480px]"}`}>
         {/* Mobile Navigation Tabs (< lg screens) with More dropdown */}
         <ResponsiveTabs
           items={mobileNavTabs}

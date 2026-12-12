@@ -117,7 +117,7 @@ const LoginForm = ({ destination, compact = false, onAuthenticated }: LoginFormP
               onChange={(e) => setIdentifier(e.target.value)}
               placeholder="Email address"
               aria-label="Email address"
-              className="w-full px-4 py-3.5 bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl text-xs sm:text-sm text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#e02f21] focus:ring-1 focus:ring-[#e02f21] transition"
+              className="w-full px-4 py-3.5 bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl text-base text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#e02f21] focus:ring-1 focus:ring-[#e02f21] transition"
             />
           </div>
         </div>
@@ -132,7 +132,7 @@ const LoginForm = ({ destination, compact = false, onAuthenticated }: LoginFormP
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Password"
               aria-label="Password"
-              className="w-full px-4 py-3.5 bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl text-xs sm:text-sm text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#e02f21] focus:ring-1 focus:ring-[#e02f21] transition"
+              className="w-full px-4 py-3.5 bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl text-base text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#e02f21] focus:ring-1 focus:ring-[#e02f21] transition"
             />
           </div>
         </div>
@@ -142,7 +142,7 @@ const LoginForm = ({ destination, compact = false, onAuthenticated }: LoginFormP
           type="submit"
           loading={loading}
           disabled={loading || passkeyLoading}
-          className="w-full py-3.5 text-sm font-bold bg-[#e02f21] hover:bg-[#c22417] text-white rounded-xl shadow-sm transition"
+          className="w-full py-3.5 text-base font-semibold bg-[#e02f21] hover:bg-[#c22417] text-white rounded-xl shadow-sm transition"
         >
           Log in
         </Button>

@@ -5,7 +5,7 @@ import type { Group } from "../types/group.types";
 const GroupAboutCard = ({ group }: { group: Group }) => {
   return (
     <section className="bg-white dark:bg-[#242526] rounded-2xl p-5 sm:p-6 border border-gray-100 dark:border-gray-800 shadow-xs space-y-4">
-      <h2 className="font-bold text-lg text-gray-900 dark:text-white">
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
         About this group
       </h2>
 
@@ -68,7 +68,7 @@ const GroupAboutCard = ({ group }: { group: Group }) => {
       </div>
       {!!group.rules?.length && (
         <div className="space-y-3 border-t border-gray-100 pt-4 dark:border-gray-800">
-          <h3 className="text-sm font-bold">Group rules</h3>
+          <h3 className="text-lg font-semibold">Group rules</h3>
           <ol className="list-decimal space-y-3 pl-5 text-sm">
             {group.rules.map((rule) => (
               <li key={rule.id}>

@@ -254,7 +254,7 @@ export const SearchResultsPage: React.FC = () => {
                     <select
                       value={datePosted}
                       onChange={(e) => setDatePosted(e.target.value)}
-                      className="w-full text-xs bg-gray-50 dark:bg-[#3a3b3c] border border-gray-200 dark:border-gray-700 rounded-lg p-2 font-medium text-gray-800 dark:text-gray-200 focus:outline-none"
+                      className="w-full text-base bg-gray-50 dark:bg-[#3a3b3c] border border-gray-200 dark:border-gray-700 rounded-lg p-2 text-gray-800 dark:text-gray-200 focus:outline-none"
                     >
                       <option value="ANY_TIME">Any time</option>
                       <option value="TODAY">Today</option>
@@ -273,7 +273,7 @@ export const SearchResultsPage: React.FC = () => {
                     <select
                       value={postsFrom}
                       onChange={(e) => setPostsFrom(e.target.value)}
-                      className="w-full text-xs bg-gray-50 dark:bg-[#3a3b3c] border border-gray-200 dark:border-gray-700 rounded-lg p-2 font-medium text-gray-800 dark:text-gray-200 focus:outline-none"
+                      className="w-full text-base bg-gray-50 dark:bg-[#3a3b3c] border border-gray-200 dark:border-gray-700 rounded-lg p-2 text-gray-800 dark:text-gray-200 focus:outline-none"
                     >
                       <option value="ANYONE">Anyone</option>
                       <option value="YOU">You</option>
@@ -297,7 +297,7 @@ export const SearchResultsPage: React.FC = () => {
                         value={taggedLocation}
                         onChange={(e) => setTaggedLocation(e.target.value)}
                         placeholder="Anywhere (e.g. Dhaka)"
-                        className="w-full text-xs pl-8 pr-2.5 py-2 bg-gray-50 dark:bg-[#3a3b3c] border border-gray-200 dark:border-gray-700 rounded-lg font-medium text-gray-800 dark:text-gray-200 focus:outline-none"
+                        className="w-full text-base pl-8 pr-2.5 py-2 bg-gray-50 dark:bg-[#3a3b3c] border border-gray-200 dark:border-gray-700 rounded-lg font-medium text-gray-800 dark:text-gray-200 focus:outline-none"
                       />
                     </div>
                   </div>

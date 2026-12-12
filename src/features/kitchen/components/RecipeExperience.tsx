@@ -41,10 +41,11 @@ export default function RecipeExperience({ recipe, readOnly = false }: { recipe:
     ),
   );
   return (
-    <div className="space-y-5">
+    <div className="@container space-y-5">
       {!readOnly && (
         <div
-          className="grid grid-cols-2 sm:grid-cols-4 gap-2"
+          className="grid grid-cols-2 gap-2 @min-[40rem]:grid-cols-4"
+          role="group"
           aria-label="Recipe tools"
         >
           {[
@@ -62,20 +63,21 @@ export default function RecipeExperience({ recipe, readOnly = false }: { recipe:
               key={id}
               onClick={() => setTool(id)}
               disabled={id === "cook" && !steps.length}
-              className={`flex flex-col sm:flex-row items-center justify-center gap-2 rounded-xl border py-3 px-2 text-sm font-semibold transition disabled:opacity-40 ${id === "cook" ? "bg-[#e02f21] border-[#e02f21] text-white hover:bg-[#c22417]" : "border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800"}`}
+              className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2.5 text-center text-base font-semibold transition @min-[19rem]:flex-row @min-[19rem]:gap-2 disabled:opacity-40 ${id === "cook" ? "bg-[#e02f21] border-[#e02f21] text-white hover:bg-[#c22417]" : "border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800"}`}
             >
               <Icon
                 size={18}
+                className="shrink-0"
                 fill={id === "save" && saved ? "currentColor" : "none"}
               />
-              {label}
+              <span className="min-w-0 text-balance">{label}</span>
             </button>
           ))}
         </div>
       )}
       <section className="rounded-2xl bg-gray-50 dark:bg-[#18191a] p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap gap-3 items-center justify-between">
-          <h3 className="font-bold text-base">Ingredients</h3>
+          <h3 className="text-lg font-semibold">Ingredients</h3>
           <div className="flex items-center gap-2 text-sm">
             <span className="text-gray-500">Servings</span>
             <button
@@ -176,7 +178,7 @@ export default function RecipeExperience({ recipe, readOnly = false }: { recipe:
         )}
       </section>
       <section>
-        <h3 className="text-base font-bold mb-4">How to make it</h3>
+        <h3 className="mb-4 text-lg font-semibold">How to make it</h3>
         <ol className="space-y-4">
           {steps.map((step, i) => (
             <li key={i} className="flex gap-3">
@@ -202,7 +204,7 @@ export default function RecipeExperience({ recipe, readOnly = false }: { recipe:
       </section>
       <section className="border-t border-gray-100 dark:border-gray-700 pt-5">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <h3 className="font-bold text-base">
+          <h3 className="text-lg font-semibold">
             From other kitchens{" "}
             <span className="text-gray-400 font-normal">
               ({reviews.length})

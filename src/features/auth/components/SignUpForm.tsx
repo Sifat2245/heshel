@@ -127,7 +127,7 @@ const SignUpForm = () => {
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
               placeholder="First name"
-              className="w-full px-3.5 py-3 bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl text-xs sm:text-sm dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#e02f21] focus:ring-1 focus:ring-[#e02f21] transition"
+              className="w-full px-3.5 py-3 bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl text-base dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#e02f21] focus:ring-1 focus:ring-[#e02f21] transition"
             />
             <input
               type="text"
@@ -135,7 +135,7 @@ const SignUpForm = () => {
               value={surname}
               onChange={(e) => setSurname(e.target.value)}
               placeholder="Surname"
-              className="w-full px-3.5 py-3 bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl text-xs sm:text-sm dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#e02f21] focus:ring-1 focus:ring-[#e02f21] transition"
+              className="w-full px-3.5 py-3 bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl text-base dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#e02f21] focus:ring-1 focus:ring-[#e02f21] transition"
             />
           </div>
         </div>
@@ -150,7 +150,7 @@ const SignUpForm = () => {
             <select
               value={birthDay}
               onChange={(e) => setBirthDay(e.target.value)}
-              className="w-full px-3 py-3 bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl text-xs dark:text-white focus:outline-none focus:border-[#e02f21]"
+              className="w-full px-3 py-3 bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl text-base dark:text-white focus:outline-none focus:border-[#e02f21]"
             >
               {days.map((d) => (
                 <option key={d} value={d}>
@@ -162,7 +162,7 @@ const SignUpForm = () => {
             <select
               value={birthMonth}
               onChange={(e) => setBirthMonth(e.target.value)}
-              className="w-full px-3 py-3 bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl text-xs dark:text-white focus:outline-none focus:border-[#e02f21]"
+              className="w-full px-3 py-3 bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl text-base dark:text-white focus:outline-none focus:border-[#e02f21]"
             >
               {months.map((m) => (
                 <option key={m} value={m}>
@@ -174,7 +174,7 @@ const SignUpForm = () => {
             <select
               value={birthYear}
               onChange={(e) => setBirthYear(e.target.value)}
-              className="w-full px-3 py-3 bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl text-xs dark:text-white focus:outline-none focus:border-[#e02f21]"
+              className="w-full px-3 py-3 bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl text-base dark:text-white focus:outline-none focus:border-[#e02f21]"
             >
               {years.map((y) => (
                 <option key={y} value={y}>
@@ -230,7 +230,7 @@ const SignUpForm = () => {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="e.g. chef@heshel.com"
-              className="w-full pl-10 pr-4 py-3 bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl text-xs sm:text-sm dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#e02f21] focus:ring-1 focus:ring-[#e02f21] transition"
+              className="w-full pl-10 pr-4 py-3 bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl text-base dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#e02f21] focus:ring-1 focus:ring-[#e02f21] transition"
             />
             <Mail
               size={16}
@@ -254,7 +254,7 @@ const SignUpForm = () => {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="At least 6 characters"
-            className="w-full px-4 py-3 bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl text-xs sm:text-sm dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#e02f21] focus:ring-1 focus:ring-[#e02f21] transition"
+            className="w-full px-4 py-3 bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl text-base dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#e02f21] focus:ring-1 focus:ring-[#e02f21] transition"
           />
         </div>
 
@@ -277,7 +277,7 @@ const SignUpForm = () => {
         <Button
           type="submit"
           loading={loading}
-          className="w-full py-3.5 text-sm font-bold bg-[#00a400] hover:bg-[#008f00] text-white rounded-xl shadow-sm transition"
+          className="w-full py-3.5 text-base font-semibold bg-[#00a400] hover:bg-[#008f00] text-white rounded-xl shadow-sm transition"
         >
           Sign Up
         </Button>

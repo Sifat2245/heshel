@@ -97,7 +97,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({ activeTab, onS
                   type="button"
                   onClick={() => onSelectTab(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`w-full flex items-center gap-2.5 px-4 py-3 rounded-2xl transition text-left cursor-pointer font-semibold text-sm whitespace-nowrap ${
+                  className={`w-full flex items-center gap-2.5 px-4 py-3 rounded-2xl transition text-left cursor-pointer text-base font-medium whitespace-nowrap ${
                     isActive
                       ? 'bg-[#343638] text-white dark:bg-white dark:text-gray-900 shadow-xs'
                       : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#2b2c2d]'

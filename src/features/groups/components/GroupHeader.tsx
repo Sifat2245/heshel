@@ -224,7 +224,7 @@ const GroupHeader = ({
       <div className="max-w-[1250px] mx-auto px-4 sm:px-8 py-6">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="min-w-0 space-y-2.5">
-            <h1 className="text-3xl sm:text-4xl font-black text-gray-900 dark:text-white tracking-tight break-words">
+            <h1 className="text-3xl font-bold text-gray-900 dark:text-white tracking-tight break-words">
               {group.name}
             </h1>
 

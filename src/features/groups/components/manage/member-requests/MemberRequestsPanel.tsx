@@ -238,7 +238,7 @@ export const MemberRequestsPanel: React.FC<MemberRequestsPanelProps> = ({
               size={34}
               className="mx-auto text-gray-300 dark:text-gray-600"
             />
-            <h3 className="font-bold text-base text-gray-900 dark:text-white">
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
               No pending member requests
             </h3>
             <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto">
@@ -299,7 +299,7 @@ export const MemberRequestsPanel: React.FC<MemberRequestsPanelProps> = ({
             size={34}
             className="mx-auto text-gray-300 dark:text-gray-600"
           />
-          <h3 className="font-bold text-base text-gray-900 dark:text-white">
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
             No pending invitations
           </h3>
           <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto">

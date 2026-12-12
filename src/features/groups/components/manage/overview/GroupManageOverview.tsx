@@ -85,7 +85,7 @@ export const GroupManageOverview: React.FC<GroupManageOverviewProps> = ({
               {discoverability === "VISIBLE" ? "Visible" : "Hidden"}
             </span>
           </div>
-          <h2 className="font-bold text-base text-gray-900 dark:text-white">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
             {group.requiresPostApproval
               ? "Post approval is turned on"
               : "Members can post directly"}

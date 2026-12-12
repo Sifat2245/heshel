@@ -30,7 +30,7 @@ const ProfileIntroCard: React.FC<ProfileIntroCardProps> = ({
       {/* 1. Personal Details Card */}
       <div className="bg-white dark:bg-[#242526] rounded-2xl p-4 sm:p-4.5 border border-gray-100 dark:border-gray-800 shadow-xs space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="font-black text-base sm:text-lg text-gray-900 dark:text-white">
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
             Personal details
           </h3>
           {isOwnProfile && (
@@ -101,7 +101,7 @@ const ProfileIntroCard: React.FC<ProfileIntroCardProps> = ({
       {/* 2. Work & Career Card */}
       <div className="bg-white dark:bg-[#242526] rounded-2xl p-4 sm:p-4.5 border border-gray-100 dark:border-gray-800 shadow-xs space-y-2.5">
         <div className="flex items-center justify-between">
-          <h3 className="font-black text-base sm:text-lg text-gray-900 dark:text-white">
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
             Work
           </h3>
           {isOwnProfile && (
@@ -123,7 +123,7 @@ const ProfileIntroCard: React.FC<ProfileIntroCardProps> = ({
             <p className="font-bold text-gray-900 dark:text-white">
               {profile.work || "Passionate Home Chef"}
             </p>
-            <p className="text-sm text-gray-500 mt-0.5">
+            <p className="text-xs text-gray-500 mt-0.5">
               Culinary Creator at Heshel
             </p>
           </div>
@@ -133,7 +133,7 @@ const ProfileIntroCard: React.FC<ProfileIntroCardProps> = ({
       {/* 3. Education Card */}
       <div className="bg-white dark:bg-[#242526] rounded-2xl p-4 sm:p-4.5 border border-gray-100 dark:border-gray-800 shadow-xs space-y-2.5">
         <div className="flex items-center justify-between">
-          <h3 className="font-black text-lg sm:text-xl text-gray-900 dark:text-white">
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
             Education
           </h3>
           {isOwnProfile && (
@@ -155,7 +155,7 @@ const ProfileIntroCard: React.FC<ProfileIntroCardProps> = ({
             <p className="font-bold text-gray-900 dark:text-white">
               {profile.education || "Self-Taught Culinary Enthusiast"}
             </p>
-            <p className="text-sm text-gray-500 mt-0.5">
+            <p className="text-xs text-gray-500 mt-0.5">
               Bengali & International Gastronomy
             </p>
           </div>
@@ -169,7 +169,7 @@ const ProfileIntroCard: React.FC<ProfileIntroCardProps> = ({
             <h4 className="font-bold text-base text-gray-900 dark:text-white">
               Account & Security
             </h4>
-            <p className="text-sm text-gray-500 mt-0.5">
+            <p className="text-xs text-gray-500 mt-0.5">
               Change password, 2FA, phone & login sessions.
             </p>
           </div>

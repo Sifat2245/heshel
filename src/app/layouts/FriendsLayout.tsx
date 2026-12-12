@@ -24,7 +24,7 @@ export const FriendsLayout: React.FC<FriendsLayoutProps> = ({
 
         {/* Right Main Content View: Full width on mobile/tablet, flex-1 on desktop */}
         <main className="flex-1 min-w-0 min-h-0 w-full h-full overflow-y-auto no-scrollbar p-3.5 sm:p-5 lg:p-6">
-          <div className="max-w-[1200px] mx-auto">{children}</div>
+          {children}
         </main>
       </div>
     </div>

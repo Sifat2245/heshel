@@ -17,7 +17,7 @@ export default function PendingPostCard({ post, headerAction, children }: {
           <Avatar src={post.author.image} alt="" size="sm" />
           <div className="min-w-0">
             <p className="break-words font-semibold">{post.author.name}</p>
-            <time dateTime={post.createdAt} className="text-sm text-gray-500 dark:text-gray-400">
+            <time dateTime={post.createdAt} className="text-timestamp text-gray-500 dark:text-gray-400">
               {new Date(post.createdAt).toLocaleString()}
             </time>
           </div>

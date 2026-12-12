@@ -62,7 +62,7 @@ const ChatThread: React.FC<ChatThreadProps> = ({ conversation, onBack }) => {
           </div>
 
           <div className="min-w-0">
-            <h3 className="font-bold text-base text-gray-900 dark:text-white truncate">
+            <h3 className="text-base font-semibold text-gray-900 dark:text-white truncate">
               {conversation.name}
             </h3>
             <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
@@ -138,7 +138,7 @@ const ChatThread: React.FC<ChatThreadProps> = ({ conversation, onBack }) => {
                 />
               )}
               <div
-                className={`px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${
+                className={`px-4 py-2.5 rounded-2xl text-base ${
                   msg.isMine
                     ? "bg-[#e02f21] text-white rounded-br-sm shadow-xs"
                     : "bg-white dark:bg-[#242526] text-gray-900 dark:text-gray-100 rounded-bl-sm border border-gray-100 dark:border-gray-800 shadow-2xs"
@@ -157,7 +157,7 @@ const ChatThread: React.FC<ChatThreadProps> = ({ conversation, onBack }) => {
             </div>
 
             {/* Timestamp & Status */}
-            <div className="flex items-center gap-1 text-[11px] text-gray-400 px-1">
+            <div className="flex items-center gap-1 text-timestamp text-gray-500 px-1">
               <span>{msg.timestamp}</span>
               {msg.isMine &&
                 (msg.status === "seen" ? (

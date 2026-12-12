@@ -162,7 +162,15 @@ export default function PostPage({ overlay }: { overlay?: { id: string; search: 
     </div>
   ) : <PostLoading />;
   const viewer = post && showMedia && mediaIndex !== undefined ? (
-    <PostMediaViewer media={media} index={mediaIndex} title={post.title} onClose={closeView} onSelect={chooseMedia}>
+    <PostMediaViewer
+      media={media}
+      index={mediaIndex}
+      title={post.title}
+      onClose={closeView}
+      onSignIn={requestLogin}
+      onSelect={chooseMedia}
+      returnHomeOnClose={Boolean(overlay && location.pathname === "/" && !location.search && !location.hash)}
+    >
       {details}
     </PostMediaViewer>
   ) : null;
@@ -185,6 +193,13 @@ export default function PostPage({ overlay }: { overlay?: { id: string; search: 
     );
   }
 
+  if (viewer) return (
+    <>
+      <main className="min-h-0 lg:h-dvh">{viewer}</main>
+      {login}
+    </>
+  );
+
   return (
     <div className="min-h-dvh bg-[#f0f2f5] text-gray-900 dark:bg-[#18191a] dark:text-gray-100">
       {userId ? (
@@ -195,48 +210,44 @@ export default function PostPage({ overlay }: { overlay?: { id: string; search: 
           <button type="button" onClick={requestLogin} className={primaryButton}>Log in</button>
         </header>
       )}
-      {viewer ? (
-        <main className="min-h-0 lg:h-[calc(100dvh-3.5rem)]">{viewer}</main>
-      ) : (
-        <main className="mx-auto max-w-[744px] px-3 pb-10 pt-4 sm:px-5 sm:pt-6">
-          {userId && (
-            <Link
-              to="/"
-              onClick={(event) => {
-                if (location.state?.openedFromFeed !== true || event.button !== 0 ||
-                  event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-                event.preventDefault();
-                void navigate(-1);
-              }}
-              className="mb-4 inline-flex items-center gap-2 text-sm font-semibold hover:text-[#e02f21]"
-            >
-              <ArrowLeft size={16} /> Back to feed
-            </Link>
-          )}
-          {post ? (
-            <>
-              {(userId || showComments) && (
-                <PostCard
-                  key={post.id}
-                  post={post}
-                  onRequireAuth={requestLogin}
-                  onUpdatePost={(updated: Post) => {
-                    queryClient.setQueryData<Post>(queryKey, updated);
-                    broadcastUpdate(updated);
-                    if (updated.status === "PENDING_APPROVAL") void query.refetch();
-                  }}
-                  onDeletePost={() => void navigate("/", { replace: true })}
-                />
-              )}
-              {showComments ? details : (
-                <div className={`rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-[#242526] ${userId ? "mt-3" : ""}`}>
-                  {details}
-                </div>
-              )}
-            </>
-          ) : message}
-        </main>
-      )}
+      <main className="mx-auto max-w-[744px] px-3 pb-10 pt-4 sm:px-5 sm:pt-6">
+        {userId && (
+          <Link
+            to="/"
+            onClick={(event) => {
+              if (location.state?.openedFromFeed !== true || event.button !== 0 ||
+                event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+              event.preventDefault();
+              void navigate(-1);
+            }}
+            className="mb-4 inline-flex items-center gap-2 text-sm font-semibold hover:text-[#e02f21]"
+          >
+            <ArrowLeft size={16} /> Back to feed
+          </Link>
+        )}
+        {post ? (
+          <>
+            {(userId || showComments) && (
+              <PostCard
+                key={post.id}
+                post={post}
+                onRequireAuth={requestLogin}
+                onUpdatePost={(updated: Post) => {
+                  queryClient.setQueryData<Post>(queryKey, updated);
+                  broadcastUpdate(updated);
+                  if (updated.status === "PENDING_APPROVAL") void query.refetch();
+                }}
+                onDeletePost={() => void navigate("/", { replace: true })}
+              />
+            )}
+            {showComments ? details : (
+              <div className={`rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-[#242526] ${userId ? "mt-3" : ""}`}>
+                {details}
+              </div>
+            )}
+          </>
+        ) : message}
+      </main>
       {login}
     </div>
   );

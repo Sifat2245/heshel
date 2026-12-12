@@ -2,38 +2,25 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Link, useNavigate, useLocation, useSearchParams } from "react-router";
 import { useSession } from "../../lib/auth-client";
 import { useAuth } from "../../context/AuthContext";
-import { useLanguage } from "../../context/LanguageContext";
-import { useDarkMode } from "../../context/ThemeContext";
-import Avatar from "../../components/ui/Avatar";
-import NotificationDropdown from "../../features/notifications/components/NotificationDropdown";
-import MessengerDropdown from "../../features/messenger/components/MessengerDropdown";
 import FloatingChatDock from "../../features/messenger/components/FloatingChatDock";
-import { useNotifications } from "../../context/NotificationContext";
 import LeftSidebar from "../left-sidebar/LeftSidebar";
 import { isDemoMode } from "../../lib/demo/demo-store";
-import { useChatDock } from "../../context/ChatDockContext";
 import logo from "../../assets/logo.png";
 import {
   Home,
   Users,
   Search,
-  Sun,
-  Moon,
-  LogOut,
-  Settings as SettingsIcon,
   ChefHat,
   MessageSquare,
-  MessageCircle,
   Clock,
   X,
-  Bell,
   UserCheck,
   Menu,
   SlidersHorizontal,
   ArrowLeft,
-  Globe,
 } from "lucide-react";
 import HeaderSearchDropdown from "./HeaderSearchDropdown";
+import HeaderAccountActions from "./HeaderAccountActions";
 import {
   searchApi,
   type RecentSearchItem,
@@ -53,10 +40,8 @@ const SocialHeader: React.FC<SocialHeaderProps> = ({
   hasActiveFilters = false,
 }) => {
   const { data: session } = useSession();
-  const { logoutUser, user: authUser } = useAuth();
+  const { user: authUser } = useAuth();
   const user = session?.user || authUser;
-  const { language, toggleLanguage } = useLanguage();
-  const { darkMode, setDarkMode } = useDarkMode();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -71,31 +56,11 @@ const SocialHeader: React.FC<SocialHeaderProps> = ({
     groups: GroupSearchResult[];
   }>({ users: [], groups: [] });
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [isNotifOpen, setIsNotifOpen] = useState(false);
-  const [isMessengerOpen, setIsMessengerOpen] = useState(false);
   const [globalMenuOpen, setGlobalMenuOpen] = useState(false);
-  const {
-    notifications,
-    loading: loadingNotifications,
-    unreadCount,
-    markRead,
-    markAllRead,
-    respond: respondToNotification,
-  } = useNotifications();
-  const accountRef = useRef<HTMLDivElement>(null);
-  const { conversations } = useChatDock();
-  const unreadMessages = conversations.reduce(
-    (sum, chat) => sum + chat.unreadCount,
-    0,
-  );
 
   useEffect(() => {
-    setDropdownOpen(false);
     setIsSearchOpen(false);
     setIsMobileSearchOpen(false);
-    setIsNotifOpen(false);
-    setIsMessengerOpen(false);
     setGlobalMenuOpen(false);
   }, [location.pathname, location.search]);
 
@@ -110,20 +75,6 @@ const SocialHeader: React.FC<SocialHeaderProps> = ({
 
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const mobileSearchRef = useRef<HTMLDivElement>(null);
-  const notifContainerRef = useRef<HTMLDivElement>(null);
-  const messengerContainerRef = useRef<HTMLDivElement>(null);
-  const handleMarkAllRead = () => {
-    markAllRead();
-  };
-
-  const handleMarkRead = (id: string) => {
-    markRead([id]);
-  };
-
-  const handleNotificationAction = async (id: string, action: string) => {
-    await respondToNotification(id, action);
-  };
-
   // Load recent searches from backend DB
   const loadRecentSearches = useCallback(async () => {
     if (!user?.id) return;
@@ -171,40 +122,19 @@ const SocialHeader: React.FC<SocialHeaderProps> = ({
     };
   }, [search]);
 
-  // Close search popover & notification popover on outside click
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (accountRef.current && !accountRef.current.contains(e.target as Node))
-        setDropdownOpen(false);
-      if (
-        searchContainerRef.current &&
-        !searchContainerRef.current.contains(e.target as Node)
-      ) {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (event.target instanceof Node && !searchContainerRef.current?.contains(event.target)) {
         setIsSearchOpen(false);
       }
-      if (
-        notifContainerRef.current &&
-        !notifContainerRef.current.contains(e.target as Node)
-      ) {
-        setIsNotifOpen(false);
-      }
-      if (
-        messengerContainerRef.current &&
-        !messengerContainerRef.current.contains(e.target as Node)
-      ) {
-        setIsMessengerOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsSearchOpen(false);
+        setIsMobileSearchOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setDropdownOpen(false);
-        setIsSearchOpen(false);
-        setIsMobileSearchOpen(false);
-        setIsNotifOpen(false);
-        setIsMessengerOpen(false);
-      }
-    };
     document.addEventListener("keydown", escape);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
@@ -254,10 +184,6 @@ const SocialHeader: React.FC<SocialHeaderProps> = ({
     if (search.trim()) {
       handleSelectQuery(search.trim());
     }
-  };
-
-  const handleLogout = () => {
-    logoutUser();
   };
 
   // Determine current active top tab
@@ -349,7 +275,7 @@ const SocialHeader: React.FC<SocialHeaderProps> = ({
                   onFocus={() => setIsSearchOpen(true)}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search recipes, chefs..."
-                  className="w-full pl-10 pr-3.5 py-2.5 bg-[#f0f2f5] dark:bg-[#3a3b3c] hover:bg-gray-200/70 rounded-full text-sm font-medium focus:bg-white dark:focus:bg-[#3a3b3c] focus:outline-none dark:text-white transition shadow-2xs"
+                  className="w-full pl-10 pr-3.5 py-2.5 bg-[#f0f2f5] dark:bg-[#3a3b3c] hover:bg-gray-200/70 rounded-full text-base focus:bg-white dark:focus:bg-[#3a3b3c] focus:outline-none dark:text-white transition shadow-2xs"
                 />
               </form>
 
@@ -438,223 +364,7 @@ const SocialHeader: React.FC<SocialHeaderProps> = ({
               </button>
             )}
 
-            {/* Messenger Chat Button & Popover (matching Arrow 1 in Image 3 & Image 4) */}
-            {user && (
-              <div ref={messengerContainerRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMessengerOpen(!isMessengerOpen);
-                    setIsNotifOpen(false);
-                  }}
-                  title="Messenger"
-                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#f0f2f5] dark:bg-[#3a3b3c] hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 flex items-center justify-center transition cursor-pointer relative shrink-0"
-                >
-                  <MessageCircle size={20} />
-                  {unreadMessages > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-[#e02f21] text-white text-xs font-black w-5 h-5 rounded-full flex items-center justify-center ring-2 ring-white dark:ring-[#242526]">
-                      {unreadMessages > 9 ? "9+" : unreadMessages}
-                    </span>
-                  )}
-                </button>
-
-                {isMessengerOpen && (
-                  <MessengerDropdown
-                    onClose={() => setIsMessengerOpen(false)}
-                    onOpenFullChat={() => {
-                      setIsMessengerOpen(false);
-                      navigate("/messages");
-                    }}
-                  />
-                )}
-              </div>
-            )}
-
-            {/* Notification Bell Button & Popover */}
-            {user && (
-              <div ref={notifContainerRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsNotifOpen(!isNotifOpen);
-                    setIsMessengerOpen(false);
-                  }}
-                  title="Notifications"
-                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#f0f2f5] dark:bg-[#3a3b3c] hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 flex items-center justify-center transition cursor-pointer relative shrink-0"
-                >
-                  <Bell size={20} />
-                  {unreadCount > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-[#e02f21] text-white text-xs font-black w-5 h-5 rounded-full flex items-center justify-center ring-2 ring-white dark:ring-[#242526]">
-                      {unreadCount}
-                    </span>
-                  )}
-                </button>
-
-                {isNotifOpen && (
-                  <NotificationDropdown
-                    notifications={notifications}
-                    loading={loadingNotifications}
-                    onClose={() => setIsNotifOpen(false)}
-                    onMarkAllRead={handleMarkAllRead}
-                    onMarkRead={handleMarkRead}
-                    onAction={handleNotificationAction}
-                  />
-                )}
-              </div>
-            )}
-
-            {/* Desktop Language Switcher (Visible on md and larger) */}
-            <button
-              type="button"
-              onClick={toggleLanguage}
-              title="Toggle Language"
-              className="hidden lg:flex w-10 h-10 rounded-full bg-[#f0f2f5] dark:bg-[#3a3b3c] hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 items-center justify-center font-bold text-sm transition cursor-pointer shrink-0"
-            >
-              {language === "en" ? "বাং" : "EN"}
-            </button>
-
-            {/* Desktop Dark Mode Toggle (Visible on md and larger) */}
-            <button
-              type="button"
-              onClick={() => setDarkMode(!darkMode)}
-              title="Toggle Dark Mode"
-              className="hidden lg:flex w-10 h-10 rounded-full bg-[#f0f2f5] dark:bg-[#3a3b3c] hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 items-center justify-center transition cursor-pointer shrink-0"
-            >
-              {darkMode ? (
-                <Sun size={19} className="text-amber-400" />
-              ) : (
-                <Moon size={19} />
-              )}
-            </button>
-
-            {/* User Avatar Menu */}
-            {user ? (
-              <div ref={accountRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setDropdownOpen(!dropdownOpen)}
-                  aria-label="Account menu"
-                  aria-expanded={dropdownOpen}
-                  className="flex items-center p-0.5 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition cursor-pointer shrink-0"
-                >
-                  <Avatar src={user.image} alt={user.name} size="md" />
-                </button>
-
-                {dropdownOpen && (
-                  <div className="social-popover absolute right-0 mt-2 w-72 sm:w-80 bg-white dark:bg-[#242526] rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-800 p-2.5 z-50 max-h-[80dvh] overflow-y-auto">
-                    {isDemoMode() && (
-                      <p className="px-3 py-2 text-xs text-gray-500">
-                        Demo preview · Changes stay in this browser
-                      </p>
-                    )}
-                    <Link
-                      to={`/profile/${user.id}`}
-                      onClick={() => setDropdownOpen(false)}
-                      className="flex items-center gap-3.5 p-3 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition mb-1"
-                    >
-                      <Avatar src={user.image} alt={user.name} size="md" />
-                      <div className="truncate">
-                        <p className="font-bold text-base text-gray-900 dark:text-white truncate">
-                          {user.name}
-                        </p>
-                        <p className="text-sm text-gray-500 dark:text-gray-400">
-                          View your profile
-                        </p>
-                      </div>
-                    </Link>
-
-                    {/* Mobile Quick Settings (Language & Appearance) */}
-                    <div className="lg:hidden border-t border-gray-100 dark:border-gray-800 my-1 py-1">
-                      <button
-                        type="button"
-                        onClick={toggleLanguage}
-                        className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-base font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition"
-                      >
-                        <div className="flex items-center gap-3.5">
-                          <Globe size={20} />
-                          <span>Language</span>
-                        </div>
-                        <span className="text-sm font-black px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-[#3a3b3c] text-[#e02f21]">
-                          {language === "en" ? "বাংলা" : "English"}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setDarkMode(!darkMode)}
-                        className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-base font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition"
-                      >
-                        <div className="flex items-center gap-3.5">
-                          {darkMode ? (
-                            <Sun size={20} className="text-amber-400" />
-                          ) : (
-                            <Moon size={20} />
-                          )}
-                          <span>Appearance</span>
-                        </div>
-                        <span className="text-sm font-semibold text-gray-400">
-                          {darkMode ? "Dark" : "Light"}
-                        </span>
-                      </button>
-                    </div>
-
-                    <div className="border-t border-gray-100 dark:border-gray-800 my-1"></div>
-
-                    <Link
-                      to="/friends"
-                      onClick={() => setDropdownOpen(false)}
-                      className="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-base font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition"
-                    >
-                      <UserCheck size={20} />
-                      <span>Friends & Requests</span>
-                    </Link>
-
-                    <Link
-                      to="/groups"
-                      onClick={() => setDropdownOpen(false)}
-                      className="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-base font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition"
-                    >
-                      <Users size={20} />
-                      <span>Your Groups</span>
-                    </Link>
-
-                    <Link
-                      to="/notifications"
-                      onClick={() => setDropdownOpen(false)}
-                      className="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-base font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition"
-                    >
-                      <Bell size={20} />
-                      <span>Notifications</span>
-                    </Link>
-
-                    <Link
-                      to="/settings"
-                      onClick={() => setDropdownOpen(false)}
-                      className="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-base font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition"
-                    >
-                      <SettingsIcon size={20} />
-                      <span>Settings & Privacy</span>
-                    </Link>
-
-                    <button
-                      type="button"
-                      onClick={handleLogout}
-                      className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition text-left cursor-pointer"
-                    >
-                      <LogOut size={19} />
-                      <span>{isDemoMode() ? 'Exit demo' : 'Log Out'}</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <Link
-                to="/login"
-                className="bg-[#e02f21] hover:bg-[#c22417] text-white text-sm font-bold px-4 sm:px-5 py-2 rounded-full transition shadow-xs"
-              >
-                Log In
-              </Link>
-            )}
+            <HeaderAccountActions />
           </div>
 
           {/* 2. Mobile Full-Screen / Overlay Search Bar */}
@@ -687,7 +397,7 @@ const SocialHeader: React.FC<SocialHeaderProps> = ({
                   onFocus={() => setIsSearchOpen(true)}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search recipes, chefs..."
-                  className="w-full pl-10 pr-9 py-2 bg-[#f0f2f5] dark:bg-[#3a3b3c] rounded-full text-sm font-medium focus:outline-none dark:text-white"
+                  className="w-full pl-10 pr-9 py-2 bg-[#f0f2f5] dark:bg-[#3a3b3c] rounded-full text-base focus:outline-none dark:text-white"
                 />
                 {search && (
                   <button

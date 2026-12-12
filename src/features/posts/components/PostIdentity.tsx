@@ -148,7 +148,7 @@ export default function PostIdentity({
           {showGroup ? (
             <GroupHoverLink
               group={group}
-              className="font-bold text-sm sm:text-base leading-snug break-words hover:underline text-gray-900 dark:text-white"
+              className="text-base font-semibold break-words hover:underline text-gray-900 dark:text-white"
             >
               {group.name}
             </GroupHoverLink>
@@ -156,26 +156,26 @@ export default function PostIdentity({
             <ProfileHoverCard userId={author?.id} initialUser={author}>
               <Link
                 to={`/profile/${author?.id}`}
-                className="font-bold text-sm sm:text-base leading-snug break-words hover:underline text-gray-900 dark:text-white"
+                className="text-base font-semibold break-words hover:underline text-gray-900 dark:text-white"
               >
                 {author?.name || "Home cook"}
               </Link>
             </ProfileHoverCard>
           )}
           {post.title && !group && (
-            <span className="text-sm sm:text-base text-gray-600 dark:text-gray-400 font-normal">
+            <span className="text-base text-gray-600 dark:text-gray-400 font-normal">
               {post.title}
             </span>
           )}
         </div>
-        <div className={`flex flex-wrap gap-x-1.5 gap-y-0.5 mt-1 text-xs sm:text-sm text-gray-500 dark:text-gray-400 ${
+        <div className={`flex flex-wrap gap-x-1.5 gap-y-0.5 mt-1 text-timestamp text-gray-500 dark:text-gray-400 ${
           showGroup && staffRole ? "flex-col items-start" : "items-center"
         }`}>
           {showGroup && (
             <ProfileHoverCard userId={author?.id} initialUser={author}>
               <Link
                 to={`/profile/${author?.id}`}
-                className="font-semibold hover:underline break-words"
+                className="text-base font-semibold hover:underline break-words"
               >
                 {author?.name || "Home cook"}
               </Link>
@@ -186,7 +186,7 @@ export default function PostIdentity({
             {staffRole && (
               <>
                 <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold leading-tight ${
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-meta font-semibold ${
                     staffRole === "ADMIN"
                       ? "bg-red-50 dark:bg-red-950/40 text-[#e02f21]"
                       : "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400"

@@ -250,7 +250,7 @@ const ProfileAboutCard: React.FC<ProfileAboutCardProps> = ({
             {/* Bio Section */}
             <div>
               <div className="flex items-center justify-between mb-3">
-                <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white">
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
                   Bio
                 </h3>
                 {isOwnProfile && (
@@ -277,7 +277,7 @@ const ProfileAboutCard: React.FC<ProfileAboutCardProps> = ({
             {/* Pinned Details Section */}
             <div>
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white">
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
                   Pinned details
                 </h3>
                 {isOwnProfile && (
@@ -564,7 +564,7 @@ const ProfileAboutCard: React.FC<ProfileAboutCardProps> = ({
         {activeCategory === "HOBBIES" && (
           <div className="space-y-6 animate-in fade-in duration-150">
             <div className="flex items-center justify-between">
-              <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
                 Hobbies
               </h3>
               {isOwnProfile && (
@@ -1366,7 +1366,7 @@ const ProfileAboutCard: React.FC<ProfileAboutCardProps> = ({
                 }
               }}
               placeholder="Add custom hobby..."
-              className="flex-1 p-2.5 bg-gray-50 dark:bg-[#3a3b3c] rounded-xl text-xs sm:text-sm dark:text-white border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-[#e02f21]"
+              className="flex-1 p-2.5 bg-gray-50 dark:bg-[#3a3b3c] rounded-xl text-base dark:text-white border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-[#e02f21]"
             />
             <Button
               variant="secondary"
@@ -1501,7 +1501,7 @@ const ProfileAboutCard: React.FC<ProfileAboutCardProps> = ({
                 }
               }}
               placeholder="Add custom interest..."
-              className="flex-1 p-2.5 bg-gray-50 dark:bg-[#3a3b3c] rounded-xl text-xs sm:text-sm dark:text-white border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-[#e02f21]"
+              className="flex-1 p-2.5 bg-gray-50 dark:bg-[#3a3b3c] rounded-xl text-base dark:text-white border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-[#e02f21]"
             />
             <Button
               variant="secondary"

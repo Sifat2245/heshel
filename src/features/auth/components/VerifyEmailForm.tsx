@@ -214,7 +214,7 @@ export const VerifyEmailForm: React.FC = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="chef@heshel.com"
-                className="w-full px-4 py-3 bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl text-xs sm:text-sm dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#e02f21]"
+                className="w-full px-4 py-3 bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl text-base dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#e02f21]"
               />
             </div>
           )}

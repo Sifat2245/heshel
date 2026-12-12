@@ -232,7 +232,7 @@ export const SettingsManageAccountTab: React.FC<SettingsManageAccountTabProps> =
                   <select
                     value={durationDays}
                     onChange={(e) => setDurationDays(Number(e.target.value))}
-                    className="w-full p-2.5 bg-white dark:bg-[#3a3b3c] border border-gray-200 dark:border-gray-700 rounded-xl text-xs sm:text-sm font-semibold dark:text-white focus:outline-none focus:ring-1 focus:ring-[#e02f21]"
+                    className="w-full p-2.5 bg-white dark:bg-[#3a3b3c] border border-gray-200 dark:border-gray-700 rounded-xl text-base dark:text-white focus:outline-none focus:ring-1 focus:ring-[#e02f21]"
                   >
                     <option value={0}>Manual — Reactivate when I log back in</option>
                     <option value={1}>1 Day timer (or reactivate on login)</option>
@@ -398,7 +398,7 @@ export const SettingsManageAccountTab: React.FC<SettingsManageAccountTabProps> =
               type="text"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-[#f0f2f5] dark:bg-[#343536] rounded-xl text-xs sm:text-sm dark:text-white focus:outline-none focus:ring-1 focus:ring-[#e02f21]"
+              className="w-full px-3.5 py-2.5 bg-[#f0f2f5] dark:bg-[#343536] rounded-xl text-base dark:text-white focus:outline-none focus:ring-1 focus:ring-[#e02f21]"
             />
           </div>
 

@@ -283,7 +283,7 @@ const GroupsPage: React.FC = () => {
             )}
             {/* Section: Groups you manage */}
             <div>
-              <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-2">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
                 Groups you manage
               </h3>
               {loadingGroups && managedGroups.length === 0 ? (
@@ -331,7 +331,7 @@ const GroupsPage: React.FC = () => {
             {/* Section: Groups you've joined */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
                   Groups you've joined
                 </h3>
                 <button
@@ -407,7 +407,7 @@ const GroupsPage: React.FC = () => {
           {activeView === 'FEED' && (
             <div className="max-w-[700px] xl:max-w-[740px] mx-auto space-y-4">
               <div className="flex items-center justify-between pb-1">
-                <h2 className="text-sm font-black text-gray-500 uppercase tracking-wider">
+                <h2 className="text-lg font-semibold text-gray-700 dark:text-gray-300">
                   Recent activity
                 </h2>
               </div>

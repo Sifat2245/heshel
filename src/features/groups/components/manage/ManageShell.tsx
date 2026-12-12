@@ -62,7 +62,7 @@ export const ManageShell: React.FC<ManageShellProps> = ({
               <span>/</span>
               <span className="text-gray-800 dark:text-gray-200">{title}</span>
             </div>
-            <h1 className="text-2xl font-black text-gray-900 dark:text-white tracking-tight">
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
               {title}
             </h1>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">

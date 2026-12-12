@@ -82,7 +82,7 @@ const CreateGroupModal = ({ isOpen, onClose, token, onGroupCreated }) => {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Dhaka Street Food Lovers"
-            className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-[#3a3b3c] border border-gray-200 dark:border-gray-700 rounded-xl text-xs dark:text-white focus:outline-none focus:border-[#e02f21]"
+            className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-[#3a3b3c] border border-gray-200 dark:border-gray-700 rounded-xl text-base dark:text-white focus:outline-none focus:border-[#e02f21]"
           />
         </div>
 
@@ -95,7 +95,7 @@ const CreateGroupModal = ({ isOpen, onClose, token, onGroupCreated }) => {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="What is this foodie community about?"
-            className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-[#3a3b3c] border border-gray-200 dark:border-gray-700 rounded-xl text-xs dark:text-white focus:outline-none focus:border-[#e02f21] resize-none"
+            className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-[#3a3b3c] border border-gray-200 dark:border-gray-700 rounded-xl text-base dark:text-white focus:outline-none focus:border-[#e02f21] resize-none"
           />
         </div>
 

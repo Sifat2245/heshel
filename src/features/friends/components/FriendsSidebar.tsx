@@ -59,7 +59,7 @@ const FriendsSidebar = ({
     <div className="w-full bg-white dark:bg-[#242526] h-full flex flex-col p-3 border-r border-gray-200 dark:border-gray-800 shadow-xs">
       {/* Top Header */}
       <div className="flex items-center justify-between px-2 py-3 mb-1">
-        <h1 className="text-2xl font-black text-gray-900 dark:text-white tracking-tight">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
           Friends
         </h1>
         <button
@@ -83,7 +83,7 @@ const FriendsSidebar = ({
               key={item.id}
               type="button"
               onClick={() => handleItemClick(item.id)}
-              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-base font-bold transition cursor-pointer ${
+              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-base font-medium transition cursor-pointer ${
                 isActive
                   ? "bg-gray-100 dark:bg-[#3a3b3c] text-gray-900 dark:text-white shadow-xs"
                   : "text-gray-700 dark:text-gray-300 hover:bg-gray-100/70 dark:hover:bg-[#3a3b3c]/60"

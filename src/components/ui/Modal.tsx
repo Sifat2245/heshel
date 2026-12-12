@@ -155,7 +155,7 @@ export const Modal: React.FC<ModalProps> = ({
               {title && (
                 <h3
                   id={titleId}
-                  className="font-bold text-lg sm:text-xl leading-snug break-words text-gray-900 dark:text-white"
+                  className="font-bold text-xl break-words text-gray-900 dark:text-white"
                 >
                   {title}
                 </h3>

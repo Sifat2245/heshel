@@ -62,7 +62,7 @@ const LeftSidebar = ({ compact = false }: { compact?: boolean }) => {
     );
 
   const navRowClass = ({ isActive }) =>
-    `flex items-center gap-3 px-3.5 py-3 rounded-xl text-base font-bold transition cursor-pointer ${
+    `flex items-center gap-3 px-3.5 py-3 rounded-xl text-base font-medium transition cursor-pointer ${
       isActive
         ? "bg-gray-200/80 dark:bg-[#3a3b3c] text-[#e02f21]"
         : "text-gray-800 dark:text-gray-200 hover:bg-gray-200/60 dark:hover:bg-[#3a3b3c]"
@@ -74,7 +74,7 @@ const LeftSidebar = ({ compact = false }: { compact?: boolean }) => {
       {user ? (
         <Link
           to={`/profile/${user.id}`}
-          className="flex items-center gap-3.5 px-3.5 py-3 rounded-xl hover:bg-gray-200/60 dark:hover:bg-[#3a3b3c] transition text-base font-bold text-gray-900 dark:text-white"
+          className="flex items-center gap-3.5 px-3.5 py-3 rounded-xl hover:bg-gray-200/60 dark:hover:bg-[#3a3b3c] transition text-base font-semibold text-gray-900 dark:text-white"
         >
           <Avatar src={user.image} alt={user.name} size="md" />
           <span className="truncate">{user.name}</span>
@@ -82,7 +82,7 @@ const LeftSidebar = ({ compact = false }: { compact?: boolean }) => {
       ) : (
         <Link
           to="/login"
-          className="flex items-center gap-3.5 px-3.5 py-3 rounded-xl hover:bg-gray-200/60 dark:hover:bg-[#3a3b3c] transition text-base font-bold text-gray-900 dark:text-white"
+          className="flex items-center gap-3.5 px-3.5 py-3 rounded-xl hover:bg-gray-200/60 dark:hover:bg-[#3a3b3c] transition text-base font-semibold text-gray-900 dark:text-white"
         >
           <div className="w-9 h-9 rounded-full bg-red-100 dark:bg-red-950 text-[#e02f21] flex items-center justify-center font-bold text-sm">
             H
@@ -206,7 +206,7 @@ const LeftSidebar = ({ compact = false }: { compact?: boolean }) => {
             <GroupHoverLink
               key={g.id}
               group={g}
-              className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-gray-200/60 dark:hover:bg-[#3a3b3c] transition text-base font-bold text-gray-800 dark:text-gray-200 group"
+              className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-gray-200/60 dark:hover:bg-[#3a3b3c] transition text-base font-medium text-gray-800 dark:text-gray-200 group"
             >
               <img
                 src={

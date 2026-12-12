@@ -140,9 +140,9 @@ export const GroupManageSidebar: React.FC<GroupManageSidebarProps> = ({
           <button
             type="button"
             onClick={() => onSelectSection("HOME")}
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-base font-medium transition cursor-pointer ${
               isNavActive("HOME")
-                ? "bg-red-50 dark:bg-red-950/35 text-[#e02f21] font-bold"
+                ? "bg-red-50 dark:bg-red-950/35 text-[#e02f21] font-semibold"
                 : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-[#3a3b3c]"
             }`}
           >
@@ -155,9 +155,9 @@ export const GroupManageSidebar: React.FC<GroupManageSidebarProps> = ({
           <button
             type="button"
             onClick={() => onSelectSection("OVERVIEW")}
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-base font-medium transition cursor-pointer ${
               isNavActive("OVERVIEW")
-                ? "bg-red-50 dark:bg-red-950/35 text-[#e02f21] font-bold"
+                ? "bg-red-50 dark:bg-red-950/35 text-[#e02f21] font-semibold"
                 : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-[#3a3b3c]"
             }`}
           >
@@ -175,7 +175,7 @@ export const GroupManageSidebar: React.FC<GroupManageSidebarProps> = ({
           <button
             type="button"
             onClick={() => setAdminToolsOpen((prev) => !prev)}
-            className="w-full flex items-center justify-between px-2.5 py-1.5 text-sm font-bold text-gray-900 dark:text-white rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800/60 transition cursor-pointer"
+            className="w-full flex items-center justify-between px-2.5 py-1.5 text-base font-medium text-gray-900 dark:text-white rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800/60 transition cursor-pointer"
           >
             <span>Admin tools</span>
             <ChevronDown
@@ -208,14 +208,14 @@ export const GroupManageSidebar: React.FC<GroupManageSidebarProps> = ({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <span
-                          className={`text-sm truncate ${
-                            active ? "font-bold" : "font-semibold"
+                          className={`text-base truncate ${
+                            active ? "font-semibold" : "font-medium"
                           }`}
                         >
                           {item.label}
                         </span>
                         {typeof item.badge === "number" && item.badge > 0 && (
-                          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#e02f21] text-white shrink-0">
+                          <span className="px-2 py-0.5 rounded-full text-meta font-bold bg-[#e02f21] text-white shrink-0">
                             {item.badge}
                           </span>
                         )}
@@ -239,7 +239,7 @@ export const GroupManageSidebar: React.FC<GroupManageSidebarProps> = ({
               <button
                 type="button"
                 onClick={() => setSettingsOpen((prev) => !prev)}
-                className="w-full flex items-center justify-between px-2.5 py-1.5 text-sm font-bold text-gray-900 dark:text-white rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800/60 transition cursor-pointer"
+                className="w-full flex items-center justify-between px-2.5 py-1.5 text-base font-medium text-gray-900 dark:text-white rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800/60 transition cursor-pointer"
               >
                 <span>Settings</span>
                 <ChevronDown
@@ -266,8 +266,8 @@ export const GroupManageSidebar: React.FC<GroupManageSidebarProps> = ({
                     </span>
                     <div className="min-w-0 flex-1">
                       <span
-                        className={`text-sm block truncate ${
-                          isNavActive("SETTINGS") ? "font-bold" : "font-semibold"
+                        className={`text-base block truncate ${
+                          isNavActive("SETTINGS") ? "font-semibold" : "font-medium"
                         }`}
                       >
                         Group settings

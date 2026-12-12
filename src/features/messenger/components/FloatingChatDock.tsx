@@ -115,7 +115,7 @@ const FloatingChatDock: React.FC = () => {
             onClick={() => setShowOptions(!showOptions)}
             className="flex items-center gap-1 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 px-1.5 py-1 rounded-lg transition min-w-0"
           >
-            <span className="font-bold text-sm text-gray-900 dark:text-white truncate">
+            <span className="text-base font-semibold text-gray-900 dark:text-white truncate">
               {activeConversation.name}
             </span>
             <ChevronDown size={14} className="text-gray-400 shrink-0" />
@@ -196,10 +196,10 @@ const FloatingChatDock: React.FC = () => {
             alt=""
             className="w-14 h-14 rounded-full object-cover shadow-sm ring-2 ring-white dark:ring-[#242526]"
           />
-          <h4 className="font-bold text-sm text-gray-900 dark:text-white">
+          <h4 className="text-base font-semibold text-gray-900 dark:text-white">
             {activeConversation.name}
           </h4>
-          <p className="text-[11px] text-gray-400">
+          <p className="text-xs text-gray-500">
             {activeConversation.isOnline
               ? "Active now"
               : activeConversation.lastActive || "Heshel friend"}
@@ -221,7 +221,7 @@ const FloatingChatDock: React.FC = () => {
                 />
               )}
               <div
-                className={`px-3.5 py-2 rounded-2xl text-xs sm:text-[13px] leading-relaxed ${
+                className={`px-3.5 py-2 rounded-2xl text-base ${
                   msg.isMine
                     ? "bg-[#e02f21] text-white rounded-br-sm shadow-2xs"
                     : "bg-[#f0f2f5] dark:bg-[#3a3b3c] text-gray-900 dark:text-gray-100 rounded-bl-sm"
@@ -240,7 +240,7 @@ const FloatingChatDock: React.FC = () => {
             </div>
 
             {/* Time / Seen status */}
-            <div className="flex items-center gap-1 text-[10px] text-gray-400 px-1">
+            <div className="flex items-center gap-1 text-timestamp text-gray-500 px-1">
               <span>{msg.timestamp}</span>
               {msg.isMine &&
                 (msg.status === "seen" ? (

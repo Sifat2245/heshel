@@ -187,7 +187,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
               <div className="pt-2 sm:pt-4 pb-1 space-y-1.5 min-w-0">
                 {/* Line 1: Name */}
                 <div className="flex items-center justify-center sm:justify-start gap-2.5">
-                  <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-gray-900 dark:text-white tracking-tight">
+                  <h1 className="text-3xl font-bold wrap-anywhere text-gray-900 dark:text-white tracking-tight">
                     {profile.name}
                   </h1>
                 </div>

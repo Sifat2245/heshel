@@ -42,7 +42,7 @@ const FriendRequestCard = ({
         <div>
           <Link
             to={`/profile/${profileId}`}
-            className="font-bold text-base text-gray-900 dark:text-white hover:underline truncate block"
+            className="text-base font-semibold text-gray-900 dark:text-white hover:underline truncate block"
           >
             {senderName}
           </Link>
@@ -68,10 +68,11 @@ const FriendRequestCard = ({
         <div className="space-y-2 pt-1">
           <Button
             type="button"
+            size="none"
             onClick={() => onConfirm(request.id)}
             disabled={isProcessing}
             loading={isProcessing && processingAction === "confirm"}
-            className="w-full py-2.5 bg-[#e02f21] hover:bg-[#c92518] text-white rounded-xl text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer whitespace-nowrap active:scale-[0.98]"
+            className="min-h-10 w-full gap-1.5 px-2 hover:bg-[#c92518]"
           >
             Confirm
           </Button>
@@ -79,10 +80,11 @@ const FriendRequestCard = ({
           <Button
             type="button"
             variant="secondary"
+            size="none"
             onClick={() => onDelete(request.id)}
             disabled={isProcessing}
             loading={isProcessing && processingAction === "delete"}
-            className="w-full py-2.5 bg-gray-100 hover:bg-gray-200 dark:bg-[#3a3b3c] dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer whitespace-nowrap active:scale-[0.98]"
+            className="min-h-10 w-full gap-1.5 px-2 dark:bg-[#3a3b3c]"
           >
             Delete
           </Button>

@@ -232,7 +232,7 @@ export const FriendsListPage = () => {
                 <span className="text-xs sm:text-sm font-semibold text-gray-500 dark:text-gray-400 block -mb-0.5">
                   Friends
                 </span>
-                <h1 className="text-xl font-black text-gray-900 dark:text-white tracking-tight">
+                <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
                   All friends
                 </h1>
               </div>
@@ -246,7 +246,7 @@ export const FriendsListPage = () => {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search friends"
-                className="w-full pl-9 pr-3 py-2.5 bg-[#f0f2f5] dark:bg-[#3a3b3c] rounded-xl text-sm font-medium dark:text-white focus:outline-none focus:ring-1 focus:ring-[#e02f21] transition"
+                className="w-full pl-9 pr-3 py-2.5 bg-[#f0f2f5] dark:bg-[#3a3b3c] rounded-xl text-base dark:text-white focus:outline-none focus:ring-1 focus:ring-[#e02f21] transition"
               />
             </div>
 
@@ -287,10 +287,10 @@ export const FriendsListPage = () => {
                     <div className="flex items-center gap-3 min-w-0 pr-2">
                       <Avatar src={f.image} alt={f.name} size="md" />
                       <div className="truncate">
-                        <p className="font-bold text-base truncate text-gray-900 dark:text-white">
+                        <p className="text-base font-semibold truncate text-gray-900 dark:text-white">
                           {f.name}
                         </p>
-                        <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 truncate">
+                        <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
                           {f.mutualFriends !== undefined && f.mutualFriends > 0
                             ? `${f.mutualFriends} mutual friends`
                             : f.city || `@${f.username || 'cook'}`}
@@ -419,14 +419,13 @@ export const FriendsListPage = () => {
               </p>
             </div>
           ) : (
-            /* Selected Friend's Full Profile: matching UserProfilePage design */
-            <div className="pb-16 animate-in fade-in duration-200">
+            <div className="@container pb-16 animate-in fade-in duration-200">
               {/* Profile Header & Cover Photo */}
               <div className="w-full bg-white dark:bg-[#242526] shadow-xs">
                 {/* Contained Cover Photo Banner */}
                 <div className="w-full bg-gradient-to-b from-gray-200/50 via-gray-100/30 to-transparent dark:from-black/40 dark:via-[#18191a]/40 dark:to-transparent pt-0 sm:pt-4">
-                  <div className="max-w-[1095px] mx-auto px-0 sm:px-4">
-                    <div className="relative h-60 sm:h-80 md:h-[320px] w-full bg-gray-200 dark:bg-gray-800 overflow-hidden sm:rounded-2xl shadow-sm">
+                  <div className="mx-auto max-w-[1480px] sm:px-4 lg:px-6 2xl:px-10">
+                    <div className="relative aspect-[3/1] min-h-52 max-h-[460px] w-full overflow-hidden bg-gray-200 shadow-sm sm:min-h-60 sm:rounded-2xl dark:bg-gray-800">
                       <img
                         src={
                           friendProfile?.coverImage ||
@@ -441,9 +440,9 @@ export const FriendsListPage = () => {
                 </div>
 
                 {/* Profile Identity Bar */}
-                <div className="max-w-[1095px] mx-auto px-4 sm:px-8 pb-4">
-                  <div className="relative flex flex-col xl:flex-row xl:items-end justify-between gap-4 mt-4 mb-3">
-                    <div className="flex flex-col sm:flex-row sm:items-end gap-4">
+                <div className="mx-auto max-w-[1480px] px-4 pb-4 sm:px-6 lg:px-8 2xl:px-14">
+                  <div className="relative mt-4 mb-3 flex flex-col justify-between gap-4 @min-[64rem]:flex-row @min-[64rem]:items-end">
+                    <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-end">
                       {/* Avatar */}
                       <div className="relative self-center sm:self-auto -mt-20 sm:-mt-24 shrink-0">
                         <Avatar
@@ -455,8 +454,8 @@ export const FriendsListPage = () => {
                       </div>
 
                       {/* Name & Stats */}
-                      <div className="pb-1 text-center sm:text-left">
-                        <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white tracking-tight">
+                      <div className="min-w-0 pb-1 text-center wrap-anywhere sm:text-left">
+                        <h1 className="text-3xl font-bold text-gray-900 dark:text-white tracking-tight">
                           {selectedFriend.name}
                         </h1>
                         <p className="text-sm text-gray-500 dark:text-gray-400 font-semibold mt-0.5">
@@ -520,7 +519,7 @@ export const FriendsListPage = () => {
                     const activeOverflowTab = overflowTabs.find((t) => t.id === activeTab);
 
                     return (
-                      <div className="flex items-center gap-2 border-t border-gray-100 dark:border-gray-800 mt-4 pt-1 relative">
+                      <div className="relative mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-1 dark:border-gray-800">
                         {visibleTabs.map((tab) => (
                           <button
                             key={tab.id}
@@ -529,7 +528,7 @@ export const FriendsListPage = () => {
                               setActiveTab(tab.id);
                               setShowMoreTabs(false);
                             }}
-                            className={`px-4 py-2.5 text-sm font-bold rounded-xl transition cursor-pointer shrink-0 ${
+                            className={`px-2.5 py-2.5 text-sm font-bold rounded-xl transition cursor-pointer shrink-0 sm:px-4 ${
                               activeTab === tab.id
                                 ? 'bg-[#e02f21] text-white shadow-xs'
                                 : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
@@ -541,11 +540,11 @@ export const FriendsListPage = () => {
 
                         {/* More ▾ Dropdown */}
                         {overflowTabs.length > 0 && (
-                          <div ref={moreTabsRef} className="relative">
+                          <div ref={moreTabsRef}>
                             <button
                               type="button"
                               onClick={() => setShowMoreTabs((prev) => !prev)}
-                              className={`px-4 py-2.5 text-sm font-bold rounded-xl transition cursor-pointer shrink-0 flex items-center gap-1.5 ${
+                              className={`px-2.5 py-2.5 text-sm font-bold rounded-xl transition cursor-pointer shrink-0 flex items-center gap-1.5 sm:px-4 ${
                                 isOverflowActive
                                   ? 'bg-[#e02f21] text-white shadow-xs'
                                   : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
@@ -561,7 +560,7 @@ export const FriendsListPage = () => {
                             </button>
 
                             {showMoreTabs && (
-                              <div className="absolute top-full left-0 mt-1 min-w-[170px] bg-white dark:bg-[#242526] rounded-2xl shadow-xl border border-gray-100 dark:border-gray-800 p-2 z-50 animate-in fade-in zoom-in-95 duration-100">
+                              <div className="absolute top-full right-0 mt-1 min-w-[170px] bg-white dark:bg-[#242526] rounded-2xl shadow-xl border border-gray-100 dark:border-gray-800 p-2 z-50 animate-in fade-in zoom-in-95 duration-100">
                                 {overflowTabs.map((tab) => {
                                   const isSelected = activeTab === tab.id;
                                   return (
@@ -596,16 +595,16 @@ export const FriendsListPage = () => {
               </div>
 
               {/* Main Content Area: Intro Card + Posts Stream */}
-              <div className="max-w-[1095px] mx-auto px-4 sm:px-6 py-6 sm:py-8">
+              <div className="mx-auto max-w-[1480px] px-4 py-4 sm:px-6 sm:py-6 lg:px-8 2xl:px-14">
                 {activeTab === 'ABOUT' ? <ProfileAboutCard profile={friendProfile || selectedFriend} isOwnProfile={false} onOpenEditModal={() => {}} /> : activeTab === 'FRIENDS' ? <ProfileFriendsCard profile={friendProfile || selectedFriend} /> : activeTab === 'PHOTOS' ? <ProfilePhotosCard posts={friendPosts} loading={loadingProfile} /> : (
-                <div className="flex flex-col 2xl:flex-row gap-6 sm:gap-8 items-start">
+                <div className="grid items-start gap-4 sm:gap-6 @min-[58rem]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
                   {/* Left Column: Personal Details Card */}
-                  <div className="w-full 2xl:w-[320px] shrink-0 bg-white dark:bg-[#242526] rounded-2xl p-5 border border-gray-200 dark:border-gray-800 shadow-xs space-y-4">
-                    <h3 className="font-bold text-sm text-gray-900 dark:text-white">
+                  <div className="min-w-0 space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-xs dark:border-gray-800 dark:bg-[#242526]">
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
                       Personal details
                     </h3>
 
-                    <div className="space-y-3 text-xs text-gray-600 dark:text-gray-400">
+                    <div className="space-y-3 text-base text-gray-600 dark:text-gray-400">
                       <div className="flex items-center gap-2.5">
                         <MapPin size={16} className="text-[#e02f21] shrink-0" />
                         <span>
@@ -649,7 +648,7 @@ export const FriendsListPage = () => {
                   </div>
 
                   {/* Right Column: Posts Stream */}
-                  <div className="flex-1 max-w-[700px] w-full mx-auto space-y-4">
+                  <div className="min-w-0 space-y-4">
                     {loadingProfile ? (
                       [1, 2].map((i) => (
                         <div

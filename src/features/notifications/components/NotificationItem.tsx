@@ -83,14 +83,14 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
 
       {/* Content */}
       <div className="flex-1 min-w-0">
-        <p className="text-sm text-gray-800 dark:text-gray-200 leading-snug">
-          {actor?.name && <span className="font-bold text-gray-900 dark:text-white mr-1.5">{actor.name}</span>}
+        <p className="text-base text-gray-800 dark:text-gray-200">
+          {actor?.name && <span className="font-semibold text-gray-900 dark:text-white mr-1.5">{actor.name}</span>}
           {notification.message}
         </p>
 
-        <p className="text-xs sm:text-sm font-semibold text-[#e02f21] mt-1">
+        <time dateTime={notification.createdAt} className="mt-1 block text-timestamp text-[#e02f21]">
           {timeLabel}
-        </p>
+        </time>
 
         {/* Actionable buttons (Accept / Decline) */}
         {notification.actionable && onAction && (

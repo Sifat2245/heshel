@@ -122,7 +122,7 @@ export const GroupMobileManageHub: React.FC<GroupMobileManageHubProps> = ({
       <div className="flex-1 divide-y divide-gray-100 dark:divide-gray-800 pb-10">
         {/* To Review */}
         <section className="px-4 py-4 space-y-1">
-          <h2 className="text-base font-extrabold text-gray-900 dark:text-white pb-2">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white pb-2">
             To review
           </h2>
 
@@ -164,7 +164,7 @@ export const GroupMobileManageHub: React.FC<GroupMobileManageHubProps> = ({
 
         {/* Tool Shortcuts */}
         <section className="px-4 py-4 space-y-1">
-          <h2 className="text-base font-extrabold text-gray-900 dark:text-white pb-2">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white pb-2">
             Tool shortcuts
           </h2>
 
@@ -203,7 +203,7 @@ export const GroupMobileManageHub: React.FC<GroupMobileManageHubProps> = ({
         {/* Settings */}
         {isAdmin && (
           <section className="px-4 py-4 space-y-1">
-            <h2 className="text-base font-extrabold text-gray-900 dark:text-white pb-2">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white pb-2">
               Settings
             </h2>
             <button

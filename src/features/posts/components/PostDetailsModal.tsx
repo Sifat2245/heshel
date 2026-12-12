@@ -732,7 +732,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
             {isRecipe && post.title && (
               <div className="space-y-2">
                 <h4 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white flex items-center gap-2">
-                  <ChefHat size={22} className="text-[#e02f21]" />
+                  <ChefHat size={22} className="shrink-0 text-[#e02f21]" />
                   <span>{post.title}</span>
                 </h4>
 
@@ -806,7 +806,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
         {/* Comments Section */}
         <div ref={commentsSectionRef} className="p-4 sm:p-5 space-y-4 bg-gray-50/50 dark:bg-[#1e1f20]/50 flex-1">
           <div className="flex items-center justify-between">
-            <h5 className="font-black text-sm uppercase tracking-wider text-gray-500">
+            <h5 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
               Comments ({totalCommentsCount})
             </h5>
             {isCommentsDisabled && (
@@ -860,7 +860,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                             <textarea
                               value={editingText}
                               onChange={(e) => setEditingText(e.target.value)}
-                              className="w-full p-2.5 text-xs sm:text-sm bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl focus:outline-none focus:border-[#e02f21] text-gray-900 dark:text-white resize-none"
+                              className="w-full p-2.5 text-base bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl focus:outline-none focus:border-[#e02f21] text-gray-900 dark:text-white resize-none"
                               rows={2}
                               autoFocus
                               onKeyDown={(e) => {
@@ -895,12 +895,12 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                             <div className="bg-gray-100 dark:bg-[#3a3b3c] px-3.5 py-2 rounded-2xl inline-block max-w-[92%] shadow-2xs">
                               <Link
                                 to={`/profile/${authorId}`}
-                                className="font-bold text-xs sm:text-sm text-gray-900 dark:text-white hover:underline block"
+                                className="text-base font-semibold text-gray-900 dark:text-white hover:underline block"
                               >
                                 {authorName}
                               </Link>
                               {comment.content && (
-                                <div className="mt-0.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-800 dark:text-gray-200">
+                                <div className="mt-0.5 whitespace-pre-wrap break-words text-base text-gray-800 dark:text-gray-200">
                                   {renderCommentContent(comment.content, comment.mentionedUsers)}
                                 </div>
                               )}
@@ -910,13 +910,13 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
 
                             {/* Action Row & Like Count Badge */}
                             {comment.isPosting ? (
-                              <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-gray-400 font-medium ml-3 mt-0.5 italic">
+                              <div className="flex items-center gap-1.5 text-meta text-gray-500 ml-3 mt-0.5 italic">
                                 <Loader2 size={11} className="animate-spin text-gray-400" />
                                 <span>Posting...</span>
                               </div>
                             ) : (
-                              <div className="flex items-center gap-3 text-[11px] sm:text-xs text-gray-500 font-semibold ml-3 mt-0.5">
-                                <span>{formatRelativeTime(comment.createdAt)}</span>
+                              <div className="flex items-center gap-3 text-xs text-gray-500 font-semibold ml-3 mt-0.5">
+                                <time dateTime={comment.createdAt} className="text-timestamp font-normal">{formatRelativeTime(comment.createdAt)}</time>
                                 <button
                                   type="button"
                                   onClick={() => handleToggleLikeComment(comment.id)}
@@ -962,7 +962,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
 
                                 {/* Comment Like Reaction Badge with Count */}
                                 {commentLikes > 0 && (
-                                  <span className="inline-flex items-center gap-1 bg-white dark:bg-[#242526] px-1.5 py-0.5 rounded-full shadow-2xs border border-gray-100 dark:border-gray-700/60 text-[11px] font-bold text-gray-600 dark:text-gray-300 ml-1">
+                                  <span className="inline-flex items-center gap-1 bg-white dark:bg-[#242526] px-1.5 py-0.5 rounded-full shadow-2xs border border-gray-100 dark:border-gray-700/60 text-meta font-bold text-gray-600 dark:text-gray-300 ml-1">
                                     <span className="w-3.5 h-3.5 rounded-full bg-rose-500 flex items-center justify-center text-white shrink-0">
                                       <Heart size={8} fill="white" className="text-white" />
                                     </span>
@@ -1045,7 +1045,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                                       onChange={(e) =>
                                         setEditingText(e.target.value)
                                       }
-                                      className="w-full p-2 text-xs sm:text-sm bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl focus:outline-none focus:border-[#e02f21] text-gray-900 dark:text-white resize-none"
+                                      className="w-full p-2 text-base bg-white dark:bg-[#242526] border border-gray-300 dark:border-gray-700 rounded-xl focus:outline-none focus:border-[#e02f21] text-gray-900 dark:text-white resize-none"
                                       rows={2}
                                       autoFocus
                                       onKeyDown={(e) => {
@@ -1080,12 +1080,12 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                                     <div className="bg-gray-100 dark:bg-[#3a3b3c] px-3 py-1.5 rounded-2xl inline-block max-w-[92%] shadow-2xs">
                                       <Link
                                         to={`/profile/${replyAuthorId}`}
-                                        className="font-bold text-xs sm:text-sm text-gray-900 dark:text-white hover:underline block"
+                                        className="text-base font-semibold text-gray-900 dark:text-white hover:underline block"
                                       >
                                         {replyAuthorName}
                                       </Link>
                                       {reply.content && (
-                                        <div className="mt-0.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-800 dark:text-gray-200">
+                                        <div className="mt-0.5 whitespace-pre-wrap break-words text-base text-gray-800 dark:text-gray-200">
                                           {renderCommentContent(reply.content, reply.mentionedUsers)}
                                         </div>
                                       )}
@@ -1094,15 +1094,15 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                                     </div>
 
                                     {reply.isPosting ? (
-                                      <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-gray-400 font-medium ml-3 mt-0.5 italic">
+                                      <div className="flex items-center gap-1.5 text-meta text-gray-500 ml-3 mt-0.5 italic">
                                         <Loader2 size={11} className="animate-spin text-gray-400" />
                                         <span>Posting...</span>
                                       </div>
                                     ) : (
-                                      <div className="flex items-center gap-3 text-[11px] sm:text-xs text-gray-500 font-semibold ml-3 mt-0.5">
-                                        <span>
+                                      <div className="flex items-center gap-3 text-xs text-gray-500 font-semibold ml-3 mt-0.5">
+                                        <time dateTime={reply.createdAt} className="text-timestamp font-normal">
                                           {formatRelativeTime(reply.createdAt)}
-                                        </span>
+                                        </time>
                                         <button
                                           type="button"
                                           onClick={() =>
@@ -1162,7 +1162,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
 
                                         {/* Reply Like Reaction Badge with Count */}
                                         {replyLikes > 0 && (
-                                          <span className="inline-flex items-center gap-1 bg-white dark:bg-[#242526] px-1.5 py-0.5 rounded-full shadow-2xs border border-gray-100 dark:border-gray-700/60 text-[11px] font-bold text-gray-600 dark:text-gray-300 ml-1">
+                                          <span className="inline-flex items-center gap-1 bg-white dark:bg-[#242526] px-1.5 py-0.5 rounded-full shadow-2xs border border-gray-100 dark:border-gray-700/60 text-meta font-bold text-gray-600 dark:text-gray-300 ml-1">
                                             <span className="w-3.5 h-3.5 rounded-full bg-rose-500 flex items-center justify-center text-white shrink-0">
                                               <Heart size={8} fill="white" className="text-white" />
                                             </span>

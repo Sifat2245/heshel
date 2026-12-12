@@ -458,7 +458,7 @@ const PostCard: React.FC<PostCardProps> = ({
             <button
               type="button"
               onClick={handleTogglePin}
-              className="text-[11px] text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 font-medium cursor-pointer"
+              className="text-meta text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 font-medium cursor-pointer"
             >
               Unpin
             </button>
@@ -714,7 +714,7 @@ const PostCard: React.FC<PostCardProps> = ({
             caption={caption}
             mentionedUsers={post.mentionedUsers}
             taggedUsers={post.taggedUsers}
-            className="text-sm sm:text-base text-gray-800 dark:text-gray-200 whitespace-pre-line leading-relaxed"
+            className="text-base text-gray-800 dark:text-gray-200 whitespace-pre-line"
           />
         </div>
       )}
@@ -723,7 +723,7 @@ const PostCard: React.FC<PostCardProps> = ({
       {isRecipe && (
         <div className="mx-4 mb-3.5 p-4 rounded-2xl bg-red-50/60 dark:bg-red-950/20 border border-red-100 dark:border-red-900/40">
           <div className="flex items-start justify-between gap-3 mb-2">
-            <h3 className="font-black text-base sm:text-lg text-[#e02f21]">
+            <h3 className="text-lg font-semibold text-[#e02f21]">
               <button
                 type="button"
                 className="text-left hover:underline"

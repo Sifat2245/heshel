@@ -24,7 +24,7 @@ const GroupSearchBar = ({
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search foodie groups by name..."
-            className="w-full pl-10 pr-4 py-2.5 bg-gray-50 dark:bg-[#3a3b3c] border border-gray-200 dark:border-gray-700 rounded-xl text-xs sm:text-sm text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#e02f21]"
+            className="w-full pl-10 pr-4 py-2.5 bg-gray-50 dark:bg-[#3a3b3c] border border-gray-200 dark:border-gray-700 rounded-xl text-base text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#e02f21]"
           />
         </form>
 

@@ -15,11 +15,13 @@ import ResponsiveTabs from "../../../components/ui/ResponsiveTabs";
 interface MessengerDropdownProps {
   onClose: () => void;
   onOpenFullChat: (conversationId?: string) => void;
+  onSelectConversation?: (conversationId: string) => void;
 }
 
 const MessengerDropdown: React.FC<MessengerDropdownProps> = ({
   onClose,
   onOpenFullChat,
+  onSelectConversation,
 }) => {
   const { openChat, conversations, markChatRead } = useChatDock();
   const { notify } = useToast();
@@ -44,7 +46,8 @@ const MessengerDropdown: React.FC<MessengerDropdownProps> = ({
 
   const handleSelectChat = (id: string) => {
     onClose();
-    openChat(id);
+    if (onSelectConversation) onSelectConversation(id);
+    else openChat(id);
   };
 
   return (
@@ -106,7 +109,7 @@ const MessengerDropdown: React.FC<MessengerDropdownProps> = ({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search Messenger"
-            className="w-full pl-9 pr-3.5 py-1.5 bg-gray-100 dark:bg-[#3a3b3c] rounded-full text-xs sm:text-sm font-medium text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-[#e02f21] transition"
+            className="w-full pl-9 pr-3.5 py-1.5 bg-gray-100 dark:bg-[#3a3b3c] rounded-full text-base text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-[#e02f21] transition"
           />
         </div>
       </div>
@@ -132,45 +135,46 @@ const MessengerDropdown: React.FC<MessengerDropdownProps> = ({
       <div className="flex-1 overflow-y-auto no-scrollbar space-y-0.5 max-h-[340px]">
         {filteredConversations.length > 0 ? (
           filteredConversations.map((chat) => (
-            <div
+            <button
               key={chat.id}
+              type="button"
               onClick={() => handleSelectChat(chat.id)}
-              className="flex items-center gap-3 p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition cursor-pointer group"
+              className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition hover:bg-gray-100 dark:hover:bg-gray-800"
             >
               {/* Avatar + Online Dot */}
-              <div className="relative shrink-0">
+              <span className="relative shrink-0">
                 <img
                   src={chat.avatar}
-                  alt={chat.name}
+                  alt=""
                   className="w-12 h-12 rounded-full object-cover shadow-2xs"
                 />
                 {chat.isOnline && (
                   <span className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-500 rounded-full ring-2 ring-white dark:ring-[#242526]" />
                 )}
-              </div>
+              </span>
 
               {/* Chat Name & Snippet */}
-              <div className="flex-1 min-w-0">
-                <p className="font-bold text-sm text-gray-900 dark:text-white truncate">
+              <span className="flex-1 min-w-0">
+                <span className="block font-bold text-sm text-gray-900 dark:text-white truncate">
                   {chat.name}
-                </p>
-                <p
-                  className={`text-xs truncate ${chat.unreadCount > 0 ? "font-bold text-gray-900 dark:text-white" : "text-gray-500 dark:text-gray-400"}`}
+                </span>
+                <span
+                  className={`block text-xs truncate ${chat.unreadCount > 0 ? "font-bold text-gray-900 dark:text-white" : "text-gray-500 dark:text-gray-400"}`}
                 >
                   {chat.lastMessage}
-                </p>
-              </div>
+                </span>
+              </span>
 
               {/* Status Indicator: Unread Dot / Muted Bell */}
-              <div className="shrink-0 flex items-center gap-1.5">
+              <span className="shrink-0 flex items-center gap-1.5">
                 {chat.isMuted && (
                   <BellOff size={14} className="text-gray-400" />
                 )}
                 {chat.unreadCount > 0 && (
                   <span className="w-2.5 h-2.5 rounded-full bg-[#e02f21]" />
                 )}
-              </div>
-            </div>
+              </span>
+            </button>
           ))
         ) : (
           <div className="p-6 text-center text-xs text-gray-400">

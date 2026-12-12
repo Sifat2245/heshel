@@ -217,7 +217,7 @@ export const HeaderSearchDropdown: React.FC<HeaderSearchDropdownProps> = ({
           <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">
             Search for &ldquo;<span className="text-[#e02f21]">{query}</span>&rdquo;
           </p>
-          <p className="text-[11px] text-gray-400">See all matching people, groups & posts</p>
+          <p className="text-xs text-gray-500">See all matching people, groups & posts</p>
         </div>
       </div>
 
@@ -227,7 +227,7 @@ export const HeaderSearchDropdown: React.FC<HeaderSearchDropdownProps> = ({
       {!loadingSuggestions && suggestions.users.length > 0 && (
         <div className="py-1">
           <div className="px-2 pb-1">
-            <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+            <span className="text-meta font-semibold text-gray-500 uppercase tracking-wider">
               People
             </span>
           </div>
@@ -264,7 +264,7 @@ export const HeaderSearchDropdown: React.FC<HeaderSearchDropdownProps> = ({
       {!loadingSuggestions && suggestions.groups.length > 0 && (
         <div className="py-1 border-t border-gray-100 dark:border-gray-800/60 mt-1">
           <div className="px-2 py-1">
-            <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+            <span className="text-meta font-semibold text-gray-500 uppercase tracking-wider">
               Groups
             </span>
           </div>

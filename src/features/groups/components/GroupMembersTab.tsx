@@ -314,7 +314,7 @@ export default function GroupMembersTab({
       {/* Header */}
       <div className="flex justify-between items-center gap-3">
         <div>
-          <h2 className="font-bold text-lg text-gray-900 dark:text-gray-100">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
             Members{" "}
             <span className="text-gray-500 dark:text-gray-400 font-normal text-base">
               ({totalMembers})
@@ -416,24 +416,24 @@ export default function GroupMembersTab({
                       {member.user?.name || "Anonymous Chef"}
                     </span>
                     {isSelf && (
-                      <span className="text-[11px] font-medium text-gray-400">
+                      <span className="text-meta font-medium text-gray-400">
                         (you)
                       </span>
                     )}
                   </div>
                   <div className="flex items-center gap-2 mt-0.5">
                     {isMemberOwner ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-red-50 dark:bg-red-950/40 text-[#e02f21]">
+                      <span className="inline-flex items-center gap-1 text-meta font-bold px-2 py-0.5 rounded-md bg-red-50 dark:bg-red-950/40 text-[#e02f21]">
                         <Crown size={12} />
                         Group owner
                       </span>
                     ) : memberRole === "ADMIN" ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-red-50 dark:bg-red-950/40 text-[#e02f21]">
+                      <span className="inline-flex items-center gap-1 text-meta font-bold px-2 py-0.5 rounded-md bg-red-50 dark:bg-red-950/40 text-[#e02f21]">
                         <Shield size={12} />
                         Admin
                       </span>
                     ) : memberRole === "MODERATOR" ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400">
+                      <span className="inline-flex items-center gap-1 text-meta font-bold px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400">
                         <Shield size={12} />
                         Moderator
                       </span>
