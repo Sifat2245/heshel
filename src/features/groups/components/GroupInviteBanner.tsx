@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Users, Clock, AlertTriangle, Check, X, ShieldCheck } from "lucide-react";
 import Avatar from "../../../components/ui/Avatar";
 import Button from "../../../components/ui/Button";
+import { SkeletonCircle, SkeletonGroup, SkeletonLine } from "../../../components/ui/Skeleton";
 import type {
   GroupInvitePreview,
   GroupPendingInviteSummary,
@@ -90,7 +91,13 @@ export const GroupInviteBanner: React.FC<GroupInviteBannerProps> = ({
     if (loadingPreview) {
       return (
         <div className="max-w-[1250px] mx-auto px-4 sm:px-8 pt-4">
-          <div className="h-20 bg-white dark:bg-[#242526] rounded-2xl border border-gray-100 dark:border-gray-800 animate-pulse" />
+          <SkeletonGroup label="Loading group invitation" className="flex items-center gap-3 rounded-2xl border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-[#242526]">
+            <SkeletonCircle size="size-10" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <SkeletonLine className="h-4 w-2/3 max-w-48" />
+              <SkeletonLine className="h-3 w-4/5 max-w-64" />
+            </div>
+          </SkeletonGroup>
         </div>
       );
     }

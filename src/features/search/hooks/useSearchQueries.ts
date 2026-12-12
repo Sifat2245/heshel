@@ -30,7 +30,6 @@ export function useSearchAllQuery(
     enabled: Boolean(cleanQuery),
     staleTime: 10 * 60 * 1000, // 10 minutes fresh
     gcTime: 15 * 60 * 1000,    // 15 minutes retention
-    placeholderData: (previousData) => previousData,
   });
 }
 

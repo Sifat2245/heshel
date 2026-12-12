@@ -597,7 +597,7 @@ export const FriendsListPage = () => {
 
               {/* Main Content Area: Intro Card + Posts Stream */}
               <div className="max-w-[1095px] mx-auto px-4 sm:px-6 py-6 sm:py-8">
-                {activeTab === 'ABOUT' ? <ProfileAboutCard profile={friendProfile || selectedFriend} isOwnProfile={false} onOpenEditModal={() => {}} /> : activeTab === 'FRIENDS' ? <ProfileFriendsCard profile={friendProfile || selectedFriend} /> : activeTab === 'PHOTOS' ? <ProfilePhotosCard posts={friendPosts} /> : (
+                {activeTab === 'ABOUT' ? <ProfileAboutCard profile={friendProfile || selectedFriend} isOwnProfile={false} onOpenEditModal={() => {}} /> : activeTab === 'FRIENDS' ? <ProfileFriendsCard profile={friendProfile || selectedFriend} /> : activeTab === 'PHOTOS' ? <ProfilePhotosCard posts={friendPosts} loading={loadingProfile} /> : (
                 <div className="flex flex-col 2xl:flex-row gap-6 sm:gap-8 items-start">
                   {/* Left Column: Personal Details Card */}
                   <div className="w-full 2xl:w-[320px] shrink-0 bg-white dark:bg-[#242526] rounded-2xl p-5 border border-gray-200 dark:border-gray-800 shadow-xs space-y-4">

@@ -1,3 +1,4 @@
+import { SkeletonRows } from "../../../components/ui/Skeleton";
 import { useEffect, useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -271,7 +272,7 @@ export default function PostPoll({
           maxWidth="max-w-md"
         >
           <div className="p-5 space-y-5">
-            {voterQuery.isLoading && <p role="status" className="text-sm text-gray-500">Loading voters…</p>}
+            {voterQuery.isLoading && <SkeletonRows label="Loading poll voters" />}
             {voterQuery.isError && (
               <button type="button" className="text-sm text-[#e02f21] hover:underline" onClick={() => void voterQuery.refetch()}>
                 Couldn’t load voters. Try again

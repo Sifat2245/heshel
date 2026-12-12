@@ -1,10 +1,11 @@
 import React from "react";
-import { Clock, Search, X, Users, Globe, Lock, Loader2 } from "lucide-react";
+import { Clock, Search, X, Users, Globe, Lock } from "lucide-react";
 import type {
   RecentSearchItem,
   UserSearchResult,
   GroupSearchResult,
 } from "../../features/search/api/search.api";
+import { SkeletonRows } from "../../components/ui/Skeleton";
 import defaultAvatar from "../../assets/user-image.png";
 
 interface HeaderSearchDropdownProps {
@@ -13,6 +14,7 @@ interface HeaderSearchDropdownProps {
   onSelectUser: (user: UserSearchResult) => void;
   onSelectGroup: (group: GroupSearchResult) => void;
   recentSearches: RecentSearchItem[];
+  loadingRecentSearches: boolean;
   onRemoveRecent: (id: string, e: React.MouseEvent) => void;
   onClearAllRecent: () => void;
   suggestions: {
@@ -28,6 +30,7 @@ export const HeaderSearchDropdown: React.FC<HeaderSearchDropdownProps> = ({
   onSelectUser,
   onSelectGroup,
   recentSearches,
+  loadingRecentSearches,
   onRemoveRecent,
   onClearAllRecent,
   suggestions,
@@ -55,7 +58,9 @@ export const HeaderSearchDropdown: React.FC<HeaderSearchDropdownProps> = ({
         </div>
 
         {/* List of Recent Items */}
-        {recentSearches.length > 0 ? (
+        {loadingRecentSearches && recentSearches.length === 0 ? (
+          <SkeletonRows label="Loading recent searches" />
+        ) : recentSearches.length > 0 ? (
           <div className="mt-1 divide-y divide-gray-50 dark:divide-gray-800/50 max-h-80 overflow-y-auto">
             {recentSearches.map((item) => {
               if (item.targetType === "USER" && item.user) {
@@ -216,12 +221,7 @@ export const HeaderSearchDropdown: React.FC<HeaderSearchDropdownProps> = ({
         </div>
       </div>
 
-      {loadingSuggestions && (
-        <div className="flex items-center justify-center gap-2 py-4 text-xs text-gray-400">
-          <Loader2 size={14} className="animate-spin text-[#e02f21]" />
-          <span>Searching...</span>
-        </div>
-      )}
+      {loadingSuggestions && <SkeletonRows label="Searching for people and groups" />}
 
       {/* Suggested People */}
       {!loadingSuggestions && suggestions.users.length > 0 && (

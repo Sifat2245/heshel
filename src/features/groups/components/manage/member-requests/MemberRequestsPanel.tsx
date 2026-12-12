@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { UserPlus, Search, Check, X, Loader2, Mail, Trash2 } from "lucide-react";
 import Avatar from "../../../../../components/ui/Avatar";
+import { SkeletonRows } from "../../../../../components/ui/Skeleton";
 import { useToast } from "../../../../../context/ToastContext";
 import groupsApi from "../../../api/groups.api";
 import type {
@@ -170,10 +171,7 @@ export const MemberRequestsPanel: React.FC<MemberRequestsPanelProps> = ({
       </div>
 
       {loading ? (
-        <div className="py-10 flex flex-col items-center justify-center gap-2 text-gray-400 text-sm">
-          <Loader2 size={24} className="animate-spin text-[#e02f21]" />
-          <span>Loading queue...</span>
-        </div>
+        <SkeletonRows label={subTab === "REQUESTS" ? "Loading join requests" : "Loading sent invitations"} action />
       ) : subTab === "REQUESTS" ? (
         filteredRequests.length > 0 ? (
           <div className="divide-y divide-gray-100 dark:divide-gray-800">

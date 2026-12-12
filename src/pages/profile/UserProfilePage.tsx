@@ -20,6 +20,7 @@ import {
   ProfileHeaderSkeleton,
   ProfileIntroSkeleton,
   PostSkeleton,
+  SkeletonGroup,
 } from '../../components/ui/Skeleton';
 import { useToast } from '../../context/ToastContext';
 import { useUpload } from '../../context/UploadContext';
@@ -411,23 +412,25 @@ const UserProfilePage = () => {
     }
   };
 
-  if (loading && !profile) {
+  if ((isProfileQueryLoading && !cachedProfile) || (loading && !profile)) {
     return (
       <div className="min-h-screen bg-[#f0f2f5] dark:bg-[#18191a] text-gray-900 dark:text-gray-100 transition-colors">
         <SocialHeader />
         <main className="pt-[100px] md:pt-14 w-full">
-          <ProfileHeaderSkeleton />
-          <div className="max-w-[1250px] mx-auto px-4 sm:px-6 py-8">
-            <div className="flex flex-col lg:flex-row gap-8 lg:gap-10 items-start">
-              <div className="w-full lg:w-[420px] shrink-0">
-                <ProfileIntroSkeleton />
-              </div>
-              <div className="flex-1 max-w-[780px] w-full mx-auto space-y-4">
-                <PostSkeleton />
-                <PostSkeleton />
+          <SkeletonGroup label="Loading profile">
+            <ProfileHeaderSkeleton />
+            <div className="max-w-[1250px] mx-auto px-4 sm:px-6 py-8">
+              <div className="flex flex-col lg:flex-row gap-8 lg:gap-10 items-start">
+                <div className="w-full lg:w-[420px] shrink-0">
+                  <ProfileIntroSkeleton />
+                </div>
+                <div className="flex-1 max-w-[780px] w-full mx-auto space-y-4">
+                  <PostSkeleton />
+                  <PostSkeleton />
+                </div>
               </div>
             </div>
-          </div>
+          </SkeletonGroup>
         </main>
       </div>
     );
@@ -554,7 +557,7 @@ const UserProfilePage = () => {
           ) : activeTab === 'PHOTOS' ? (
             /* Photos View (Matching Image 4) */
             <div className="animate-in fade-in duration-200">
-              <ProfilePhotosCard posts={posts} />
+              <ProfilePhotosCard posts={posts} loading={isPostsLoading} />
             </div>
           ) : (
             /* Default 2-Column Feed: Intro Sidebar + Posts (Matching Image 1) */
@@ -653,10 +656,10 @@ const UserProfilePage = () => {
 
                 {/* Posts Stream */}
                 {isPostsLoading ? (
-                  <div className="space-y-2.5 sm:space-y-3">
+                  <SkeletonGroup label="Loading profile posts" className="space-y-2.5 sm:space-y-3">
                     <PostSkeleton />
-                    <PostSkeleton />
-                  </div>
+                    <PostSkeleton compact />
+                  </SkeletonGroup>
                 ) : filteredPosts.length > 0 ? (
                   feedViewMode === 'grid' ? (
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">

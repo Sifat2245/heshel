@@ -1,10 +1,12 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { MoreHorizontal, CheckCheck } from "lucide-react";
+import { SkeletonRows } from "../../../components/ui/Skeleton";
 import NotificationItem from "./NotificationItem";
 
 const NotificationDropdown = ({
   notifications = [],
+  loading = false,
   onClose,
   onMarkAllRead,
   onMarkRead,
@@ -79,7 +81,9 @@ const NotificationDropdown = ({
 
       {/* Notifications List */}
       <div className="flex-1 overflow-y-auto no-scrollbar divide-y divide-gray-50 dark:divide-gray-800/50 space-y-0.5">
-        {filtered.length > 0 ? (
+        {loading && notifications.length === 0 ? (
+          <SkeletonRows label="Loading notifications" />
+        ) : filtered.length > 0 ? (
           filtered.map((item) => (
             <NotificationItem
               key={item.id}

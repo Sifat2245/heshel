@@ -14,6 +14,7 @@ import {
 import Modal from "../../../components/ui/Modal";
 import Button from "../../../components/ui/Button";
 import Avatar from "../../../components/ui/Avatar";
+import { SkeletonGroup, SkeletonLine, SkeletonRows } from "../../../components/ui/Skeleton";
 import { useSession } from "../../../lib/auth-client";
 import { useToast } from "../../../context/ToastContext";
 import { searchApi, type UserSearchResult } from "../../search/api/search.api";
@@ -278,7 +279,9 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
           </div>
 
           {loadingLink ? (
-            <div className="h-9 rounded-lg bg-gray-100 dark:bg-gray-800 animate-pulse" />
+            <SkeletonGroup label="Loading invite link">
+              <SkeletonLine className="h-9 w-full rounded-lg" />
+            </SkeletonGroup>
           ) : inviteLink ? (
             <div className="space-y-2">
               <div className="flex items-center gap-2">
@@ -368,10 +371,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
         {/* Results Container */}
         <div className="min-h-[160px] max-h-[260px] overflow-y-auto space-y-2 pr-1 divide-y divide-gray-100 dark:divide-gray-800">
           {isLoadingList ? (
-            <div className="py-10 flex flex-col items-center justify-center gap-2 text-gray-400 text-sm">
-              <Loader2 size={24} className="animate-spin text-[#e02f21]" />
-              <span>{query.trim() ? "Searching people..." : "Loading friends..."}</span>
-            </div>
+            <SkeletonRows label={query.trim() ? "Searching people" : "Loading friends"} />
           ) : displayedUsers.length > 0 ? (
             displayedUsers.map((u) => {
               const isAlreadyMember = existingMemberUserIds.has(u.id) || addedIds.has(u.id);

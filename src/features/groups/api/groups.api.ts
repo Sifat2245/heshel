@@ -2,6 +2,7 @@ import { apolloClient } from "../../../lib/graphql/client";
 import {
   GROUPS_QUERY,
   GROUP_QUERY,
+  GROUP_PREVIEW_QUERY,
   GROUP_MEMBERS_QUERY,
   GROUP_BANS_QUERY,
   GROUP_POST_REPORTS_QUERY,
@@ -40,7 +41,7 @@ import {
   INVITE_GROUP_LEADERSHIP_MUTATION,
 } from "../../../lib/mutations/group.mutations";
 import { Group, GroupBansPage, GroupMembersPage, CreateGroupPayload, PendingGroupPostsPage, GroupPostReviewDecision, GroupRule, GroupRuleSet, GroupRulesAcceptance, GroupLeadershipRole } from "../types/group.types";
-import type { GroupPostReportsPage, GroupReportAction } from "../types/group.types";
+import type { GroupPostReportsPage, GroupPreview, GroupReportAction } from "../types/group.types";
 
 export const groupsApi = {
   submitPostReport: async (postId: string, reason: string, token?: string | null) => {
@@ -91,8 +92,12 @@ export const groupsApi = {
     return data.groupBans;
   },
 
-  banMember: async (groupId: string, memberId: string) => {
-    await apolloClient.mutate({ mutation: BAN_GROUP_MEMBER_MUTATION, variables: { groupId, memberId } });
+  banMember: async (groupId: string, memberId: string, token?: string | null) => {
+    await apolloClient.mutate({
+      mutation: BAN_GROUP_MEMBER_MUTATION,
+      variables: { groupId, memberId },
+      context: token ? { headers: { authorization: `Bearer ${token}` } } : undefined,
+    });
   },
 
   unbanMember: async (groupId: string, banId: string, token?: string | null) => {
@@ -207,6 +212,20 @@ export const groupsApi = {
         : undefined,
     });
     return data?.group ?? null;
+  },
+
+  getGroupPreview: async (slug: string, token?: string | null): Promise<GroupPreview | null> => {
+    const { data } = await apolloClient.query<{ group: GroupPreview | null }>({
+      query: GROUP_PREVIEW_QUERY,
+      variables: { slug },
+      fetchPolicy: "no-cache",
+      errorPolicy: "none",
+      context: {
+        queryDeduplication: false,
+        ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}),
+      },
+    });
+    return data.group;
   },
 
   getMembers: async (

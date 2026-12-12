@@ -32,12 +32,36 @@ export const signOut = async (options?: any) => {
   await authApi.logout();
   return (authClient.signOut as any)(options);
 };
+
+// A presentation hint only. AppViewer still verifies the session.
+export type SessionHint = 'signed-in' | 'signed-out';
+const sessionHintKey = 'heshel:session-hint';
+
+export function getSessionHint(): SessionHint | null {
+  try {
+    const hint = localStorage.getItem(sessionHintKey);
+    return hint === 'signed-in' || hint === 'signed-out' ? hint : null;
+  } catch {
+    return null;
+  }
+}
+
+export function storeSessionHint(hint: SessionHint) {
+  try {
+    localStorage.setItem(sessionHintKey, hint);
+  } catch {
+    // Session verification still works when storage is unavailable.
+  }
+}
+
 export const SessionContext = createContext<{
   data: SessionData | null;
   isPending: boolean;
+  hint: SessionHint | null;
+  checkFailed: boolean;
   notifications: Notification[] | null;
   refetch: () => Promise<void>;
-}>({ data: null, isPending: true, notifications: null, refetch: async () => {} });
+}>({ data: null, isPending: true, hint: null, checkFailed: false, notifications: null, refetch: async () => {} });
 
 export const useSession = () => useContext(SessionContext);
 

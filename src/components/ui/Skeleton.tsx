@@ -1,18 +1,78 @@
-import React from 'react';
+import type { ReactNode } from 'react';
 
 // Single Line Skeleton
 export const SkeletonLine = ({ className = 'h-4 w-full' }) => (
-  <div className={`bg-gray-200 dark:bg-[#3a3b3c] rounded-md animate-pulse ${className}`} />
+  <div aria-hidden="true" className={`bg-gray-200 dark:bg-[#3a3b3c] rounded-md motion-safe:animate-pulse ${className}`} />
 );
 
 // Single Circle / Avatar Skeleton
 export const SkeletonCircle = ({ size = 'w-10 h-10', className = '' }) => (
-  <div className={`${size} rounded-full bg-gray-200 dark:bg-[#3a3b3c] animate-pulse shrink-0 ${className}`} />
+  <div aria-hidden="true" className={`${size} rounded-full bg-gray-200 dark:bg-[#3a3b3c] motion-safe:animate-pulse shrink-0 ${className}`} />
 );
 
+export function SkeletonGroup({ label, children, className }: {
+  label: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div role="status" aria-label={label} className={className}>
+      {children}
+    </div>
+  );
+}
+
+export function SkeletonRows({ label, count = 3, thumbnail = false, action = false }: {
+  label: string;
+  count?: number;
+  thumbnail?: boolean;
+  action?: boolean;
+}) {
+  return (
+    <SkeletonGroup label={label} className="divide-y divide-gray-100 dark:divide-gray-800">
+      {Array.from({ length: count }, (_, index) => (
+        <div key={index} aria-hidden="true" className="flex min-h-14 items-center gap-3 px-2 py-2.5">
+          {thumbnail ? <SkeletonLine className="size-10 shrink-0 rounded-lg" /> : <SkeletonCircle size="size-9" />}
+          <div className="min-w-0 flex-1 space-y-2">
+            <SkeletonLine className="h-3.5 w-2/3 max-w-36" />
+            <SkeletonLine className="h-2.5 w-1/2 max-w-24" />
+          </div>
+          {action && <SkeletonLine className="h-8 w-16 shrink-0 rounded-lg" />}
+        </div>
+      ))}
+    </SkeletonGroup>
+  );
+}
+
+export function ReviewQueueSkeleton({ label, count = 2 }: { label: string; count?: number }) {
+  return (
+    <SkeletonGroup label={label} className="space-y-3">
+      {Array.from({ length: count }, (_, index) => (
+        <div key={index} aria-hidden="true" className="space-y-4 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+          <div className="flex items-center gap-3">
+            <SkeletonCircle size="size-8" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <SkeletonLine className="h-4 w-2/3 max-w-40" />
+              <SkeletonLine className="h-3 w-1/2 max-w-28" />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <SkeletonLine className="h-4 w-5/6" />
+            <SkeletonLine className="h-4 w-3/5" />
+          </div>
+          <div className="flex justify-end gap-2">
+            <SkeletonLine className="h-9 w-20 rounded-xl" />
+            <SkeletonLine className="h-9 w-20 rounded-xl" />
+          </div>
+        </div>
+      ))}
+    </SkeletonGroup>
+  );
+}
+
 // Post Card Skeleton (Facebook Style)
-export const PostSkeleton = () => (
-  <div className="bg-white dark:bg-[#242526] rounded-none sm:rounded-2xl p-4 border-x-0 sm:border-x border-y border-gray-100 dark:border-gray-800 shadow-none sm:shadow-xs space-y-3.5">
+export const PostSkeleton = ({ compact = false }: { compact?: boolean } = {}) => (
+  <div aria-hidden="true" className="bg-white dark:bg-[#242526] rounded-none sm:rounded-2xl p-4 border-x-0 sm:border-x border-y border-gray-100 dark:border-gray-800 shadow-none sm:shadow-xs space-y-3.5">
     {/* Author Row */}
     <div className="flex items-center gap-3">
       <SkeletonCircle size="w-10 h-10" />
@@ -29,7 +89,7 @@ export const PostSkeleton = () => (
     </div>
 
     {/* Post Image Placeholder */}
-    <div className="w-full h-56 sm:h-72 rounded-none sm:rounded-xl bg-gray-200 dark:bg-[#3a3b3c] animate-pulse" />
+    {!compact && <SkeletonLine className="w-full h-56 sm:h-72 rounded-none sm:rounded-xl" />}
 
     {/* Bottom Actions Row */}
     <div className="pt-2 border-t border-gray-100 dark:border-gray-800 grid grid-cols-3 gap-2">

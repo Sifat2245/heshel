@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import { Image as ImageIcon } from "lucide-react";
 import ImageViewer from "../../../components/ui/ImageViewer";
+import { SkeletonGroup, SkeletonLine } from "../../../components/ui/Skeleton";
 
-export default function ProfilePhotosCard({ posts = [] }: { posts?: any[] }) {
+export default function ProfilePhotosCard({ posts = [], loading = false }: { posts?: any[]; loading?: boolean }) {
   const [tab, setTab] = useState("UPLOADS");
   const [selected, setSelected] = useState<number | null>(null);
   const images = [
@@ -10,13 +11,14 @@ export default function ProfilePhotosCard({ posts = [] }: { posts?: any[] }) {
       posts.filter((post) => post.image).map((post) => post.image),
     ),
   ];
+  const awaitingPhotos = loading && images.length === 0;
   return (
     <section className="bg-white dark:bg-[#242526] rounded-2xl border border-gray-200 dark:border-gray-800 p-4 sm:p-6 space-y-5">
       <div>
         <h2 className="text-xl font-bold">Photos</h2>
-        <p className="text-sm text-gray-500 mt-1">
-          {images.length} kitchen moments shared
-        </p>
+        {awaitingPhotos ? <SkeletonLine className="mt-2 h-3 w-32" /> : (
+          <p className="text-sm text-gray-500 mt-1">{images.length} kitchen moments shared</p>
+        )}
       </div>
       <div
         className="flex gap-2 overflow-x-auto pb-2"
@@ -40,7 +42,11 @@ export default function ProfilePhotosCard({ posts = [] }: { posts?: any[] }) {
           </button>
         ))}
       </div>
-      {tab === "ALBUMS" && images.length > 0 ? (
+      {awaitingPhotos ? (
+        <SkeletonGroup label="Loading photos" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {[1, 2, 3].map((id) => <SkeletonLine key={id} className="aspect-square w-full rounded-xl" />)}
+        </SkeletonGroup>
+      ) : tab === "ALBUMS" && images.length > 0 ? (
         <button
           type="button"
           onClick={() => setTab("UPLOADS")}

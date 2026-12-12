@@ -4,6 +4,7 @@ import { NavLink, Link } from "react-router";
 import { useSession } from "../../lib/auth-client";
 import { useLanguage } from "../../context/LanguageContext";
 import Avatar from "../../components/ui/Avatar";
+import GroupHoverLink from "../../features/groups/components/GroupHoverLink";
 import { useGroupsListQuery } from "../../features/groups/hooks/useGroupQueries";
 import defaultGroupCover from "../../assets/group/group-default.png";
 import {
@@ -202,9 +203,9 @@ const LeftSidebar = ({ compact = false }: { compact?: boolean }) => {
           </div>
         ) : groups.length > 0 ? (
           groups.map((g) => (
-            <Link
+            <GroupHoverLink
               key={g.id}
-              to={`/group/${g.slug}`}
+              group={g}
               className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-gray-200/60 dark:hover:bg-[#3a3b3c] transition text-base font-bold text-gray-800 dark:text-gray-200 group"
             >
               <img
@@ -218,7 +219,7 @@ const LeftSidebar = ({ compact = false }: { compact?: boolean }) => {
               <span className="truncate group-hover:text-[#e02f21] transition">
                 {g.name}
               </span>
-            </Link>
+            </GroupHoverLink>
           ))
         ) : (
           <div className="px-3.5 py-2 text-base text-gray-400">

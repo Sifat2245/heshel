@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import SocialHeader from '../../widgets/navbar/SocialHeader';
+import { SkeletonRows } from '../../components/ui/Skeleton';
 import NotificationItem from '../../features/notifications/components/NotificationItem';
 import { Bell, CheckCheck, CheckCircle2 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
@@ -87,16 +88,8 @@ const NotificationsPage = () => {
 
           {/* Notifications Stream Card */}
           <div className="bg-white dark:bg-[#242526] rounded-2xl border border-gray-200 dark:border-gray-800 shadow-xs p-3 space-y-1">
-            {loading ? (
-              [1, 2, 3].map((i) => (
-                <div key={i} className="flex items-center gap-3 p-4 animate-pulse">
-                  <div className="w-12 h-12 rounded-full bg-gray-200 dark:bg-gray-800 shrink-0"></div>
-                  <div className="flex-1 space-y-2">
-                    <div className="h-3.5 bg-gray-200 dark:bg-gray-800 rounded w-2/3"></div>
-                    <div className="h-2.5 bg-gray-200 dark:bg-gray-800 rounded w-1/4"></div>
-                  </div>
-                </div>
-              ))
+            {loading && notifications.length === 0 ? (
+              <SkeletonRows label="Loading notifications" count={4} />
             ) : filteredNotifications.length > 0 ? (
               filteredNotifications.map((n) => (
                 <NotificationItem

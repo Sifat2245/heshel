@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { Globe, Lock, Users, Shield } from "lucide-react";
 import { postAudience, audienceLabels } from "../model/post-policy";
 import Avatar from "../../../components/ui/Avatar";
+import GroupHoverLink from "../../groups/components/GroupHoverLink";
 import ProfileHoverCard from "../../profile/components/ProfileHoverCard";
 import defaultGroupCover from "../../../assets/group/group-default.png";
 
@@ -74,8 +75,11 @@ function PrivateGroupPostIcon({ size = 13 }: { size?: number }) {
   );
 }
 
-export default function PostIdentity({ post }: { post: any }) {
+export default function PostIdentity({
+  post, showGroupIdentity = true,
+}: { post: any; showGroupIdentity?: boolean }) {
   const group = post.group;
+  const showGroup = Boolean(group && showGroupIdentity);
   const author = post.author;
   const date = formatPostTime(post.createdAt);
   const audience = postAudience(post);
@@ -101,10 +105,10 @@ export default function PostIdentity({ post }: { post: any }) {
         : Globe;
   return (
     <div className="flex items-center gap-3 min-w-0 flex-1">
-      {group ? (
+      {showGroup ? (
         <div className="relative h-11 w-11 shrink-0">
-          <Link
-            to={`/group/${group.slug || group.id}`}
+          <GroupHoverLink
+            group={group}
             aria-label={`Open ${group.name}`}
             className="flex h-10 w-10 items-center justify-center rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800 text-gray-500"
           >
@@ -113,7 +117,7 @@ export default function PostIdentity({ post }: { post: any }) {
               alt=""
               className="h-full w-full object-cover"
             />
-          </Link>
+          </GroupHoverLink>
           <ProfileHoverCard
             userId={author?.id}
             initialUser={author}
@@ -137,13 +141,13 @@ export default function PostIdentity({ post }: { post: any }) {
       )}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5 flex-wrap">
-          {group ? (
-            <Link
-              to={`/group/${group.slug || group.id}`}
+          {showGroup ? (
+            <GroupHoverLink
+              group={group}
               className="font-bold text-sm sm:text-base leading-snug break-words hover:underline text-gray-900 dark:text-white"
             >
               {group.name}
-            </Link>
+            </GroupHoverLink>
           ) : (
             <ProfileHoverCard userId={author?.id} initialUser={author}>
               <Link
@@ -160,56 +164,36 @@ export default function PostIdentity({ post }: { post: any }) {
             </span>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1 text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-          {group && (
-            <>
-              <ProfileHoverCard userId={author?.id} initialUser={author}>
-                <Link
-                  to={`/profile/${author?.id}`}
-                  className="font-semibold hover:underline break-words"
-                >
-                  {author?.name || "Home cook"}
-                </Link>
-              </ProfileHoverCard>
-              {!staffRole && <span>·</span>}
-            </>
-          )}
-          {!staffRole && (
-            <>
+        <div className={`flex flex-wrap gap-x-1.5 gap-y-0.5 mt-1 text-xs sm:text-sm text-gray-500 dark:text-gray-400 ${
+          showGroup && staffRole ? "flex-col items-start" : "items-center"
+        }`}>
+          {showGroup && (
+            <ProfileHoverCard userId={author?.id} initialUser={author}>
               <Link
-                to={`/post/${post.id}`}
-                className="hover:underline"
-                aria-label="Open post"
+                to={`/profile/${author?.id}`}
+                className="font-semibold hover:underline break-words"
               >
-                {date}
+                {author?.name || "Home cook"}
               </Link>
-              <span>·</span>
-              <span
-                title={privacyLabel}
-                aria-label={privacyLabel}
-                className="inline-flex items-center gap-1"
-              >
-                <PrivacyIcon size={12} />
-                {!group && audience !== "PUBLIC" && (
-                  <span>{audienceLabels[audience]}</span>
-                )}
-              </span>
-            </>
+            </ProfileHoverCard>
           )}
-        </div>
-        {staffRole && (
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1 text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-            <span
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold leading-tight ${
-                staffRole === "ADMIN"
-                  ? "bg-red-50 dark:bg-red-950/40 text-[#e02f21]"
-                  : "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400"
-              }`}
-            >
-              <Shield size={11} />
-              <span>{staffRole === "ADMIN" ? "Admin" : "Moderator"}</span>
-            </span>
-            <span>·</span>
+          {showGroup && !staffRole && <span>·</span>}
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+            {staffRole && (
+              <>
+                <span
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold leading-tight ${
+                    staffRole === "ADMIN"
+                      ? "bg-red-50 dark:bg-red-950/40 text-[#e02f21]"
+                      : "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400"
+                  }`}
+                >
+                  <Shield size={11} />
+                  <span>{staffRole === "ADMIN" ? "Admin" : "Moderator"}</span>
+                </span>
+                <span>·</span>
+              </>
+            )}
             <Link
               to={`/post/${post.id}`}
               className="hover:underline"
@@ -229,7 +213,7 @@ export default function PostIdentity({ post }: { post: any }) {
               )}
             </span>
           </div>
-        )}
+        </div>
       </div>
     </div>
   );

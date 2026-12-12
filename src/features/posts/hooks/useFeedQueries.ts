@@ -40,8 +40,11 @@ export function useFeedInfiniteQuery(params: FeedQueryParams) {
         actorId,
       },
     ],
-    queryFn: ({ pageParam, signal }) =>
-      postsApi.getFeedPage(
+    queryFn: async ({ pageParam, signal }) => {
+      // Skip the request if Strict Mode has already removed this feed observer.
+      await Promise.resolve();
+      signal.throwIfAborted();
+      return postsApi.getFeedPage(
         {
           type,
           filter,
@@ -54,7 +57,8 @@ export function useFeedInfiniteQuery(params: FeedQueryParams) {
         actorId,
         pageParam,
         signal,
-      ),
+      );
+    },
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage, _pages, _lastPageParam, pageParams) => {
       const cursor = lastPage.cursor;

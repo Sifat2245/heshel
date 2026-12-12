@@ -1,3 +1,4 @@
+import { SkeletonRows } from "../../../components/ui/Skeleton";
 import React, { useState } from "react";
 import { useSession } from "../../../lib/auth-client";
 import { useToast } from "../../../context/ToastContext";
@@ -14,7 +15,6 @@ import {
   UserX,
   Search,
   UserCheck,
-  Loader2,
   Calendar,
   X,
 } from "lucide-react";
@@ -133,12 +133,7 @@ export const SettingsBlockingTab: React.FC = () => {
 
         {/* Content State */}
         {isLoading ? (
-          <div className="py-12 flex flex-col items-center justify-center space-y-3">
-            <Loader2 size={32} className="animate-spin text-[#e02f21]" />
-            <p className="text-xs text-gray-500 font-medium">
-              Loading blocked users...
-            </p>
-          </div>
+          <SkeletonRows label="Loading blocked users" action />
         ) : error ? (
           <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 text-center text-sm text-red-600 font-semibold">
             Failed to load blocked users. Please refresh the page.

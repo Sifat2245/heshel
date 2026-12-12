@@ -1,5 +1,5 @@
 import { gql } from '@apollo/client';
-import { POST_FRAGMENT } from '../graphql/queries';
+import { COMMENT_FIELDS, POST_FRAGMENT } from '../graphql/queries';
 
 export const CREATE_POST_MUTATION = gql`
   ${POST_FRAGMENT}
@@ -29,11 +29,12 @@ export const REPOST_MUTATION = gql`
   }
 `;
 
-export const TOGGLE_LIKE_MUTATION = gql`
-  mutation ToggleLike($postId: ID!) {
-    toggleLike(postId: $postId) {
-      liked
-      likeCount
+export const SET_POST_REACTION_MUTATION = gql`
+  mutation SetPostReaction($postId: ID!, $reaction: PostReaction) {
+    setPostReaction(postId: $postId, reaction: $reaction) {
+      myReaction
+      total
+      counts { type count }
     }
   }
 `;
@@ -57,87 +58,19 @@ export const TOGGLE_COMMENTS_DISABLED_MUTATION = gql`
 `;
 
 export const CREATE_COMMENT_MUTATION = gql`
-  mutation CreateComment($postId: ID!, $content: String!, $parentId: ID, $mentionedUserIds: [ID!]) {
-    createComment(postId: $postId, content: $content, parentId: $parentId, mentionedUserIds: $mentionedUserIds) {
-      id
-      postId
-      userId
-      parentId
-      content
-      mentionedUserIds
-      mentionedUsers {
-        id
-        name
-        image
-      }
-      likeCount
-      hasLiked
-      createdAt
-      updatedAt
-      user {
-        id
-        name
-        image
-      }
-      replies {
-        id
-        postId
-        userId
-        content
-        mentionedUserIds
-        mentionedUsers {
-          id
-          name
-          image
-        }
-        likeCount
-        hasLiked
-        createdAt
-        updatedAt
-        user {
-          id
-          name
-          image
-        }
-      }
+  ${COMMENT_FIELDS}
+  mutation CreateComment($postId: ID!, $content: String!, $parentId: ID, $mentionedUserIds: [ID!], $imageUrl: String) {
+    createComment(postId: $postId, content: $content, parentId: $parentId, mentionedUserIds: $mentionedUserIds, imageUrl: $imageUrl) {
+      ...CommentFields
     }
   }
 `;
 
 export const UPDATE_COMMENT_MUTATION = gql`
+  ${COMMENT_FIELDS}
   mutation UpdateComment($id: ID!, $content: String!) {
     updateComment(id: $id, content: $content) {
-      id
-      postId
-      userId
-      parentId
-      content
-      mentionedUserIds
-      mentionedUsers { id name image }
-      likeCount
-      hasLiked
-      createdAt
-      updatedAt
-      user {
-        id
-        name
-        image
-      }
-      replies {
-        id
-        postId
-        userId
-        content
-        likeCount
-        hasLiked
-        createdAt
-        updatedAt
-        user {
-          id
-          name
-          image
-        }
-      }
+      ...CommentFields
     }
   }
 `;

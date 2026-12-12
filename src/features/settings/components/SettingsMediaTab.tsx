@@ -10,6 +10,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { useSession } from '../../../lib/auth-client';
+import { SkeletonGroup, SkeletonLine } from '../../../components/ui/Skeleton';
 import { useToast } from '../../../context/ToastContext';
 import { profileApi } from '../../profile/api/profile.api';
 import {
@@ -25,7 +26,7 @@ export const SettingsMediaTab: React.FC = () => {
   const { notify } = useToast();
 
   const [settings, setSettings] = useState<MediaSettings>(getLocalMediaSettings);
-  const [isLoadingBackend, setIsLoadingBackend] = useState(false);
+  const [isLoadingBackend, setIsLoadingBackend] = useState(Boolean(token));
   const [isSaving, setIsSaving] = useState(false);
   const [cacheCleared, setCacheCleared] = useState(false);
   const [cacheSize, setCacheSize] = useState('Calculating…');
@@ -161,7 +162,7 @@ export const SettingsMediaTab: React.FC = () => {
             </div>
           </div>
 
-          {(isSaving || isLoadingBackend) && (
+          {isSaving && (
             <div className="flex items-center gap-1.5 text-xs text-gray-400">
               <Loader2 size={13} className="animate-spin text-[#e02f21]" />
               <span className="hidden sm:inline">Syncing…</span>
@@ -170,8 +171,22 @@ export const SettingsMediaTab: React.FC = () => {
         </div>
       </div>
 
+      {isLoadingBackend && (
+        <SkeletonGroup label="Loading media preferences" className="space-y-6">
+          {[1, 2, 3].map((key) => (
+            <div key={key} aria-hidden="true" className="space-y-4 rounded-2xl border border-gray-100 bg-white p-6 dark:border-gray-800 dark:bg-[#242526]">
+              <SkeletonLine className="h-5 w-44" />
+              <div className="flex items-center justify-between gap-4">
+                <SkeletonLine className="h-4 w-2/3" />
+                <SkeletonLine className="h-6 w-10 shrink-0 rounded-full" />
+              </div>
+              <SkeletonLine className="h-3 w-1/2" />
+            </div>
+          ))}
+        </SkeletonGroup>
+      )}
       {/* 2. Upload Quality Section */}
-      <section className="bg-white dark:bg-[#242526] rounded-2xl p-6 border border-gray-100 dark:border-gray-800 shadow-xs space-y-5">
+      <section hidden={isLoadingBackend} className="bg-white dark:bg-[#242526] rounded-2xl p-6 border border-gray-100 dark:border-gray-800 shadow-xs space-y-5">
         <div className="flex items-center gap-2">
           <Sparkles size={18} className="text-[#e02f21]" />
           <h2 className="text-base font-bold text-gray-900 dark:text-white">
@@ -221,7 +236,7 @@ export const SettingsMediaTab: React.FC = () => {
       </section>
 
       {/* 3. Autoplay & Data Saver */}
-      <section className="bg-white dark:bg-[#242526] rounded-2xl p-6 border border-gray-100 dark:border-gray-800 shadow-xs space-y-5">
+      <section hidden={isLoadingBackend} className="bg-white dark:bg-[#242526] rounded-2xl p-6 border border-gray-100 dark:border-gray-800 shadow-xs space-y-5">
         <div className="flex items-center gap-2">
           <Wifi size={18} className="text-[#e02f21]" />
           <h2 className="text-base font-bold text-gray-900 dark:text-white">
@@ -291,7 +306,7 @@ export const SettingsMediaTab: React.FC = () => {
       </section>
 
       {/* 4. Display Preferences */}
-      <section className="bg-white dark:bg-[#242526] rounded-2xl p-6 border border-gray-100 dark:border-gray-800 shadow-xs space-y-5">
+      <section hidden={isLoadingBackend} className="bg-white dark:bg-[#242526] rounded-2xl p-6 border border-gray-100 dark:border-gray-800 shadow-xs space-y-5">
         <div className="flex items-center gap-2">
           <Eye size={18} className="text-[#e02f21]" />
           <h2 className="text-base font-bold text-gray-900 dark:text-white">

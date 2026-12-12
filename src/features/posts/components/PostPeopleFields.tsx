@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import CommentMentionInput, { type MentionCandidate } from "./CommentMentionInput";
+import EmojiPicker from "./EmojiPicker";
 
 interface PostPeopleFieldsProps {
   caption: string;
@@ -50,44 +51,47 @@ export default function PostPeopleFields({
           ))}
         </div>
       )}
-      {tagPickerOpen ? (
-        <div className="flex items-center gap-2">
-          <CommentMentionInput
-            value={tagQuery}
-            onChange={(value) => setTagQuery(value.startsWith("@") ? value : `@${value}`)}
-            onSelectMention={(person) => {
-              if (taggedPeople.length < 25 && !taggedPeople.some((tag) => tag.id === person.id)) {
-                onTagsChange([...taggedPeople, person]);
-              }
-              setTagPickerOpen(false);
-            }}
-            currentUserId={currentUserId}
-            candidates={[]}
-            inputRef={tagRef}
-            label="Find people to tag"
-            selectionOnly
-          />
+      <div className="flex items-center justify-between gap-2">
+        {tagPickerOpen ? (
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <CommentMentionInput
+              value={tagQuery}
+              onChange={(value) => setTagQuery(value.startsWith("@") ? value : `@${value}`)}
+              onSelectMention={(person) => {
+                if (taggedPeople.length < 25 && !taggedPeople.some((tag) => tag.id === person.id)) {
+                  onTagsChange([...taggedPeople, person]);
+                }
+                setTagPickerOpen(false);
+              }}
+              currentUserId={currentUserId}
+              candidates={[]}
+              inputRef={tagRef}
+              label="Find people to tag"
+              selectionOnly
+            />
+            <button
+              type="button"
+              onClick={() => setTagPickerOpen(false)}
+              className="text-sm font-medium text-gray-600 hover:underline dark:text-gray-300"
+            >
+              Done
+            </button>
+          </div>
+        ) : (
           <button
             type="button"
-            onClick={() => setTagPickerOpen(false)}
-            className="text-sm font-medium text-gray-600 hover:underline dark:text-gray-300"
+            onClick={() => {
+              setTagQuery("@");
+              setTagPickerOpen(true);
+              requestAnimationFrame(() => tagRef.current?.focus());
+            }}
+            className="text-sm font-semibold text-[#e02f21] hover:underline"
           >
-            Done
+            Tag people
           </button>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => {
-            setTagQuery("@");
-            setTagPickerOpen(true);
-            requestAnimationFrame(() => tagRef.current?.focus());
-          }}
-          className="text-sm font-semibold text-[#e02f21] hover:underline"
-        >
-          Tag people
-        </button>
-      )}
+        )}
+        <EmojiPicker inputRef={captionRef} value={caption} onChange={onCaptionChange} align="end" />
+      </div>
     </div>
   );
 }

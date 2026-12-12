@@ -30,6 +30,7 @@ import { useKitchen, rememberRecipe } from "../../kitchen/model/kitchen-store";
 import Button from "../../../components/ui/Button";
 import Modal from "../../../components/ui/Modal";
 import Avatar from "../../../components/ui/Avatar";
+import { SkeletonGroup, SkeletonLine, SkeletonRows } from "../../../components/ui/Skeleton";
 import { useToast } from "../../../context/ToastContext";
 import groupsApi from "../api/groups.api";
 import { groupChallengesApi, type ChallengeAction, type ChallengeFilter } from "../api/group-challenges.api";
@@ -48,6 +49,27 @@ const localDeadline = (value: string) => {
   const date = new Date(value);
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
+function CommunityActivitySkeleton({ label, poll = false }: { label: string; poll?: boolean }) {
+  return (
+    <SkeletonGroup label={label} className="kitchen-panel space-y-4 p-5">
+      <SkeletonLine className="h-4 w-28" />
+      <SkeletonLine className="h-6 w-3/4" />
+      {poll ? (
+        <div className="space-y-2">
+          <SkeletonLine className="h-10 w-full rounded-xl" />
+          <SkeletonLine className="h-10 w-full rounded-xl" />
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <SkeletonLine className="h-4 w-full" />
+          <SkeletonLine className="h-4 w-4/5" />
+          <SkeletonLine className="h-9 w-36 rounded-xl" />
+        </div>
+      )}
+    </SkeletonGroup>
+  );
+}
+
 export default function GroupCommunityTab({
   group,
   posts,
@@ -590,15 +612,16 @@ export default function GroupCommunityTab({
             </section>
           );
         })}
-        {!demo && challengeQuery.isPending && <p role="status" className="text-sm text-gray-500">Loading challenges…</p>}
+        {!demo && challengeQuery.isPending && <CommunityActivitySkeleton label="Loading challenges" />}
+        {challengeQuery.isFetchingNextPage && <CommunityActivitySkeleton label="Loading more challenges" />}
         {!demo && challengeQuery.isError && (
           <div className="flex items-center gap-3">
             <p role="status" className="text-sm">Couldn’t load challenges.</p>
             <Button variant="secondary" size="sm" onClick={() => void challengeQuery.refetch()}>Retry</Button>
           </div>
         )}
-        {!demo && challengeQuery.hasNextPage && (
-          <Button variant="secondary" size="sm" loading={challengeQuery.isFetchingNextPage}
+        {!demo && challengeQuery.hasNextPage && !challengeQuery.isFetchingNextPage && (
+          <Button variant="secondary" size="sm"
             onClick={() => void challengeQuery.fetchNextPage()}>
             Show more challenges
           </Button>
@@ -681,15 +704,16 @@ export default function GroupCommunityTab({
               <PostPoll post={{ id, poll: state.polls[id], group }} />
             </div>
           ))}
-          {!demo && pollQuery.isPending && <p role="status" className="text-sm text-gray-500">Loading polls…</p>}
+          {!demo && pollQuery.isPending && <CommunityActivitySkeleton label="Loading community polls" poll />}
+          {pollQuery.isFetchingNextPage && <CommunityActivitySkeleton label="Loading more community polls" poll />}
           {!demo && pollQuery.isError && (
             <div className="flex items-center gap-3">
               <p role="status" className="text-sm">Couldn’t load polls.</p>
               <Button variant="secondary" size="sm" onClick={() => void pollQuery.refetch()}>Retry</Button>
             </div>
           )}
-          {!demo && pollQuery.hasNextPage && (
-            <Button variant="secondary" size="sm" loading={pollQuery.isFetchingNextPage}
+          {!demo && pollQuery.hasNextPage && !pollQuery.isFetchingNextPage && (
+            <Button variant="secondary" size="sm"
               onClick={() => void pollQuery.fetchNextPage()}>
               Show more polls
             </Button>
@@ -982,15 +1006,16 @@ export default function GroupCommunityTab({
                 )}
               </button>
             ))}
-            {!demo && recipeQuery.isPending && <p role="status" className="text-sm text-gray-500">Loading your recipes…</p>}
+            {!demo && recipeQuery.isPending && <SkeletonRows label="Loading your recipes" thumbnail />}
+            {recipeQuery.isFetchingNextPage && <SkeletonRows label="Loading more recipes" count={1} thumbnail />}
             {!demo && recipeQuery.isError && (
               <div className="flex items-center gap-3">
                 <p role="status" className="text-sm">Couldn’t load your recipes.</p>
                 <Button variant="secondary" size="sm" onClick={() => void recipeQuery.refetch()}>Retry</Button>
               </div>
             )}
-            {!demo && recipeQuery.hasNextPage && (
-              <Button variant="secondary" size="sm" loading={recipeQuery.isFetchingNextPage}
+            {!demo && recipeQuery.hasNextPage && !recipeQuery.isFetchingNextPage && (
+              <Button variant="secondary" size="sm"
                 onClick={() => void recipeQuery.fetchNextPage()}>
                 Show more recipes
               </Button>

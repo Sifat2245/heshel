@@ -13,6 +13,7 @@ import {
   Loader2,
 } from "lucide-react";
 import Avatar from "../../../components/ui/Avatar";
+import { SkeletonRows } from "../../../components/ui/Skeleton";
 import Modal from "../../../components/ui/Modal";
 import Button from "../../../components/ui/Button";
 import { useToast } from "../../../context/ToastContext";
@@ -468,7 +469,8 @@ export default function GroupMembersTab({
         })}
       </div>
 
-      {isSearching && <p role="status" className="py-4 text-sm text-gray-500">Loading members…</p>}
+      {isSearching && <SkeletonRows label="Loading group members" count={4} />}
+      {memberQuery.isFetchingNextPage && <SkeletonRows label="Loading more group members" count={2} />}
       {memberQuery.isError && (
         <button type="button" className="text-sm font-semibold text-[#e02f21] hover:underline"
           onClick={() => void (memberQuery.isFetchNextPageError ? memberQuery.fetchNextPage() : memberQuery.refetch())}
@@ -476,12 +478,11 @@ export default function GroupMembersTab({
           Couldn’t load members. Try again
         </button>
       )}
-      {memberQuery.hasNextPage && !memberQuery.isError && !isSearching && (
+      {memberQuery.hasNextPage && !memberQuery.isError && !isSearching && !memberQuery.isFetchingNextPage && (
         <button type="button" className="text-sm font-semibold text-[#e02f21] hover:underline disabled:opacity-60"
-          disabled={memberQuery.isFetchingNextPage}
           onClick={() => void memberQuery.fetchNextPage({ cancelRefetch: false })}
         >
-          {memberQuery.isFetchingNextPage ? "Loading members…" : "View more members"}
+          View more members
         </button>
       )}
       {!isSearching && !memberQuery.isError && !visibleMembers.length && (

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ChevronDown, Search } from "lucide-react";
 import Avatar from "../../../../../components/ui/Avatar";
+import { SkeletonRows } from "../../../../../components/ui/Skeleton";
 import groupsApi from "../../../api/groups.api";
 import type { GroupMember } from "../../../types/group.types";
 
@@ -119,7 +120,7 @@ export default function OwnershipMemberPicker({
           </div>
           <div className="max-h-56 overflow-y-auto overscroll-contain p-1">
             {isSearching ? (
-              <p role="status" className="p-3 text-sm text-gray-500 dark:text-gray-400">Searching members…</p>
+              <SkeletonRows label="Searching group members" count={2} />
             ) : members.isError && !members.data ? (
               <div className="flex flex-wrap items-center gap-2 p-3 text-sm">
                 <p role="status">Couldn’t load group members.</p>
@@ -147,14 +148,15 @@ export default function OwnershipMemberPicker({
                     </span>
                   </button>
                 ))}
-                {members.hasNextPage ? (
+                {members.isFetchingNextPage ? (
+                  <SkeletonRows label="Loading more group members" count={1} />
+                ) : members.hasNextPage ? (
                   <button
                     type="button"
-                    disabled={members.isFetchingNextPage}
                     onClick={() => void members.fetchNextPage()}
                     className="w-full cursor-pointer rounded-lg p-2 text-sm font-semibold text-[#e02f21] hover:bg-gray-100 disabled:opacity-50 dark:text-red-400 dark:hover:bg-[#3a3b3c]"
                   >
-                    {members.isFetchingNextPage ? "Loading members…" : members.isFetchNextPageError ? "Retry loading more members" : "Show more members"}
+                    {members.isFetchNextPageError ? "Retry loading more members" : "Show more members"}
                   </button>
                 ) : !candidates.length && (
                   <p role="status" className="p-3 text-sm text-gray-500 dark:text-gray-400">

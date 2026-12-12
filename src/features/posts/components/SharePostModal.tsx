@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Modal from "../../../components/ui/Modal";
 import Avatar from "../../../components/ui/Avatar";
 import { useSession } from "../../../lib/auth-client";
@@ -6,13 +6,13 @@ import { useSocial } from "../../community/model/useSocial";
 import { useToast } from "../../../context/ToastContext";
 import { useUpload } from "../../../context/UploadContext";
 import postsApi from "../api/posts.api";
+import EmojiPicker from "./EmojiPicker";
 import { Post, PostAudience } from "../types/post.types";
 import {
   Globe,
   Users,
   Lock,
   ChevronDown,
-  Smile,
   Loader2,
   Check,
   ChefHat,
@@ -64,6 +64,7 @@ export const SharePostModal: React.FC<SharePostModalProps> = ({
   const { runUpload } = useUpload();
 
   const [caption, setCaption] = useState("");
+  const captionRef = useRef<HTMLTextAreaElement>(null);
   const [audience, setAudience] = useState<PostAudience>("PUBLIC");
   const [isAudienceOpen, setIsAudienceOpen] = useState(false);
 
@@ -215,6 +216,7 @@ export const SharePostModal: React.FC<SharePostModalProps> = ({
         {/* Caption Textarea (Matching Image 2) */}
         <div className="relative">
           <textarea
+            ref={captionRef}
             value={caption}
             onChange={(e) => setCaption(e.target.value)}
             placeholder="Say something about this..."
@@ -222,13 +224,7 @@ export const SharePostModal: React.FC<SharePostModalProps> = ({
             className="w-full p-2 bg-transparent text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none resize-none leading-relaxed"
           />
           <div className="flex justify-end pt-1">
-            <button
-              type="button"
-              className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 rounded-full transition"
-              title="Add emoji"
-            >
-              <Smile size={19} />
-            </button>
+            <EmojiPicker inputRef={captionRef} value={caption} onChange={setCaption} align="end" />
           </div>
         </div>
 

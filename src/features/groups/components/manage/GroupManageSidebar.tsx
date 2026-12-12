@@ -16,6 +16,8 @@ import {
 import defaultGroupCover from "../../../../assets/group/group-default.png";
 import type { GroupManageCounts, GroupManageSection } from "./types";
 
+const navIconClass = "grid size-8 shrink-0 place-items-center [&>svg]:size-[21px]";
+
 interface GroupManageSidebarProps {
   group: any;
   activeSection: GroupManageSection;
@@ -48,41 +50,41 @@ export const GroupManageSidebar: React.FC<GroupManageSidebarProps> = ({
       id: "MEMBER_REQUESTS",
       label: "Member requests",
       subtitle: `${counts.memberRequests} pending`,
-      icon: <UserPlus size={18} />,
+      icon: <UserPlus />,
       badge: counts.memberRequests,
     },
     {
       id: "PENDING_POSTS",
       label: "Pending posts",
       subtitle: `${counts.pendingPosts} waiting approval`,
-      icon: <FileClock size={18} />,
+      icon: <FileClock />,
       badge: counts.pendingPosts,
     },
     {
       id: "REPORTED_CONTENT",
       label: "Member-reported content",
       subtitle: `${counts.reportedContent} to review`,
-      icon: <Flag size={18} />,
+      icon: <Flag />,
       badge: counts.reportedContent,
     },
     {
       id: "BANNED_MEMBERS",
       label: "Banned members",
       subtitle: `${counts.bannedMembers} restricted`,
-      icon: <Ban size={18} />,
+      icon: <Ban />,
       badge: counts.bannedMembers,
     },
     {
       id: "GROUP_RULES",
       label: "Group rules",
       subtitle: "Community guidelines",
-      icon: <ScrollText size={18} />,
+      icon: <ScrollText />,
     },
     {
       id: "COMMUNITY_ROLES",
       label: "Community roles",
       subtitle: "Admins, moderators & members",
-      icon: <Shield size={18} />,
+      icon: <Shield />,
     },
   ];
 
@@ -144,14 +146,8 @@ export const GroupManageSidebar: React.FC<GroupManageSidebarProps> = ({
                 : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-[#3a3b3c]"
             }`}
           >
-            <span
-              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                isNavActive("HOME")
-                  ? "bg-[#e02f21] text-white"
-                  : "bg-gray-100 dark:bg-[#3a3b3c] text-gray-600 dark:text-gray-300"
-              }`}
-            >
-              <Home size={17} />
+            <span aria-hidden="true" className={navIconClass}>
+              <Home />
             </span>
             <span className="truncate">Community home</span>
           </button>
@@ -165,14 +161,8 @@ export const GroupManageSidebar: React.FC<GroupManageSidebarProps> = ({
                 : "text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-[#3a3b3c]"
             }`}
           >
-            <span
-              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                isNavActive("OVERVIEW")
-                  ? "bg-[#e02f21] text-white"
-                  : "bg-gray-100 dark:bg-[#3a3b3c] text-gray-600 dark:text-gray-300"
-              }`}
-            >
-              <Layers size={17} />
+            <span aria-hidden="true" className={navIconClass}>
+              <Layers />
             </span>
             <span className="truncate">Overview</span>
           </button>
@@ -211,13 +201,7 @@ export const GroupManageSidebar: React.FC<GroupManageSidebarProps> = ({
                         : "text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-[#3a3b3c]"
                     }`}
                   >
-                    <span
-                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                        active
-                          ? "bg-[#e02f21] text-white"
-                          : "bg-gray-100 dark:bg-[#3a3b3c] text-gray-600 dark:text-gray-300"
-                      }`}
-                    >
+                    <span aria-hidden="true" className={navIconClass}>
                       {item.icon}
                     </span>
 
@@ -277,14 +261,8 @@ export const GroupManageSidebar: React.FC<GroupManageSidebarProps> = ({
                         : "text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-[#3a3b3c]"
                     }`}
                   >
-                    <span
-                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                        isNavActive("SETTINGS")
-                          ? "bg-[#e02f21] text-white"
-                          : "bg-gray-100 dark:bg-[#3a3b3c] text-gray-600 dark:text-gray-300"
-                      }`}
-                    >
-                      <Settings size={18} />
+                    <span aria-hidden="true" className={navIconClass}>
+                      <Settings />
                     </span>
                     <div className="min-w-0 flex-1">
                       <span

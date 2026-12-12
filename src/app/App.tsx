@@ -1,23 +1,32 @@
-import React, { useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { RouterProvider } from "react-router";
 import { router } from "./router/index";
 import AppProviders from "./providers/AppProviders";
 import SplashScreen from "../components/common/SplashScreen";
+import { useSession } from "../lib/auth-client";
 
-export const App: React.FC = () => {
-  const [showSplash, setShowSplash] = useState(true);
-  const finishSplash = useCallback(() => {
-    setShowSplash(false);
-  }, []);
+function AppRouter() {
+  const { data, hint, isPending, checkFailed, refetch } = useSession();
+  const [resumeOnStartup, setResumeOnStartup] = useState(() => hint === "signed-in");
+  const restoring = resumeOnStartup && !data && (isPending || checkFailed);
 
+  useEffect(() => {
+    if (!restoring) setResumeOnStartup(false);
+  }, [restoring]);
+
+  if (restoring) {
+    return <SplashScreen onRetry={checkFailed ? () => void refetch() : undefined} />;
+  }
+
+  return <RouterProvider router={router} />;
+}
+
+export function App() {
   return (
-    <>
-      {showSplash && <SplashScreen duration={850} onFinish={finishSplash} />}
-      <AppProviders>
-        <RouterProvider router={router} />
-      </AppProviders>
-    </>
+    <AppProviders>
+      <AppRouter />
+    </AppProviders>
   );
-};
+}
 
 export default App;

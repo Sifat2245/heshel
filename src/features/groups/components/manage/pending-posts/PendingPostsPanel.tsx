@@ -1,3 +1,4 @@
+import { ReviewQueueSkeleton } from "../../../../../components/ui/Skeleton";
 import React, { useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { FileClock } from "lucide-react";
@@ -96,7 +97,7 @@ export const PendingPostsPanel: React.FC<PendingPostsPanelProps> = ({
       {archived ? (
         <p className="text-sm text-gray-500">Unarchive this group to review pending posts.</p>
       ) : queue.isPending ? (
-        <p role="status" className="text-sm text-gray-500">Loading pending posts…</p>
+        <ReviewQueueSkeleton label="Loading pending posts" />
       ) : queue.isError && !posts.length ? (
         <div className="flex items-center gap-3">
           <p role="status" className="text-sm">Couldn’t load pending posts.</p>
@@ -133,8 +134,9 @@ export const PendingPostsPanel: React.FC<PendingPostsPanelProps> = ({
               </div>
             </PendingPostCard>
           ))}
-          {queue.hasNextPage && (
-            <Button variant="secondary" size="sm" loading={queue.isFetchingNextPage} onClick={() => void queue.fetchNextPage()}>
+          {queue.isFetchingNextPage && <ReviewQueueSkeleton label="Loading more pending posts" count={1} />}
+          {queue.hasNextPage && !queue.isFetchingNextPage && (
+            <Button variant="secondary" size="sm" onClick={() => void queue.fetchNextPage()}>
               {queue.isFetchNextPageError ? "Retry loading more posts" : "Show more pending posts"}
             </Button>
           )}

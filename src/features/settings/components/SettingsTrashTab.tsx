@@ -1,3 +1,4 @@
+import { PostSkeleton, SkeletonGroup } from "../../../components/ui/Skeleton";
 import React, { useState, useEffect, useCallback } from 'react';
 import { useSession } from '../../../lib/auth-client';
 import { useToast } from '../../../context/ToastContext';
@@ -147,12 +148,12 @@ export const SettingsTrashTab: React.FC = () => {
         </div>
       </div>
 
-      {/* 2. Loading State */}
-      {isLoading && (
-        <div className="bg-white dark:bg-[#242526] rounded-2xl p-12 border border-gray-100 dark:border-gray-800 shadow-xs flex flex-col items-center justify-center gap-3 text-center">
-          <Loader2 size={32} className="animate-spin text-[#e02f21]" />
-          <p className="text-xs font-semibold text-gray-500">Loading trash items…</p>
-        </div>
+      {/* Initial load */}
+      {isLoading && posts.length === 0 && (
+        <SkeletonGroup label="Loading trashed posts" className="space-y-3">
+          <PostSkeleton compact />
+          <PostSkeleton compact />
+        </SkeletonGroup>
       )}
 
       {/* 3. Error State */}
@@ -186,7 +187,7 @@ export const SettingsTrashTab: React.FC = () => {
       )}
 
       {/* 5. Trashed Items List */}
-      {!isLoading && !error && posts.length > 0 && (
+      {!error && posts.length > 0 && (
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1">
             <p className="text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">

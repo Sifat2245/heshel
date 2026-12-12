@@ -1,3 +1,4 @@
+import { SkeletonRows } from "../../components/ui/Skeleton";
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 import { SettingsLayout } from '../../app/layouts/SettingsLayout';
@@ -128,9 +129,7 @@ const ActiveSessionsPage: React.FC = () => {
         <div className="bg-white dark:bg-[#242526] rounded-2xl border border-gray-200/90 dark:border-gray-800 shadow-xs p-5 sm:p-6 space-y-5">
           <div className="space-y-3">
             {loading && !sessions.length ? (
-              <div className="py-8 text-center text-xs text-gray-400 animate-pulse">
-                Loading active devices...
-              </div>
+              <SkeletonRows label="Loading active devices" action />
             ) : sessions.length === 0 ? (
               <div className="p-4 rounded-xl bg-gray-50 dark:bg-[#2c2d2e] text-center text-xs text-gray-500">
                 Current browser session is active.

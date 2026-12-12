@@ -1,15 +1,15 @@
-import { canSharePost } from "../model/post-policy";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Link } from "react-router";
 import { useSession } from "../../../lib/auth-client";
 import Avatar from "../../../components/ui/Avatar";
+import { SkeletonRows } from "../../../components/ui/Skeleton";
 import Modal from "../../../components/ui/Modal";
 import postsApi from "../api/posts.api";
 import type { CommentPage } from "../types/post.types";
 import friendsApi from "../../friends/api/friends.api";
 import CommentMentionInput, { type MentionCandidate } from "./CommentMentionInput";
-import LikeButton from "./LikeButton";
-import { usePostLike } from "../model/usePostLike";
+import EmojiPicker from "./EmojiPicker";
+import PostActionBar from "./PostActionBar";
 import { useToast } from "../../../context/ToastContext";
 import PostIdentity from "./PostIdentity";
 import PostCaption from "./PostCaption";
@@ -17,12 +17,11 @@ import SharedPostPreview from "./SharedPostPreview";
 import PostPoll from "../../community/components/PostPoll";
 import { useSocial } from "../../community/model/useSocial";
 import RecipeExperience from "../../kitchen/components/RecipeExperience";
-import CommentIcon from "../../../components/ui/icons/CommentIcon";
-import ShareIcon from "../../../components/ui/icons/ShareIcon";
 import SharePostModal from "./SharePostModal";
 import {
   Heart,
   SendHorizontal,
+  ImagePlus,
   Loader2,
   ChefHat,
   Clock,
@@ -35,8 +34,9 @@ interface PostDetailsModalProps {
   post: any;
   isOpen: boolean;
   focusedCommentId?: string | null;
+  showGroupIdentity?: boolean;
   onClose: () => void;
-  onPostUpdated?: (data?: any) => void;
+  onPostUpdated?: (data?: { commentCount: number }) => void;
   onRequireAuth?: () => void;
 }
 
@@ -138,10 +138,18 @@ function pageThreads(page: CommentPage) {
   return page.focusedThread ? [...page.nodes, page.focusedThread] : page.nodes;
 }
 
+const commentImageTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const commentImageMaxBytes = 5 * 1024 * 1024;
+
+function CommentImage({ src }: { src: string }) {
+  return <img src={src} alt="Image attached to comment" loading="lazy" className="mt-2 block max-h-64 max-w-full rounded-lg object-contain" />;
+}
+
 const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
   post,
   isOpen,
   focusedCommentId,
+  showGroupIdentity = true,
   onClose,
   onPostUpdated,
   onRequireAuth,
@@ -149,16 +157,24 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
   const { data: session } = useSession();
   const { user } = useSocial();
   const { notify } = useToast();
-  const commentRef = useRef<HTMLInputElement>(null);
+  const commentRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
+  const commentsSectionRef = useRef<HTMLDivElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const submitRequest = useRef<symbol | null>(null);
 
   const [comments, setComments] = useState<any[]>([]);
-  const [loadingComments, setLoadingComments] = useState(false);
+  const [loadingComments, setLoadingComments] = useState(Boolean(post?.id && !post.commentPage));
   const [commentsError, setCommentsError] = useState(false);
   const [commentCursor, setCommentCursor] = useState<string>();
   const nextCommentsRequest = useRef<AbortController | null>(null);
   const postId = post?.id;
   const initialCommentPage: CommentPage | undefined = post?.commentPage ?? undefined;
   const [commentInput, setCommentInput] = useState("");
+  const [commentTotal, setCommentTotal] = useState<number | undefined>(post?.commentCount);
+  const [sending, setSending] = useState(false);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string>();
+  const imageUpload = useRef<{ file: File; url: string } | null>(null);
   const [mentionedMap, setMentionedMap] = useState<Record<string, MentionCandidate>>({});
   const [friendCandidates, setFriendCandidates] = useState<MentionCandidate[]>([]);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
@@ -173,6 +189,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
   // Inline Edit State
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
+  const [editingHasImage, setEditingHasImage] = useState(false);
 
   // Delete Confirmation Popup State
   const [commentToDelete, setCommentToDelete] = useState<{
@@ -180,9 +197,19 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
     parentId?: string;
   } | null>(null);
 
-  const { hasLiked, likeCount, handleLike } = usePostLike(post, onRequireAuth);
 
   const isCommentsDisabled = Boolean(post?.isCommentDisabled);
+  const token = session?.session?.token;
+
+  useEffect(() => {
+    if (!imageFile) {
+      setImagePreview(undefined);
+      return;
+    }
+    const url = URL.createObjectURL(imageFile);
+    setImagePreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [imageFile]);
 
   useEffect(() => {
     if (isOpen && postId) {
@@ -192,26 +219,33 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
       setEditingCommentId(null);
       setEditingText("");
       setCommentToDelete(null);
-
-      if (user?.id) {
-        friendsApi
-          .getAllFriends(session?.session?.token)
-          .then((list) => {
-            setFriendCandidates(
-              (list || []).map((f: any) => ({
-                id: f.id,
-                name: f.name,
-                image: f.image,
-                username: f.username,
-                subtitle: f.username ? `@${f.username}` : "Friend",
-              }))
-            );
-          })
-          .catch(() => {});
-      }
-
+      setCommentTotal(post?.commentCount);
+      setExpandedReplies({});
+      setImageFile(null);
+      setSending(false);
+      imageUpload.current = null;
     }
-  }, [isOpen, postId, session?.session?.token, user?.id]);
+    return () => { submitRequest.current = null; };
+  }, [isOpen, postId]);
+
+  useEffect(() => {
+    setFriendCandidates([]);
+    if (!isOpen || !user?.id) return;
+    let active = true;
+    friendsApi.getAllFriends(token)
+      .then((list) => {
+        if (!active) return;
+        setFriendCandidates((list || []).map((friend: any) => ({
+          id: friend.id,
+          name: friend.name,
+          image: friend.image,
+          username: friend.username,
+          subtitle: friend.username ? `@${friend.username}` : "Friend",
+        })));
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [isOpen, token, user?.id]);
 
   useEffect(() => {
     if (!isOpen || !postId) return;
@@ -220,12 +254,13 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
 
     if (initialCommentPage) {
       setComments(pageThreads(initialCommentPage));
+      setCommentTotal(post?.commentCount);
       setLoadingComments(false);
     } else {
       const request = new AbortController();
       setComments([]);
       setLoadingComments(true);
-      void postsApi.getPostComments(postId, user?.id, undefined, focusedCommentId, request.signal)
+      void postsApi.getPostComments(postId, user?.id, undefined, focusedCommentId, request.signal, token)
         .then((page) => {
           if (request.signal.aborted) return;
           setComments(pageThreads(page));
@@ -248,7 +283,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
       nextCommentsRequest.current?.abort();
       nextCommentsRequest.current = null;
     };
-  }, [isOpen, postId, user?.id, focusedCommentId, initialCommentPage]);
+  }, [isOpen, postId, user?.id, focusedCommentId, initialCommentPage, token]);
 
   async function loadOlderComments() {
     if (!postId || nextCommentsRequest.current) return;
@@ -258,7 +293,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
     setCommentsError(false);
     try {
       const page = await postsApi.getPostComments(
-        postId, user?.id, commentCursor, commentCursor ? undefined : focusedCommentId, request.signal,
+        postId, user?.id, commentCursor, commentCursor ? undefined : focusedCommentId, request.signal, token,
       );
       if (request.signal.aborted) return;
       setComments((current) => {
@@ -398,6 +433,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
 
   // Start Reply
   const handleStartReply = (topLevelCommentId: string, authorName: string) => {
+    if (submitRequest.current) return;
     if (!user) {
       onRequireAuth?.();
       return;
@@ -410,140 +446,87 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
     }, 50);
   };
 
-  // Submit Comment (Optimistic UI: shows comment instantly & clears input field)
+  const handleSelectImage = (file: File | undefined) => {
+    if (!file) return;
+    if (!commentImageTypes.includes(file.type) || file.size === 0 || file.size > commentImageMaxBytes) {
+      notify.error("Choose a JPEG, PNG, WebP, or GIF image under 5 MB.");
+      return;
+    }
+    imageUpload.current = null;
+    setImageFile(file);
+  };
+
   const handleAddComment = async (e: React.FormEvent) => {
     e.preventDefault();
     const content = commentInput.trim();
-    if (!content) return;
+    if ((!content && !imageFile) || submitRequest.current || loadingComments || isCommentsDisabled) return;
     if (!user) {
       onRequireAuth?.();
       return;
     }
 
+    const request = Symbol();
+    submitRequest.current = request;
+    setSending(true);
     const parentId = replyingTo?.parentId || null;
-    const lowerContent = content.toLowerCase();
-    const activeMentionedUsers = Object.values(mentionedMap).filter((u) =>
-      lowerContent.includes(`@${u.name.toLowerCase()}`)
-    );
-    const mentionedUserIds = activeMentionedUsers.map((u) => u.id);
-    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-
-    // Immediately clear input and reset reply state so field doesn't freeze or spin
-    setCommentInput("");
-    setMentionedMap({});
-    setReplyingTo(null);
-
-    // Create optimistic comment
-    const optimisticComment = {
-      id: tempId,
-      postId: post.id,
-      userId: user.id,
-      parentId,
-      content,
-      mentionedUserIds,
-      mentionedUsers: activeMentionedUsers,
-      likeCount: 0,
-      hasLiked: false,
-      isPosting: true,
-      createdAt: new Date().toISOString(),
-      user: {
-        id: user.id,
-        name: user.name || "You",
-        image: user.image,
-      },
-      replies: [],
-    };
-
-    if (parentId) {
-      // Append optimistic reply
-      setComments((prev) =>
-        prev.map((c) =>
-          c.id === parentId
-            ? {
-                ...c,
-                replies: [...(c.replies || []), optimisticComment],
-              }
-            : c,
-        ),
-      );
-      setExpandedReplies((prev) => ({ ...prev, [parentId]: true }));
-    } else {
-      // Append optimistic top-level comment
-      setComments((prev) => [...prev, optimisticComment]);
-    }
+    const mentionedUserIds = Object.values(mentionedMap)
+      .filter((person) => content.toLowerCase().includes(`@${person.name.toLowerCase()}`))
+      .map((person) => person.id);
 
     try {
-      const res = await postsApi.addComment(
-        post.id,
-        content,
-        parentId,
-        session?.session?.token,
-        user,
-        mentionedUserIds,
-      );
-
-      if (res?.data) {
-        const serverComment = res.data;
-        if (parentId) {
-          setComments((prev) =>
-            prev.map((c) =>
-              c.id === parentId
-                ? {
-                    ...c,
-                    replies: (c.replies || []).map((r: any) =>
-                      r.id === tempId ? { ...serverComment, replies: [] } : r,
-                    ),
-                  }
-                : c,
-            ),
-          );
+      let imageUrl: string | undefined;
+      if (imageFile) {
+        if (imageUpload.current?.file === imageFile) {
+          imageUrl = imageUpload.current.url;
         } else {
-          setComments((prev) =>
-            prev.map((c) =>
-              c.id === tempId
-                ? { ...serverComment, replies: serverComment.replies || [] }
-                : c,
-            ),
-          );
+          const uploaded = await postsApi.uploadImage(imageFile, token, "comment-images");
+          imageUrl = uploaded?.data?.url;
+          if (!imageUrl) throw new Error("Could not upload your image.");
+          if (submitRequest.current === request) imageUpload.current = { file: imageFile, url: imageUrl };
         }
-        if (onPostUpdated) onPostUpdated({ comment: serverComment });
       }
-    } catch (err: any) {
-      // Revert optimistic comment if server rejects
-      if (parentId) {
-        setComments((prev) =>
-          prev.map((c) =>
-            c.id === parentId
-              ? {
-                  ...c,
-                  replies: (c.replies || []).filter((r: any) => r.id !== tempId),
-                }
-              : c,
-          ),
-        );
-      } else {
-        setComments((prev) => prev.filter((c) => c.id !== tempId));
-      }
-      setCommentInput(content);
-      if (parentId) {
-        setReplyingTo({ parentId, authorName: user.name || "user" });
-      }
-      notify.error(
-        err.message || "Could not send your comment. Your draft has been restored.",
+      const { data: saved } = await postsApi.addComment(
+        post.id, content, parentId, token, user, mentionedUserIds, imageUrl,
       );
+      if (submitRequest.current === request) {
+        setComments((current) => parentId
+          ? current.map((thread) => thread.id === parentId
+            ? { ...thread, replies: [...(thread.replies || []), saved] }
+            : thread)
+          : [saved, ...current]);
+        setCommentTotal((current) => (current ?? loadedCommentCount) + 1);
+        if (parentId) setExpandedReplies((current) => ({ ...current, [parentId]: true }));
+        setCommentInput("");
+        setMentionedMap({});
+        setReplyingTo(null);
+        setImageFile(null);
+        imageUpload.current = null;
+        requestAnimationFrame(() => commentRef.current?.focus({ preventScroll: true }));
+      }
+      onPostUpdated?.({ commentCount: totalCommentsCount + 1 });
+    } catch (error) {
+      if (submitRequest.current === request) {
+        notify.error(error instanceof Error ? error.message : "Could not send your comment.");
+      }
+    } finally {
+      if (submitRequest.current === request) {
+        submitRequest.current = null;
+        setSending(false);
+      }
     }
   };
 
   // Start Inline Edit
-  const handleStartEdit = (commentId: string, currentText: string) => {
+  const handleStartEdit = (commentId: string, currentText: string, imageUrl?: string) => {
     setEditingCommentId(commentId);
     setEditingText(currentText);
+    setEditingHasImage(Boolean(imageUrl));
   };
 
   // Save Inline Edit (Optimistic update: closes editor & renders new text immediately)
   const handleSaveEdit = async (commentId: string) => {
     const nextText = editingText.trim();
-    if (!nextText) return;
+    if (!nextText && !editingHasImage) return;
 
     // 1. Immediately exit edit mode & reset input
     setEditingCommentId(null);
@@ -584,7 +567,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
     try {
       const res = await postsApi.updateComment(commentId, nextText);
       const updated = res.data;
-      if (updated?.content) {
+      if (updated) {
         setComments((prev) =>
           prev.map((c) => {
             if (c.id === commentId) {
@@ -642,11 +625,15 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
     } else {
       setComments((prev) => prev.filter((c) => c.id !== toDelete.id));
     }
-    if (onPostUpdated) onPostUpdated();
 
     // 4. API runs in background
     try {
       await postsApi.deleteComment(toDelete.id);
+      const removedCount = toDelete.parentId
+        ? 1
+        : 1 + (prevComments.find((comment) => comment.id === toDelete.id)?.replies?.length ?? 0);
+      setCommentTotal((current) => Math.max(0, (current ?? loadedCommentCount) - removedCount));
+      onPostUpdated?.({ commentCount: Math.max(0, totalCommentsCount - removedCount) });
     } catch (err: any) {
       // Rollback on failure
       setComments(prevComments);
@@ -655,10 +642,13 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
   };
 
   const isRecipe = post.postType === "RECIPE";
-  const totalCommentsCount = comments.reduce(
+  const loadedCommentCount = comments.reduce(
     (acc, c) => acc + 1 + (c.replies?.length || 0),
     0,
   );
+
+  const totalCommentsCount = commentTotal ?? loadedCommentCount;
+  const canSend = Boolean(commentInput.trim() || imageFile) && !sending && !loadingComments;
 
   return (
     <Modal
@@ -670,7 +660,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
       <div className="flex flex-col">
         {/* Post Content */}
         <div className="p-4 sm:p-5 border-b border-gray-100 dark:border-gray-800 space-y-4">
-          <PostIdentity post={post} />
+          <PostIdentity post={post} showGroupIdentity={showGroupIdentity} />
 
           {/* Recipe Title & Badges */}
           {isRecipe && post.title && (
@@ -768,58 +758,22 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
             );
           })()}
 
-          {/* Engagement Count line */}
           {isRecipe && <RecipeExperience key={post.id} recipe={post} />}
-          <div className="flex items-center justify-between text-xs sm:text-sm text-gray-500 dark:text-gray-400 pt-1">
-            <span className="flex items-center gap-1.5 font-semibold">
-              <Heart size={15} className="text-rose-500 fill-rose-500" />
-              <span>{likeCount}</span>
-            </span>
-            <span className="font-medium">
-              {isCommentsDisabled && totalCommentsCount === 0
-                ? "Commenting is off"
-                : `${totalCommentsCount} comments`}
-            </span>
-          </div>
-
-          {/* Action Buttons Row */}
-          <div
-            className={`grid ${
-              isCommentsDisabled ? "grid-cols-2" : "grid-cols-3"
-            } gap-1 pt-2 border-t border-gray-100 dark:border-gray-800 text-sm font-bold text-gray-600 dark:text-gray-300`}
-          >
-            <LikeButton liked={hasLiked} onClick={handleLike} />
-
-            {!isCommentsDisabled && (
-              <button
-                type="button"
-                onClick={() => commentRef.current?.focus()}
-                className="py-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-[#3a3b3c] flex items-center justify-center gap-2 transition cursor-pointer"
-              >
-                <CommentIcon size={19} />
-                <span>Comment</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              disabled={!canSharePost(post)}
-              title={
-                canSharePost(post)
-                  ? "Share post"
-                  : "Sharing is unavailable for this audience"
-              }
-              onClick={() => setIsShareModalOpen(true)}
-              className="py-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-[#3a3b3c] flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <ShareIcon size={19} />
-              <span>Share</span>
-            </button>
-          </div>
+          <PostActionBar
+            post={post}
+            commentCount={totalCommentsCount}
+            commentDisabled={isCommentsDisabled}
+            onComment={() => {
+              if (commentRef.current) commentRef.current.focus();
+              else commentsSectionRef.current?.scrollIntoView({ block: "nearest" });
+            }}
+            onShare={() => setIsShareModalOpen(true)}
+            onRequireAuth={onRequireAuth}
+          />
         </div>
 
         {/* Comments Section */}
-        <div className="p-4 sm:p-5 space-y-4 bg-gray-50/50 dark:bg-[#1e1f20]/50 flex-1">
+        <div ref={commentsSectionRef} className="p-4 sm:p-5 space-y-4 bg-gray-50/50 dark:bg-[#1e1f20]/50 flex-1">
           <div className="flex items-center justify-between">
             <h5 className="font-black text-sm uppercase tracking-wider text-gray-500">
               Comments ({totalCommentsCount})
@@ -832,17 +786,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
           </div>
 
           {loadingComments && !comments.length ? (
-            <div className="space-y-3">
-              {[1, 2].map((i) => (
-                <div key={i} className="flex gap-2.5 animate-pulse">
-                  <div className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 shrink-0" />
-                  <div className="flex-1 space-y-1.5">
-                    <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-24" />
-                    <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-3/4" />
-                  </div>
-                </div>
-              ))}
-            </div>
+            <SkeletonRows label="Loading comments" count={2} />
           ) : comments.length > 0 ? (
             <div className="space-y-4 max-h-80 overflow-y-auto no-scrollbar pr-1">
               {comments.map((comment) => {
@@ -908,7 +852,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleSaveEdit(comment.id)}
-                                disabled={!editingText.trim()}
+                                disabled={!editingText.trim() && !editingHasImage}
                                 className="px-3 py-1 rounded-lg bg-[#e02f21] text-white hover:bg-[#c22417] font-semibold disabled:opacity-50 flex items-center gap-1 cursor-pointer"
                               >
                                 Save
@@ -924,9 +868,12 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                               >
                                 {authorName}
                               </Link>
-                              <div className="text-xs sm:text-sm text-gray-800 dark:text-gray-200 mt-0.5 leading-relaxed break-words">
-                                {renderCommentContent(comment.content, comment.mentionedUsers)}
-                              </div>
+                              {comment.content && (
+                                <div className="mt-0.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-800 dark:text-gray-200">
+                                  {renderCommentContent(comment.content, comment.mentionedUsers)}
+                                </div>
+                              )}
+                              {comment.imageUrl && <CommentImage src={comment.imageUrl} />}
                             </div>
 
                             {/* Action Row & Like Count Badge */}
@@ -964,7 +911,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      handleStartEdit(comment.id, comment.content)
+                                      handleStartEdit(comment.id, comment.content, comment.imageUrl)
                                     }
                                     className="hover:underline cursor-pointer text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
                                   >
@@ -1089,7 +1036,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                                       <button
                                         type="button"
                                         onClick={() => handleSaveEdit(reply.id)}
-                                        disabled={!editingText.trim()}
+                                        disabled={!editingText.trim() && !editingHasImage}
                                         className="px-3 py-0.5 rounded-lg bg-[#e02f21] text-white hover:bg-[#c22417] font-semibold disabled:opacity-50 flex items-center gap-1 cursor-pointer"
                                       >
                                         Save
@@ -1105,9 +1052,12 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                                       >
                                         {replyAuthorName}
                                       </Link>
-                                      <div className="text-xs sm:text-sm text-gray-800 dark:text-gray-200 mt-0.5 leading-relaxed break-words">
-                                        {renderCommentContent(reply.content, reply.mentionedUsers)}
-                                      </div>
+                                      {reply.content && (
+                                        <div className="mt-0.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-800 dark:text-gray-200">
+                                          {renderCommentContent(reply.content, reply.mentionedUsers)}
+                                        </div>
+                                      )}
+                                      {reply.imageUrl && <CommentImage src={reply.imageUrl} />}
                                     </div>
 
                                     {reply.isPosting ? (
@@ -1154,6 +1104,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                                               handleStartEdit(
                                                 reply.id,
                                                 reply.content,
+                                                reply.imageUrl,
                                               )
                                             }
                                             className="hover:underline cursor-pointer text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
@@ -1216,14 +1167,14 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
               No comments yet. Start the conversation!
             </p>
           )}
-          {(commentCursor || commentsError) && (
+          {loadingComments && comments.length > 0 && <SkeletonRows label="Loading older comments" count={2} />}
+          {!loadingComments && (commentCursor || commentsError) && (
             <button
               type="button"
-              disabled={loadingComments}
               onClick={() => void loadOlderComments()}
               className="text-sm font-semibold text-[#e02f21] hover:underline disabled:opacity-60"
             >
-              {loadingComments ? "Loading comments…" : commentsError ? "Couldn’t load comments. Try again" : "View older comments"}
+              {commentsError ? "Couldn’t load comments. Try again" : "View older comments"}
             </button>
           )}
 
@@ -1245,6 +1196,8 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                   </span>
                   <button
                     type="button"
+                    disabled={sending}
+                    aria-label="Cancel reply"
                     onClick={() => {
                       setReplyingTo(null);
                       setCommentInput("");
@@ -1256,39 +1209,70 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
                 </div>
               )}
 
-              <form
-                onSubmit={handleAddComment}
-                className="flex items-center gap-3 pt-1"
-              >
-                <Avatar src={user?.image} alt={user?.name} size="sm" />
-                <div className="flex-1 relative flex items-center">
+              <form onSubmit={handleAddComment} className="flex items-start gap-2.5 pt-1">
+                <Avatar src={user?.image} alt={user?.name} size="sm" className="mt-1.5" />
+                <div className="min-w-0 flex-1 rounded-2xl border border-gray-200 bg-white px-2.5 py-1.5 dark:border-gray-700 dark:bg-[#242526]">
                   <CommentMentionInput
                     inputRef={commentRef}
                     value={commentInput}
                     onChange={setCommentInput}
+                    onSubmit={() => commentRef.current?.form?.requestSubmit()}
+                    rows={1}
+                    inputClassName="field-sizing-content min-h-9 max-h-28 w-full resize-none bg-transparent py-1.5 text-base outline-none placeholder:text-gray-500 dark:placeholder:text-gray-400"
+                    disabled={sending}
                     candidates={mentionCandidates}
                     currentUserId={user?.id}
                     onSelectMention={(person) =>
                       setMentionedMap((prev) => ({ ...prev, [person.id]: person }))
                     }
-                    placeholder={
-                      replyingTo
-                        ? `Reply to @${replyingTo.authorName}... (type @ to mention)`
-                        : "Write a comment... (type @ to mention)"
-                    }
+                    label={replyingTo ? "Write a reply" : "Write a comment"}
+                    placeholder={replyingTo ? `Reply to ${replyingTo.authorName}…` : "Write a comment…"}
                   />
-                  <button
-                    type="submit"
-                    disabled={!commentInput.trim()}
-                    aria-label="Send comment"
-                    className={`absolute right-1.5 z-10 w-8 h-8 rounded-full flex items-center justify-center transition-all cursor-pointer ${
-                      commentInput.trim()
-                        ? "bg-[#e02f21] text-white hover:bg-[#c22417] shadow-xs active:scale-95 opacity-100"
-                        : "opacity-0 pointer-events-none"
-                    }`}
-                  >
-                    <SendHorizontal size={15} className="translate-x-0.5" />
-                  </button>
+                  {imagePreview && (
+                    <div className="relative my-1.5 inline-block max-w-full">
+                      <img src={imagePreview} alt="Comment image preview" className="block max-h-28 max-w-full rounded-lg object-contain" />
+                      <button
+                        type="button"
+                        aria-label="Remove attached image"
+                        disabled={sending}
+                        onClick={() => {
+                          setImageFile(null);
+                          imageUpload.current = null;
+                        }}
+                        className="absolute right-1 top-1 grid size-7 place-items-center rounded-full bg-gray-900/75 text-white hover:bg-gray-900"
+                      ><X size={15} aria-hidden="true" /></button>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-1">
+                    <EmojiPicker inputRef={commentRef} value={commentInput} onChange={setCommentInput} disabled={sending} />
+                    <input
+                      ref={imageInputRef}
+                      type="file"
+                      aria-label="Comment image"
+                      accept={commentImageTypes.join(",")}
+                      className="hidden"
+                      onChange={(event) => {
+                        handleSelectImage(event.target.files?.[0]);
+                        event.target.value = "";
+                      }}
+                    />
+                    <button
+                      type="button"
+                      aria-label="Attach image"
+                      title="Attach image"
+                      disabled={sending}
+                      onClick={() => user ? imageInputRef.current?.click() : onRequireAuth?.()}
+                      className="grid size-9 place-items-center rounded-lg text-gray-600 hover:bg-gray-100 disabled:opacity-50 dark:text-gray-300 dark:hover:bg-[#3a3b3c]"
+                    ><ImagePlus size={19} aria-hidden="true" /></button>
+                    <button
+                      type="submit"
+                      disabled={!canSend}
+                      aria-label={sending ? "Sending comment" : replyingTo ? "Send reply" : "Send comment"}
+                      className="ml-auto grid size-9 place-items-center rounded-lg text-[#e02f21] hover:bg-red-50 disabled:text-gray-400 dark:hover:bg-red-950/30"
+                    >
+                      {sending ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <SendHorizontal size={18} aria-hidden="true" />}
+                    </button>
+                  </div>
                 </div>
               </form>
             </div>

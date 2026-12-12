@@ -1,3 +1,4 @@
+import { SkeletonRows } from "../../components/ui/Skeleton";
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useSession } from '../../lib/auth-client';
@@ -21,7 +22,6 @@ import {
   Video,
   Search,
   Check,
-  Loader2,
   UserPlus,
 } from 'lucide-react';
 
@@ -372,12 +372,6 @@ const CreateGroupPage: React.FC = () => {
               >
                 <div className="px-3.5 py-2 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between text-xs font-semibold text-gray-500">
                   <span>Your Friends</span>
-                  {isFetchingFriends && (
-                    <span className="inline-flex items-center gap-1 text-[#e02f21]">
-                      <Loader2 size={12} className="animate-spin" />
-                      <span>Searching...</span>
-                    </span>
-                  )}
                 </div>
 
                 <div className="max-h-60 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-800/70">
@@ -385,11 +379,8 @@ const CreateGroupPage: React.FC = () => {
                     <div className="py-6 px-4 text-center text-sm text-gray-500">
                       Please sign in to see your friends list.
                     </div>
-                  ) : isLoadingFriends && displayedFriends.length === 0 ? (
-                    <div className="py-8 flex flex-col items-center justify-center gap-2 text-sm text-gray-400">
-                      <Loader2 size={20} className="animate-spin text-[#e02f21]" />
-                      <span>Loading friends...</span>
-                    </div>
+                  ) : displayedFriends.length === 0 && (isLoadingFriends || isFetchingFriends || friendInput.trim() !== debouncedFriendSearch) ? (
+                    <SkeletonRows label={friendInput.trim() ? "Searching friends" : "Loading friends"} action />
                   ) : displayedFriends.length > 0 ? (
                     displayedFriends.map((friend) => {
                       const isSelected = invitedIds.has(friend.id);

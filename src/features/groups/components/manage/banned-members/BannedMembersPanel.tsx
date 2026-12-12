@@ -1,3 +1,4 @@
+import { SkeletonRows } from "../../../../../components/ui/Skeleton";
 import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -72,7 +73,7 @@ export default function BannedMembersPanel({ group, token, onUpdated }: BannedMe
         <p className="text-sm text-gray-500 dark:text-gray-400">Unarchive this group to lift bans.</p>
       )}
       {query.isPending || search.trim() !== memberSearch ? (
-        <p role="status" className="text-sm text-gray-500 dark:text-gray-400">Loading banned members…</p>
+        <SkeletonRows label="Loading banned members" action />
       ) : query.isError && !rows.length ? (
         <div className="flex items-center gap-3">
           <p role="status" className="text-sm">Could not load banned members.</p>
@@ -107,8 +108,9 @@ export default function BannedMembersPanel({ group, token, onUpdated }: BannedMe
               </li>
             ))}
           </ul>
-          {query.hasNextPage && (
-            <Button variant="secondary" size="sm" loading={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+          {query.isFetchingNextPage && <SkeletonRows label="Loading more banned members" count={1} action />}
+          {query.hasNextPage && !query.isFetchingNextPage && (
+            <Button variant="secondary" size="sm" onClick={() => void query.fetchNextPage()}>
               {query.isFetchNextPageError ? "Retry loading more" : "Show more"}
             </Button>
           )}

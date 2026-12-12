@@ -20,7 +20,7 @@ import SocialHeader from "../../widgets/navbar/SocialHeader";
 import PostCard from "../../features/posts/components/PostCard";
 import PostDetailsModal from "../../features/posts/components/PostDetailsModal";
 import SharePostModal from "../../features/posts/components/SharePostModal";
-import { PostSkeleton } from "../../components/ui/Skeleton";
+import { PostSkeleton, SkeletonRows } from "../../components/ui/Skeleton";
 import ResponsiveTabs from "../../components/ui/ResponsiveTabs";
 import {
   type UserSearchResult,
@@ -54,7 +54,7 @@ export const SearchResultsPage: React.FC = () => {
   const [taggedLocation, setTaggedLocation] = useState("");
 
   // TanStack Query for 10-minute caching (instant back-navigation)
-  const { data: searchData, isLoading: isSearchLoading } = useSearchAllQuery(
+  const { data: searchData, isLoading: isSearchLoading, isError: searchError, refetch: refetchSearch } = useSearchAllQuery(
     query,
     {
       recentPosts,
@@ -373,18 +373,17 @@ export const SearchResultsPage: React.FC = () => {
 
             {loading ? (
               <div className="space-y-4">
-                <div className="bg-white dark:bg-[#242526] rounded-2xl p-4 border border-gray-100 dark:border-gray-800 animate-pulse space-y-3">
-                  <div className="h-5 bg-gray-200 dark:bg-gray-700 rounded w-28" />
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-full bg-gray-200 dark:bg-gray-700" />
-                    <div className="space-y-1.5 flex-1">
-                      <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-40" />
-                      <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-24" />
-                    </div>
-                  </div>
+                <div className="rounded-2xl border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-[#242526]">
+                  <SkeletonRows label="Loading search results" thumbnail={activeTab === "groups"} action />
                 </div>
-                <PostSkeleton />
-                <PostSkeleton />
+                {activeTab === "all" && <PostSkeleton compact />}
+              </div>
+            ) : searchError && !searchData ? (
+              <div className="rounded-2xl border border-gray-100 bg-white p-6 text-center dark:border-gray-800 dark:bg-[#242526]">
+                <p role="alert" className="text-sm">Couldn’t load search results.</p>
+                <button type="button" onClick={() => void refetchSearch()} className="mt-2 text-sm font-semibold text-[#e02f21] hover:underline">
+                  Retry
+                </button>
               </div>
             ) : !hasAnyResults ? (
               /* Empty Results State */

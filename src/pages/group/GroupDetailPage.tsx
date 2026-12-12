@@ -8,6 +8,7 @@ import GroupInviteBanner from '../../features/groups/components/GroupInviteBanne
 import GroupJoinRulesModal from '../../features/groups/components/GroupJoinRulesModal';
 import type { GroupInvitePreview, GroupRulesAcceptance } from '../../features/groups/types/group.types';
 import GroupAboutCard from '../../features/groups/components/GroupAboutCard';
+import GroupFeaturedPosts from '../../features/groups/components/GroupFeaturedPosts';
 import { useSocial } from '../../features/community/model/useSocial';
 import { resolveGroup } from '../../features/community/model/community-domain';
 import GroupMembersTab from '../../features/groups/components/GroupMembersTab';
@@ -29,7 +30,8 @@ import { uniquePreservingOrder } from "../../features/posts/model/post-policy";
 import PostCard from '../../features/posts/components/PostCard';
 import CreatePostModal from '../../features/posts/components/CreatePostModal';
 import PostDetailsModal from '../../features/posts/components/PostDetailsModal';
-import { GroupHeaderSkeleton, PostSkeleton } from '../../components/ui/Skeleton';
+import { GroupHeaderSkeleton, PostSkeleton, ProfileIntroSkeleton, SkeletonGroup, SkeletonLine } from '../../components/ui/Skeleton';
+import GroupRouteSkeleton from '../../features/groups/components/GroupRouteSkeleton';
 import groupsApi from '../../features/groups/api/groups.api';
 import {
   useGroupDetailQuery,
@@ -147,6 +149,10 @@ const GroupDetailPage = () => {
 
   const inPostTabs = activeTab === 'DISCUSSION' || activeTab === 'FEATURED';
   const featured = activeTab === 'FEATURED';
+  const canLoadPosts = !isPendingPostsRoute && !baseGroup?.isBannedFromGroup &&
+    (manageSection === 'HOME' || manageSection === 'MOBILE_HUB');
+  const showFeaturedPreview = canLoadPosts && activeTab === 'DISCUSSION' && !search.trim() &&
+    (group?.privacy === 'PUBLIC' || Boolean(group?.isMember));
   const {
     data: postData, isLoading: loadingPosts, isFetching: fetchingPosts, isError: postError,
     fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError, refetch: refetchPosts,
@@ -155,8 +161,14 @@ const GroupDetailPage = () => {
     { featured, search: inPostTabs ? postSearch : '', sort: inPostTabs && !featured ? sort : 'NEWEST' },
     session?.session?.token,
     user?.id,
-    !isPendingPostsRoute && !baseGroup?.isBannedFromGroup && (manageSection === 'HOME' || manageSection === 'MOBILE_HUB') &&
-      (inPostTabs || (activeTab === 'COMMUNITY' && isDemoMode())),
+    canLoadPosts && (inPostTabs || (activeTab === 'COMMUNITY' && isDemoMode())),
+  );
+  const { data: featuredData, isFetching: fetchingFeatured, isError: featuredError, refetch: refetchFeatured } = useGroupPostsQuery(
+    baseGroup?.id,
+    { featured: true, search: '', sort: 'NEWEST' },
+    session?.session?.token,
+    user?.id,
+    showFeaturedPreview,
   );
   const posts = uniquePreservingOrder(postData?.pages.flatMap((page) => page.posts) ?? []);
   const canAutoPage = inPostTabs && hasNextPage && !fetchingPosts && !postError && (manageSection === 'HOME' || manageSection === 'MOBILE_HUB');
@@ -327,18 +339,22 @@ const GroupDetailPage = () => {
       <div className="min-h-screen bg-[#f0f2f5] dark:bg-[#18191a] text-gray-900 dark:text-gray-100 transition-colors">
         <SocialHeader />
         <main className="pt-[100px] md:pt-14 w-full">
-          <GroupHeaderSkeleton />
-          <div className="max-w-[1250px] mx-auto px-4 sm:px-8 py-6 sm:py-8">
-            <div className="flex flex-col lg:flex-row gap-6 items-start">
-              <div className="flex-1 w-full space-y-4">
-                <PostSkeleton />
-                <PostSkeleton />
+          {isManageRoute || isPendingPostsRoute ? (
+            <GroupRouteSkeleton section={isManageRoute ? manageSection : undefined} />
+          ) : (
+            <SkeletonGroup label="Loading group">
+              <GroupHeaderSkeleton />
+              <div className="mx-auto flex max-w-[1250px] flex-col items-start gap-6 px-4 py-6 sm:px-8 sm:py-8 lg:flex-row">
+                <div className="w-full flex-1 space-y-4">
+                  <PostSkeleton />
+                  <PostSkeleton compact />
+                </div>
+                <div className="w-full shrink-0 lg:w-[360px]">
+                  <ProfileIntroSkeleton />
+                </div>
               </div>
-              <div className="w-full lg:w-[360px] shrink-0">
-                <div className="h-64 bg-white dark:bg-[#242526] rounded-2xl animate-pulse" />
-              </div>
-            </div>
-          </div>
+            </SkeletonGroup>
+          )}
         </main>
       </div>
     );
@@ -414,6 +430,7 @@ const GroupDetailPage = () => {
     : 0;
   const groupPosts = group.isBannedFromGroup ? [] : posts;
   const visiblePosts = featured ? groupPosts.filter((post) => post.groupFeaturedAt) : groupPosts;
+  const featuredPreview = featuredData?.pages[0]?.posts.filter((post) => post.groupFeaturedAt) ?? [];
 
   const recentMedia = [...new Set<string>(groupPosts.map((post) => post.image).filter(Boolean))];
 
@@ -576,6 +593,18 @@ const GroupDetailPage = () => {
                       {/* Upload Progress Feed Card (Background upload tracker) */}
                       <UploadProgressFeedCard />
 
+                      {showFeaturedPreview && (
+                        <GroupFeaturedPosts
+                          key={group.id}
+                          posts={featuredPreview}
+                          loading={fetchingFeatured && !featuredData}
+                          onRetry={featuredError ? () => void refetchFeatured() : undefined}
+                          onViewAll={() => setActiveTab('FEATURED')}
+                          onOpenPost={setSelectedPostForComments}
+                          onRequireAuth={requireAuth}
+                        />
+                      )}
+
                       {!featured && (
                         <div className="flex items-center justify-end px-1 text-sm font-semibold text-gray-500 dark:text-gray-400">
                           <select aria-label="Sort group posts" value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} className="rounded-lg bg-transparent py-2 pr-2">
@@ -589,10 +618,10 @@ const GroupDetailPage = () => {
                       {postError && !visiblePosts.length && !isFetchNextPageError ? (
                         <button type="button" className="text-sm font-semibold text-red-600 hover:underline" onClick={() => void refetchPosts()}>Could not load posts. Retry</button>
                       ) : (loadingPosts || search.trim() !== postSearch) && visiblePosts.length === 0 ? (
-                        <div className="space-y-4">
+                        <SkeletonGroup label="Loading group posts" className="space-y-4">
                           <PostSkeleton />
-                          <PostSkeleton />
-                        </div>
+                          <PostSkeleton compact />
+                        </SkeletonGroup>
                       ) : visiblePosts.length > 0 ? (
                         visiblePosts.map((post) => (
                           <PostCard
@@ -621,7 +650,7 @@ const GroupDetailPage = () => {
                           <p className="text-sm sm:text-base text-gray-500 dark:text-gray-400 leading-relaxed">{search ? 'Try a different recipe name or keyword.' : activeTab === 'FEATURED' ? 'Pinned recipes and community announcements will appear here.' : 'No posts in this group yet. Be the first to share a recipe or kitchen story.'}</p>
                         </div>
                       )}
-                        {isFetchingNextPage && <p role="status" className="py-2 text-center text-sm text-gray-500">Loading more posts…</p>}
+                        {isFetchingNextPage && <SkeletonGroup label="Loading more group posts"><PostSkeleton compact /></SkeletonGroup>}
                       {isFetchNextPageError && (
                         <button type="button" className="text-sm font-semibold text-red-600 hover:underline" onClick={() => void fetchNextPage()}>
                           Could not load more posts. Retry
@@ -646,7 +675,12 @@ const GroupDetailPage = () => {
                           </button>}
                         </div>
 
-                        {recentMedia.length > 0 ? <div className="grid grid-cols-2 gap-2 rounded-xl overflow-hidden">
+                        {loadingPosts && recentMedia.length === 0 ? (
+                          <SkeletonGroup label="Loading group media" className="grid grid-cols-2 gap-2">
+                            <SkeletonLine className="h-28 w-full rounded-lg" />
+                            <SkeletonLine className="h-28 w-full rounded-lg" />
+                          </SkeletonGroup>
+                        ) : recentMedia.length > 0 ? <div className="grid grid-cols-2 gap-2 rounded-xl overflow-hidden">
                           {recentMedia.slice(0, 4).map((img, idx) => (
                             <button type="button" key={idx} onClick={() => setMediaIndex(idx)} aria-label={`Open group photo ${idx + 1}`} className="h-28 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800">
                               <img
@@ -732,9 +766,14 @@ const GroupDetailPage = () => {
         <PostDetailsModal
           isOpen={Boolean(selectedPostForComments)}
           post={selectedPostForComments}
+          showGroupIdentity={false}
           onClose={() => setSelectedPostForComments(null)}
           onPostUpdated={(updated) => {
-            if (updated) updatePostInGroup(group.id, updated);
+            if (updated) {
+              const counts = { id: selectedPostForComments.id, commentCount: updated.commentCount };
+              updatePostInGroup(group.id, counts);
+              updatePostInFeed(counts);
+            }
             invalidateGroupPosts(group.id);
           }}
           onRequireAuth={requireAuth}

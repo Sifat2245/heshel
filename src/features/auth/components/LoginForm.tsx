@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { Link, useNavigate, useLocation } from "react-router";
+import React, { useState } from "react";
+import { Link, useNavigate } from "react-router";
 import { useAuth } from "../../../context/AuthContext";
 import Button from "../../../components/ui/Button";
 import DemoAccountsBar from "./DemoAccountsBar";
@@ -7,23 +7,14 @@ import { useToast } from "../../../context/ToastContext";
 import { signIn } from "../../../lib/auth-client";
 import { Fingerprint } from "lucide-react";
 
-const LoginForm = () => {
+const LoginForm = ({ destination }: { destination: string }) => {
   const navigate = useNavigate();
-  const location = useLocation();
   const { notify } = useToast();
-  const { loginUser, user, refetchUser } = useAuth();
+  const { loginUser, refetchUser } = useAuth();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
-
-  useEffect(() => {
-    if (user) {
-      const from = (location.state as any)?.from?.pathname;
-      const target = from && from !== "/login" && from !== "/register" ? from : "/";
-      navigate(target, { replace: true });
-    }
-  }, [user, navigate, location]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,9 +53,7 @@ const LoginForm = () => {
         });
       }
 
-      const from = (location.state as any)?.from?.pathname;
-      const target = from && from !== "/login" && from !== "/register" ? from : "/";
-      navigate(target, { replace: true });
+      navigate(destination, { replace: true });
     } catch (err: any) {
       notify.error(err.message || "Invalid email or password.", "Login Failed");
     } finally {
@@ -81,9 +70,7 @@ const LoginForm = () => {
         throw new Error(res.error.message || 'Passkey authentication failed.');
       }
       if (refetchUser) await refetchUser();
-      const from = (location.state as any)?.from?.pathname;
-      const target = from && from !== '/login' && from !== '/register' ? from : '/';
-      navigate(target, { replace: true });
+      navigate(destination, { replace: true });
     } catch (err: any) {
       notify.error(err.message || 'Passkey authentication could not be completed.');
     } finally {

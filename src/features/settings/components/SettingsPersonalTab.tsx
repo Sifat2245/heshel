@@ -42,7 +42,7 @@ const SettingsPersonalTab: React.FC<SettingsPersonalTabProps> = ({ user, onUserU
   );
   const [bio, setBio] = useState(effectiveUser?.bio || effectiveUser?.profile?.bio || '');
   const [saving, setSaving] = useState(false);
-  const loadingData = isQueryLoading && !cachedProfile && !effectiveUser;
+  const loadingData = isQueryLoading && !cachedProfile;
 
   useEffect(() => {
     const data = cachedProfile || effectiveUser;
@@ -305,6 +305,7 @@ const SettingsPersonalTab: React.FC<SettingsPersonalTabProps> = ({ user, onUserU
           <Button
             type="submit"
             loading={saving}
+            disabled={loadingData}
             className="w-full sm:w-auto px-6 py-2.5 text-sm font-bold bg-[#e02f21] hover:bg-[#c22417] text-white rounded-xl shadow-xs justify-center"
           >
             Save Changes

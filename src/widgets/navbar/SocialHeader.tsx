@@ -54,6 +54,7 @@ const SocialHeader: React.FC<SocialHeaderProps> = ({
 }) => {
   const { data: session } = useSession();
   const { logoutUser, user: authUser } = useAuth();
+  const user = session?.user || authUser;
   const { language, toggleLanguage } = useLanguage();
   const { darkMode, setDarkMode } = useDarkMode();
   const navigate = useNavigate();
@@ -64,6 +65,7 @@ const SocialHeader: React.FC<SocialHeaderProps> = ({
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const [recentSearches, setRecentSearches] = useState<RecentSearchItem[]>([]);
+  const [loadingRecentSearches, setLoadingRecentSearches] = useState(Boolean(user));
   const [suggestions, setSuggestions] = useState<{
     users: UserSearchResult[];
     groups: GroupSearchResult[];
@@ -75,6 +77,7 @@ const SocialHeader: React.FC<SocialHeaderProps> = ({
   const [globalMenuOpen, setGlobalMenuOpen] = useState(false);
   const {
     notifications,
+    loading: loadingNotifications,
     unreadCount,
     markRead,
     markAllRead,
@@ -109,8 +112,6 @@ const SocialHeader: React.FC<SocialHeaderProps> = ({
   const mobileSearchRef = useRef<HTMLDivElement>(null);
   const notifContainerRef = useRef<HTMLDivElement>(null);
   const messengerContainerRef = useRef<HTMLDivElement>(null);
-  const user = session?.user || authUser;
-
   const handleMarkAllRead = () => {
     markAllRead();
   };
@@ -125,14 +126,17 @@ const SocialHeader: React.FC<SocialHeaderProps> = ({
 
   // Load recent searches from backend DB
   const loadRecentSearches = useCallback(async () => {
-    if (!user) return;
+    if (!user?.id) return;
+    setLoadingRecentSearches(true);
     try {
       const items = await searchApi.getRecentSearches(10);
       setRecentSearches(items);
     } catch (err) {
       console.warn("Failed to load recent searches:", err);
+    } finally {
+      setLoadingRecentSearches(false);
     }
-  }, [user]);
+  }, [user?.id]);
 
   useEffect(() => {
     loadRecentSearches();
@@ -147,19 +151,24 @@ const SocialHeader: React.FC<SocialHeaderProps> = ({
       return;
     }
 
+    let cancelled = false;
     setLoadingSuggestions(true);
     const timer = setTimeout(async () => {
       try {
         const res = await searchApi.getSearchSuggestions(q);
-        setSuggestions(res);
+        if (!cancelled) setSuggestions(res);
       } catch (err) {
+        if (!cancelled) setSuggestions({ users: [], groups: [] });
         console.warn("Failed to fetch search suggestions:", err);
       } finally {
-        setLoadingSuggestions(false);
+        if (!cancelled) setLoadingSuggestions(false);
       }
     }, 200);
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [search]);
 
   // Close search popover & notification popover on outside click
@@ -353,6 +362,7 @@ const SocialHeader: React.FC<SocialHeaderProps> = ({
                     onSelectUser={handleSelectUser}
                     onSelectGroup={handleSelectGroup}
                     recentSearches={recentSearches}
+                    loadingRecentSearches={loadingRecentSearches}
                     onRemoveRecent={handleRemoveRecent}
                     onClearAllRecent={handleClearAllRecent}
                     suggestions={suggestions}
@@ -483,6 +493,7 @@ const SocialHeader: React.FC<SocialHeaderProps> = ({
                 {isNotifOpen && (
                   <NotificationDropdown
                     notifications={notifications}
+                    loading={loadingNotifications}
                     onClose={() => setIsNotifOpen(false)}
                     onMarkAllRead={handleMarkAllRead}
                     onMarkRead={handleMarkRead}
@@ -698,6 +709,7 @@ const SocialHeader: React.FC<SocialHeaderProps> = ({
                     onSelectUser={handleSelectUser}
                     onSelectGroup={handleSelectGroup}
                     recentSearches={recentSearches}
+                    loadingRecentSearches={loadingRecentSearches}
                     onRemoveRecent={handleRemoveRecent}
                     onClearAllRecent={handleClearAllRecent}
                     suggestions={suggestions}

@@ -15,8 +15,10 @@ export type GroupReportAction = "RESOLVE" | "DISMISS" | "REMOVE_POST";
 export interface GroupPostReportsPage {
   nodes: {
     id: string;
-    reason: string;
     createdAt: string;
+    reportCount: number;
+    reasons: { text: string; count: number }[];
+    author: { id: string; name: string; memberId: string | null } | null;
     post: { id: string; title: string | null; caption: string | null; authorName: string } | null;
   }[];
   endCursor: string | null;
@@ -177,6 +179,14 @@ export interface Group {
   lastActive?: string;
   createdAt: string;
 }
+
+export type GroupPreview = Pick<Group,
+  "id" | "slug" | "name" | "avatar" | "coverImage" | "privacy" | "discoverability" |
+  "status" | "membersCount" | "isMember" | "myMembershipStatus" | "isBannedFromGroup"
+> & {
+  myPendingInvite?: { id: string } | null;
+  members?: { user?: { id: string; name: string; image?: string | null } | null }[] | null;
+};
 
 export interface CreateGroupPayload {
   name: string;

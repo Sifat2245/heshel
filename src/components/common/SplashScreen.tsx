@@ -1,42 +1,23 @@
-import React, { useEffect, useState } from "react";
 import logo from "../../assets/logo.png";
 
-interface SplashScreenProps {
-  onFinish?: () => void;
-  duration?: number;
+export function SessionCheckRetry({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="space-y-3 text-center">
+      <p role="alert" className="text-sm text-gray-700 dark:text-gray-300">Couldn’t check your session.</p>
+      <button type="button" onClick={onRetry} className="rounded-xl bg-[#e02f21] px-4 py-2 text-sm font-bold text-white hover:bg-[#c92518]">
+        Try again
+      </button>
+    </div>
+  );
 }
 
-export const SplashScreen: React.FC<SplashScreenProps> = ({
-  onFinish,
-  duration = 900,
-}) => {
-  const [fading, setFading] = useState(false);
-  const [visible, setVisible] = useState(true);
-
-  useEffect(() => {
-    const fadeTimer = setTimeout(() => {
-      setFading(true);
-    }, Math.max(duration - 350, 400));
-
-    const finishTimer = setTimeout(() => {
-      setVisible(false);
-      if (onFinish) onFinish();
-    }, duration);
-
-    return () => {
-      clearTimeout(fadeTimer);
-      clearTimeout(finishTimer);
-    };
-  }, [duration, onFinish]);
-
-  if (!visible) return null;
-
+export default function SplashScreen({ onRetry }: { onRetry?: () => void }) {
   return (
     <div
       data-app-splash="true"
-      className={`fixed inset-0 z-[9999] flex flex-col items-center justify-between bg-white dark:bg-[#18191a] text-gray-900 dark:text-white transition-opacity duration-350 select-none ${
-        fading ? "opacity-0 pointer-events-none" : "opacity-100"
-      }`}
+      role={onRetry ? undefined : "status"}
+      aria-label={onRetry ? undefined : "Restoring your session"}
+      className="fixed inset-0 z-[9999] flex select-none flex-col items-center justify-between bg-white text-gray-900 dark:bg-[#18191a] dark:text-white"
     >
       <div className="flex-1" />
 
@@ -60,6 +41,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
             Heshel Social
           </p>
         </div>
+        {onRetry && <SessionCheckRetry onRetry={onRetry} />}
       </div>
 
       {/* Bottom Meta/Brand Disclaimer */}
@@ -71,6 +53,4 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       </div>
     </div>
   );
-};
-
-export default SplashScreen;
+}

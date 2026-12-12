@@ -9,10 +9,12 @@ import {
   PostSkeleton,
   GroupCardSkeleton,
   GroupSidebarItemSkeleton,
+  SkeletonGroup,
 } from '../../components/ui/Skeleton';
 import ResponsiveTabs from '../../components/ui/ResponsiveTabs';
 import groupsApi from '../../features/groups/api/groups.api';
 import GroupCard from '../../features/groups/components/GroupCard';
+import GroupHoverLink from '../../features/groups/components/GroupHoverLink';
 import {
   useGroupsListQuery,
   useGroupFeedPostsQuery,
@@ -295,9 +297,9 @@ const GroupsPage: React.FC = () => {
                   {managedGroups.map((group) => {
                     const roleLabel = getManagedRole(group);
                     return (
-                      <Link
+                      <GroupHoverLink
                         key={group.id}
-                        to={`/group/${group.slug}`}
+                        group={group}
                         className="flex items-center gap-3 p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition"
                       >
                         <img
@@ -315,7 +317,7 @@ const GroupsPage: React.FC = () => {
                             <span>{group.status === 'ARCHIVED' ? 'Archived' : group.status === 'PAUSED' ? 'Paused' : `${group.membersCount ?? 0} ${group.membersCount === 1 ? 'member' : 'members'}`}</span>
                           </p>
                         </div>
-                      </Link>
+                      </GroupHoverLink>
                     );
                   })}
                 </div>
@@ -350,9 +352,9 @@ const GroupsPage: React.FC = () => {
               ) : joinedGroupsSidebar.length > 0 ? (
                 <div className="space-y-1">
                   {joinedGroupsSidebar.map((group) => (
-                    <Link
+                    <GroupHoverLink
                       key={group.id}
-                      to={`/group/${group.slug}`}
+                      group={group}
                       className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition"
                     >
                       <img
@@ -368,7 +370,7 @@ const GroupsPage: React.FC = () => {
                           {group.membersCount ?? 0} {group.membersCount === 1 ? 'member' : 'members'}
                         </p>
                       </div>
-                    </Link>
+                    </GroupHoverLink>
                   ))}
                 </div>
               ) : groupsError ? null : (
@@ -412,11 +414,10 @@ const GroupsPage: React.FC = () => {
 
               {/* Feed Stream */}
               {loadingPosts ? (
-                <div className="space-y-4">
+                <SkeletonGroup label="Loading group feed" className="space-y-4">
                   <PostSkeleton />
-                  <PostSkeleton />
-                  <PostSkeleton />
-                </div>
+                  <PostSkeleton compact />
+                </SkeletonGroup>
               ) : groupPosts.length > 0 ? (
                 groupPosts.map((post) => (
                   <PostCard
@@ -533,9 +534,9 @@ const GroupsPage: React.FC = () => {
                 </button>
               )}
               {loadingGroups && groups.length === 0 ? (
-                <div className={groupCardGrid}>
+                <SkeletonGroup label="Loading your groups" className={groupCardGrid}>
                   {[1, 2, 3].map((index) => <GroupCardSkeleton key={index} />)}
-                </div>
+                </SkeletonGroup>
               ) : groups.length > 0 ? (
                 <div className={groupCardGrid}>
                   {groups.map((group) => <GroupCard key={group.id} group={group} roleLabel={getManagedRole(group) ?? undefined} />)}

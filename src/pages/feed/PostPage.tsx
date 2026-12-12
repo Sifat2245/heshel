@@ -5,7 +5,7 @@ import PostCard from "../../features/posts/components/PostCard";
 import PostDetailsModal from "../../features/posts/components/PostDetailsModal";
 import postsApi from "../../features/posts/api/posts.api";
 import { useSession } from "../../lib/auth-client";
-import { PostSkeleton } from "../../components/ui/Skeleton";
+import { PostSkeleton, SkeletonGroup } from "../../components/ui/Skeleton";
 import { useSocial } from "../../features/community/model/useSocial";
 
 export default function PostPage() {
@@ -78,7 +78,7 @@ export default function PostPage() {
             />
           </>
         ) : (
-          <PostSkeleton />
+          <SkeletonGroup label="Loading post"><PostSkeleton /></SkeletonGroup>
         )}
       </main>
     </div>

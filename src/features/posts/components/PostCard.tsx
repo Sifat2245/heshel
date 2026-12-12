@@ -7,26 +7,22 @@ import SharedPostPreview from "./SharedPostPreview";
 import PostPoll from "../../community/components/PostPoll";
 import Avatar from "../../../components/ui/Avatar";
 import postsApi from "../api/posts.api";
-import LikeButton from "./LikeButton";
-import { usePostLike } from "../model/usePostLike";
+import PostActionBar from "./PostActionBar";
 import { useToast } from "../../../context/ToastContext";
 import Modal from "../../../components/ui/Modal";
-import { pinnedIn, canSharePost, type PinContext } from "../model/post-policy";
+import { pinnedIn, type PinContext } from "../model/post-policy";
 import groupsApi from "../../groups/api/groups.api";
 import { useInvalidateGroupQueries } from "../../groups/hooks/useGroupQueries";
 import { isStepGalleryFullscreen, isShowNutritionOverlay } from "../../../lib/media-preferences";
 import SaveRecipeModal from "../../kitchen/components/SaveRecipeModal";
 import { useKitchen } from "../../kitchen/model/kitchen-store";
 import { useSocial } from "../../community/model/useSocial";
-import CommentIcon from "../../../components/ui/icons/CommentIcon";
-import ShareIcon from "../../../components/ui/icons/ShareIcon";
 import SharePostModal from "./SharePostModal";
 import EditPostModal from "./EditPostModal";
 import SelectAudienceModal from "./SelectAudienceModal";
 import ReportModal from "../../reports/components/ReportModal";
 import type { PostAudience } from "../model/post-policy";
 import {
-  Heart,
   ChefHat,
   Clock,
   Users,
@@ -79,8 +75,6 @@ const PostCard: React.FC<PostCardProps> = ({
   const isRecipeSaved = kitchen.collections.some((collection) =>
     collection.recipeIds.includes(post.id),
   );
-
-  const { hasLiked, likeCount, handleLike } = usePostLike(post, onRequireAuth);
 
   // Post Actions Menu State
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -453,7 +447,7 @@ const PostCard: React.FC<PostCardProps> = ({
 
       {/* Header: Author Info + 3-dots Menu */}
       <div className="p-3.5 sm:p-4 flex items-center justify-between rounded-t-2xl">
-        <PostIdentity post={post} />
+        <PostIdentity post={post} showGroupIdentity={!groupPin} />
 
         {/* 3-Dots Action Menu Container */}
         <div className="relative shrink-0" ref={menuRef}>
@@ -938,100 +932,20 @@ const PostCard: React.FC<PostCardProps> = ({
         <SaveRecipeModal recipe={post} onClose={() => setShowSave(false)} />
       )}
 
-      {/* Metrics Row */}
-      <div className="px-4 py-2.5 flex items-center justify-between text-xs sm:text-sm text-gray-500 border-b border-gray-100 dark:border-gray-800">
-        <span className="flex items-center gap-1.5">
-          <span className="w-5 h-5 rounded-full bg-red-500 flex items-center justify-center text-white">
-            <Heart size={12} fill="white" />
-          </span>
-          <span className="font-semibold">{likeCount}</span>
-        </span>
-        {post.commentCount > 0 ? (
-          <button
-            type="button"
-            onClick={() =>
-              onOpenComments &&
-              onOpenComments({
-                ...post,
-                isCommentDisabled: isCommentsDisabled,
-              })
-            }
-            className="hover:underline cursor-pointer font-medium"
-          >
-            {post.commentCount} comments
-          </button>
-        ) : isCommentsDisabled ? (
-          <span className="font-medium text-xs text-gray-400">
-            Commenting is off
-          </span>
-        ) : (
-          <button
-            type="button"
-            onClick={() =>
-              onOpenComments &&
-              onOpenComments({
-                ...post,
-                isCommentDisabled: isCommentsDisabled,
-              })
-            }
-            className="hover:underline cursor-pointer font-medium"
-          >
-            0 comments
-          </button>
-        )}
-      </div>
-
-      {/* Facebook Action Row */}
-      <div
-        className={`px-2 py-1.5 grid ${
-          isCommentsDisabled ? "grid-cols-2" : "grid-cols-3"
-        } text-sm font-bold text-gray-600 dark:text-gray-300 rounded-b-2xl`}
-      >
-        <LikeButton liked={hasLiked} onClick={handleLike} />
-
-        {/* Comment Button opens Modal per user requirement (hidden when comments are disabled) */}
-        {!isCommentsDisabled && (
-          <button
-            type="button"
-            onClick={() =>
-              onOpenComments &&
-              onOpenComments({
-                ...post,
-                isCommentDisabled: isCommentsDisabled,
-              })
-            }
-            className="py-2.5 rounded-xl flex items-center justify-center gap-2 hover:bg-gray-100 dark:hover:bg-gray-800 transition cursor-pointer"
-          >
-            <CommentIcon size={19} />
-            <span>Comment</span>
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={() => {
-            if (!session?.user) {
-              onRequireAuth?.();
-              return;
-            }
-            if (onOpenShare) {
-              onOpenShare(post);
-            } else {
-              setIsShareModalOpen(true);
-            }
-          }}
-          disabled={!canSharePost(post)}
-          title={
-            canSharePost(post)
-              ? "Share post"
-              : "Sharing is unavailable for this audience"
+      <PostActionBar
+        post={post}
+        commentDisabled={isCommentsDisabled}
+        onRequireAuth={onRequireAuth}
+        onComment={onOpenComments && (() => onOpenComments({ ...post, isCommentDisabled: isCommentsDisabled }))}
+        onShare={() => {
+          if (!session?.user) {
+            onRequireAuth?.();
+            return;
           }
-          className="py-2.5 rounded-xl flex items-center justify-center gap-2 hover:bg-gray-100 dark:hover:bg-gray-800 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          <ShareIcon size={19} />
-          <span>Share</span>
-        </button>
-      </div>
+          if (onOpenShare) onOpenShare(post);
+          else setIsShareModalOpen(true);
+        }}
+      />
 
       {/* Share Post Modal Popup */}
       <SharePostModal
@@ -1039,7 +953,7 @@ const PostCard: React.FC<PostCardProps> = ({
         isOpen={isShareModalOpen}
         onClose={() => setIsShareModalOpen(false)}
         onShared={() => {
-          onUpdatePost?.(post);
+          onUpdatePost?.({ ...post, repostCount: (post.repostCount ?? post.shareCount ?? 0) + 1 });
         }}
       />
 

@@ -10,13 +10,13 @@ import PostDetailsModal from "../../features/posts/components/PostDetailsModal";
 import SharePostModal from "../../features/posts/components/SharePostModal";
 import FeedPeopleYouMayKnow from "../../features/friends/components/FeedPeopleYouMayKnow";
 import UploadProgressFeedCard from "../../features/posts/components/UploadProgressFeedCard";
-import { PostSkeleton } from "../../components/ui/Skeleton";
+import { PostSkeleton, SkeletonGroup } from "../../components/ui/Skeleton";
 import { uniquePreservingOrder } from "../../features/posts/model/post-policy";
 import {
   useFeedInfiniteQuery,
   useInvalidateFeedQueries,
 } from "../../features/posts/hooks/useFeedQueries";
-import { Loader2, Utensils, X, RotateCcw } from "lucide-react";
+import { Utensils, X, RotateCcw } from "lucide-react";
 
 const PREFETCH_DISTANCE_PX = 1000;
 
@@ -249,11 +249,11 @@ const SocialFeed = () => {
 
         {/* Posts Stream / Skeleton Loading */}
         {isFeedLoading ? (
-          <div className="space-y-4">
+          <SkeletonGroup label="Loading feed" className="space-y-4">
             <PostSkeleton />
             <PostSkeleton />
             <PostSkeleton />
-          </div>
+          </SkeletonGroup>
         ) : posts.length > 0 ? (
           posts.map((post, index) => (
             <React.Fragment key={post.id}>
@@ -312,10 +312,7 @@ const SocialFeed = () => {
         {hasNextPage && (
           <div ref={feedEndRef} className="min-h-6 text-center">
             {isFetchingNextPage ? (
-              <span role="status" className="inline-flex items-center text-gray-500">
-                <Loader2 size={18} className="motion-safe:animate-spin" aria-hidden="true" />
-                <span className="sr-only">Loading more posts</span>
-              </span>
+              <SkeletonGroup label="Loading more posts"><PostSkeleton compact /></SkeletonGroup>
             ) : isFetchNextPageError && (
               <div role="alert" className="py-2 text-sm text-gray-600 dark:text-gray-300">
                 <p>More posts couldn’t be loaded.</p>
@@ -354,15 +351,15 @@ const SocialFeed = () => {
           isOpen={Boolean(selectedPostForComments)}
           post={selectedPostForComments}
           onClose={() => setSelectedPostForComments(null)}
-          onPostUpdated={(change?: { comment?: any }) => {
-            if (!change?.comment) {
+          onPostUpdated={(change) => {
+            if (!change) {
               invalidateFeed();
               return;
             }
             const postId = selectedPostForComments.id;
             updatePostInFeed({
               id: postId,
-              commentCount: (selectedPostForComments.commentCount || 0) + 1,
+              commentCount: change.commentCount,
             });
           }}
           onRequireAuth={requireAuth}

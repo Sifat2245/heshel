@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { useQuery } from "@apollo/client";
-import { SessionContext, authApi, signOut } from "../../lib/auth-client";
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useApolloClient } from "@apollo/client";
+import { SessionContext, authApi, getSessionHint, signOut, storeSessionHint } from "../../lib/auth-client";
 import { AuthContext } from "../../context/AuthContext";
 import { APP_VIEWER_QUERY } from "../../lib/graphql/queries";
 import { getDemoSession, getDemoSnapshot, subscribeDemo } from "../../lib/demo/demo-store";
@@ -19,17 +19,18 @@ export interface AuthProviderProps {
 
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const demo = useSyncExternalStore(subscribeDemo, getDemoSnapshot, () => null);
-  const { data, loading, refetch } = useQuery<AppViewerData>(APP_VIEWER_QUERY, {
-    skip: Boolean(demo),
-    fetchPolicy: "no-cache",
-    context: { fetchOptions: { cache: "no-store" } },
-  });
+  const client = useApolloClient();
+  const viewerRequest = useRef<AbortController | null>(null);
+  const [viewer, setViewer] = useState<AppViewerData | null>(null);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [checkFailed, setCheckFailed] = useState(false);
+  const [hint, setHint] = useState(getSessionHint);
   const session = useMemo<SessionData | null>(() => {
     if (demo) return getDemoSession();
-    if (!data?.me) return null;
-    return { user: data.me, session: data.viewerSession ?? undefined };
-  }, [data?.me, data?.viewerSession, demo]);
-  const sessionLoading = !demo && loading;
+    if (!viewer?.me) return null;
+    return { user: viewer.me, session: viewer.viewerSession ?? undefined };
+  }, [viewer?.me, viewer?.viewerSession, demo]);
+  const sessionLoading = !demo && checkingSession;
   const [userOverride, setUserOverride] = useState<Partial<User> | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -37,22 +38,55 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const refreshViewer = useCallback(async () => {
     if (demo) return;
+    viewerRequest.current?.abort();
+    const request = new AbortController();
+    viewerRequest.current = request;
+    setCheckingSession(true);
+    setCheckFailed(false);
+
     try {
-      const result = await refetch();
-      if (result.data?.me) setUserOverride(null);
+      const { data, errors } = await client.query<AppViewerData>({
+        query: APP_VIEWER_QUERY,
+        fetchPolicy: "no-cache",
+        errorPolicy: "all",
+        context: { queryDeduplication: false, fetchOptions: { cache: "no-store", signal: request.signal } },
+      });
+      if (request.signal.aborted) return;
+      if (data?.me === undefined || errors?.some((issue) => issue.path?.[0] === "me")) {
+        setCheckFailed(true);
+        return;
+      }
+      setViewer(data);
+      const nextHint = data.me ? "signed-in" : "signed-out";
+      storeSessionHint(nextHint);
+      setHint(nextHint);
+      if (data.me) setUserOverride(null);
     } catch {
-      // Keep the last known viewer on transport failures.
+      if (!request.signal.aborted) setCheckFailed(true);
+    } finally {
+      if (viewerRequest.current === request) {
+        viewerRequest.current = null;
+        setCheckingSession(false);
+      }
     }
-  }, [demo, refetch]);
+  }, [client, demo]);
 
   useEffect(() => {
     if (demo) return;
     const refreshIfVisible = () => {
-      if (document.visibilityState === "visible") void refreshViewer();
+      if (document.visibilityState === "visible" && !viewerRequest.current) void refreshViewer();
     };
+    // Let React finish its Strict Mode effect setup and cleanup before starting the request.
+    let active = true;
+    queueMicrotask(() => {
+      if (active && !viewerRequest.current) void refreshViewer();
+    });
     document.addEventListener("visibilitychange", refreshIfVisible);
     window.addEventListener("online", refreshIfVisible);
     return () => {
+      active = false;
+      viewerRequest.current?.abort();
+      viewerRequest.current = null;
       document.removeEventListener("visibilitychange", refreshIfVisible);
       window.removeEventListener("online", refreshIfVisible);
     };
@@ -79,6 +113,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const logoutUser = async () => {
     setAuthError(null);
     await signOut();
+    viewerRequest.current?.abort();
+    viewerRequest.current = null;
+    storeSessionHint("signed-out");
     setUserOverride(null);
     window.location.href = "/login";
   };
@@ -94,9 +131,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const sessionState = useMemo(() => ({
     data: session,
     isPending: sessionLoading,
-    notifications: demo ? null : data?.notifications ?? null,
+    hint,
+    checkFailed: !demo && checkFailed,
+    notifications: demo ? null : viewer?.notifications ?? null,
     refetch: refreshViewer,
-  }), [session, sessionLoading, demo, data?.notifications, refreshViewer]);
+  }), [session, sessionLoading, hint, checkFailed, demo, viewer?.notifications, refreshViewer]);
 
   const authData: any = {
     user: resolvedUser,

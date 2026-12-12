@@ -200,9 +200,21 @@ export function useGroupDetailQuery(
     enabled: Boolean(slug),
     staleTime: 10 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
-    placeholderData: (previousData) => previousData,
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[1] === scope && previousQuery?.queryKey[2] === slug ? previousData : undefined,
     refetchOnWindowFocus: ({ state: { data } }) => tracksPendingPosts(data) ? "always" : false,
     refetchInterval: ({ state: { data } }) => watchPendingPosts && tracksPendingPosts(data) ? 30_000 : false,
+  });
+}
+
+export function useGroupPreviewQuery(slug?: string, token?: string | null, userId?: string) {
+  return useQuery({
+    queryKey: [GROUP_DETAIL_QUERY_KEY, userId || "anonymous", slug, "preview"],
+    enabled: Boolean(slug),
+    queryFn: () => groupsApi.getGroupPreview(slug!, token),
+    staleTime: 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
   });
 }
 

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { SkeletonRows } from "../../../components/ui/Skeleton";
 import Avatar from "../../../components/ui/Avatar";
 import { searchApi } from "../../search/api/search.api";
-import { Loader2 } from "lucide-react";
 
 export interface MentionCandidate {
   id: string;
@@ -24,6 +24,8 @@ interface CommentMentionInputProps {
   label?: string;
   placeholder?: string;
   disabled?: boolean;
+  onSubmit?: () => void;
+  inputClassName?: string;
 }
 
 const getMentionMatch = (text: string, cursorPos: number) => {
@@ -53,6 +55,8 @@ export const CommentMentionInput: React.FC<CommentMentionInputProps> = ({
   selectionOnly = false,
   preferUsername = false,
   label = "Write a comment",
+  onSubmit,
+  inputClassName,
 }) => {
   const [cursorPos, setCursorPos] = useState(0);
   const [activeMention, setActiveMention] = useState<{
@@ -181,7 +185,14 @@ export const CommentMentionInput: React.FC<CommentMentionInputProps> = ({
   const isDropdownOpen = Boolean(activeMention && (suggestions.length > 0 || searching));
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    if (!isDropdownOpen) return;
+    if (e.nativeEvent.isComposing) return;
+    if (!isDropdownOpen) {
+      if (onSubmit && e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        onSubmit();
+      }
+      return;
+    }
 
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -224,7 +235,6 @@ export const CommentMentionInput: React.FC<CommentMentionInputProps> = ({
         <div className="absolute bottom-full left-0 right-0 mb-2 bg-white dark:bg-[#242526] rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden z-50 max-h-60 overflow-y-auto">
           <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-gray-400 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
             <span>{selectionOnly ? "Tag someone" : "Mention someone"}</span>
-            {searching && <Loader2 size={12} className="animate-spin text-[#e02f21]" />}
           </div>
           {suggestions.length > 0 ? (
             suggestions.map((person, idx) => (
@@ -256,9 +266,7 @@ export const CommentMentionInput: React.FC<CommentMentionInputProps> = ({
               </button>
             ))
           ) : (
-            <div className="px-3 py-3 text-xs text-gray-400 text-center">
-              Searching users...
-            </div>
+            <SkeletonRows label="Searching users" count={2} />
           )}
         </div>
       )}
@@ -268,7 +276,7 @@ export const CommentMentionInput: React.FC<CommentMentionInputProps> = ({
           {...common}
           rows={rows}
           ref={(element) => { inputRef.current = element; }}
-          className="w-full bg-transparent border-none text-base dark:text-white placeholder:text-gray-400 focus:outline-none resize-none leading-relaxed"
+          className={inputClassName ?? "w-full bg-transparent border-none text-base dark:text-white placeholder:text-gray-400 focus:outline-none resize-none leading-relaxed"}
         />
       ) : (
         <input

@@ -6,6 +6,14 @@ export type { PostAudience };
 
 export type PostType = "CASUAL" | "RECIPE" | "POLL" | "REPOST";
 
+export type PostReaction = "LIKE" | "LOVE" | "HAHA" | "WOW" | "SAD" | "ANGRY";
+
+export interface PostReactionSummary {
+  myReaction: PostReaction | null;
+  total: number;
+  counts: { type: PostReaction; count: number }[];
+}
+
 export interface CommentReply {
   id: string;
   postId: string;
@@ -14,6 +22,7 @@ export interface CommentReply {
   user?: User;
   author?: User;
   content: string;
+  imageUrl?: string | null;
   likeCount?: number;
   hasLiked?: boolean;
   isPosting?: boolean;
@@ -29,6 +38,7 @@ export interface Comment {
   user?: User;
   author?: User;
   content: string;
+  imageUrl?: string | null;
   parentId?: string | null;
   replies?: CommentReply[];
   likeCount?: number;
@@ -79,6 +89,7 @@ export interface Post {
   commentCount?: number;
   repostCount?: number;
   hasLiked?: boolean;
+  reactionSummary?: PostReactionSummary | null;
   likes?: Like[];
   comments?: Comment[];
   commentPage?: CommentPage | null;

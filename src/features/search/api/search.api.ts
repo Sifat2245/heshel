@@ -159,39 +159,28 @@ export const searchApi = {
         totalPosts: 0,
       };
     }
-    try {
-      const { data } = await apolloClient.query({
-        query: SEARCH_ALL_QUERY,
-        variables: {
-          query,
-          postFilters: {
-            recentPosts: Boolean(postFilters.recentPosts),
-            datePosted: postFilters.datePosted || "ANY_TIME",
-            postsFrom: postFilters.postsFrom || "ANYONE",
-            taggedLocation: postFilters.taggedLocation || "",
-          },
+    const { data } = await apolloClient.query({
+      query: SEARCH_ALL_QUERY,
+      variables: {
+        query,
+        postFilters: {
+          recentPosts: Boolean(postFilters.recentPosts),
+          datePosted: postFilters.datePosted || "ANY_TIME",
+          postsFrom: postFilters.postsFrom || "ANYONE",
+          taggedLocation: postFilters.taggedLocation || "",
         },
-        fetchPolicy: "network-only",
-      });
-      return {
-        users: data?.searchAll?.users || [],
-        groups: data?.searchAll?.groups || [],
-        posts: data?.searchAll?.posts || [],
-        totalUsers: data?.searchAll?.totalUsers || 0,
-        totalGroups: data?.searchAll?.totalGroups || 0,
-        totalPosts: data?.searchAll?.totalPosts || 0,
-      };
-    } catch (err) {
-      console.warn("Failed to search all:", err);
-      return {
-        users: [],
-        groups: [],
-        posts: [],
-        totalUsers: 0,
-        totalGroups: 0,
-        totalPosts: 0,
-      };
-    }
+      },
+      fetchPolicy: "network-only",
+      errorPolicy: "none",
+    });
+    return {
+      users: data?.searchAll?.users || [],
+      groups: data?.searchAll?.groups || [],
+      posts: data?.searchAll?.posts || [],
+      totalUsers: data?.searchAll?.totalUsers || 0,
+      totalGroups: data?.searchAll?.totalGroups || 0,
+      totalPosts: data?.searchAll?.totalPosts || 0,
+    };
   },
 };
 

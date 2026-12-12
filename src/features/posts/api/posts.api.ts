@@ -11,7 +11,7 @@ import {
   CREATE_POST_MUTATION,
   UPDATE_POST_MUTATION,
   REPOST_MUTATION,
-  TOGGLE_LIKE_MUTATION,
+  SET_POST_REACTION_MUTATION,
   TOGGLE_COMMENT_LIKE_MUTATION,
   TOGGLE_COMMENTS_DISABLED_MUTATION,
   CREATE_COMMENT_MUTATION,
@@ -31,7 +31,8 @@ import {
   UNHIDE_POST_MUTATION,
 } from "../../../lib/mutations/feed.mutations";
 import { optimizeImageForUpload } from "../../../lib/media-preferences";
-import { Post, CommentPage, CreatePostPayload, PostFilterParams } from "../types/post.types";
+import type { Post, CommentPage, CreatePostPayload, PostFilterParams, PostReaction, PostReactionSummary } from "../types/post.types";
+import { changePostReaction, readPostReactions } from "../model/post-reactions";
 import {
   localPost,
   readSocial,
@@ -110,7 +111,10 @@ export const postsApi = {
       },
       fetchPolicy: "no-cache",
       errorPolicy: "none",
-      context: { fetchOptions: { signal }, ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}) },
+      context: {
+        ...(signal ? { queryDeduplication: false, fetchOptions: { signal } } : {}),
+        ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}),
+      },
     });
     if (!data?.feed) throw new Error("Could not load group posts.");
     return {
@@ -176,7 +180,11 @@ export const postsApi = {
         },
         fetchPolicy: "no-cache",
         errorPolicy: "none",
-        context: signal ? { fetchOptions: { signal } } : undefined,
+        context: {
+          // A new feed read must have its own transport when the previous read is cancelled.
+          ...(signal ? { queryDeduplication: false, fetchOptions: { signal } } : {}),
+          ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}),
+        },
       });
 
       const feed = data?.feed;
@@ -242,17 +250,32 @@ export const postsApi = {
     after?: string,
     focusCommentId?: string | null,
     signal?: AbortSignal,
+    token?: string | null,
   ): Promise<CommentPage> => {
     const local = localPost(postId, actorId);
-    if (local) return { nodes: local.comments || [] };
+    if (local) {
+      await postsApi.getPostById(postId, token, actorId);
+      const comments: CommentPage["nodes"] = local.comments || [];
+      return {
+        nodes: comments.filter((comment) => !comment.parentId).map((comment) => ({
+          ...comment,
+          replies: [...(comment.replies || []), ...comments.filter((reply) => reply.parentId === comment.id)],
+        })),
+      };
+    }
 
     const { data } = await apolloClient.query<{ postComments: CommentPage }>({
       query: POST_COMMENTS_QUERY,
       variables: { postId, after, focusCommentId },
       fetchPolicy: "no-cache",
       errorPolicy: "none",
-      context: signal ? { fetchOptions: { signal } } : undefined,
+      context: {
+        // A reopened modal must not share the previous modal's aborted transport.
+        ...(signal ? { queryDeduplication: false, fetchOptions: { signal } } : {}),
+        ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}),
+      },
     });
+    if (!data?.postComments) throw new Error("Could not load comments.");
     return data.postComments;
   },
 
@@ -372,30 +395,35 @@ export const postsApi = {
     return data?.deletePoll;
   },
 
-  toggleLikePost: async (
+  setPostReaction: async (
     postId: string,
+    reaction: PostReaction | null,
     token: string | null = null,
     actorId?: string,
-  ) => {
+  ): Promise<PostReactionSummary> => {
     if (postId.startsWith("local-post-")) {
       await postsApi.getPostById(postId, token, actorId);
-      let result;
+      let result: PostReactionSummary | undefined;
       updateSocial(socialScope(actorId), (state) => {
         const post = state.posts.find((p) => p.id === postId);
         if (!post) throw new Error("Post no longer available.");
-        post.hasLiked = !post.hasLiked;
-        post.likeCount = Math.max(0, post.likeCount + (post.hasLiked ? 1 : -1));
-        result = { liked: post.hasLiked, likeCount: post.likeCount };
+        result = changePostReaction(readPostReactions(post), reaction);
+        post.reactionSummary = result;
+        post.hasLiked = Boolean(result.myReaction);
+        post.likeCount = result.total;
       });
-      return { success: true, data: result };
+      if (!result) throw new Error("Could not save the reaction.");
+      return result;
     }
 
-    const { data } = await apolloClient.mutate({
-      mutation: TOGGLE_LIKE_MUTATION,
-      variables: { postId },
+    const { data } = await apolloClient.mutate<{ setPostReaction: PostReactionSummary }>({
+      mutation: SET_POST_REACTION_MUTATION,
+      variables: { postId, reaction },
+      errorPolicy: "none",
+      context: token ? { headers: { authorization: `Bearer ${token}` } } : undefined,
     });
-
-    return { success: true, data: data?.toggleLike };
+    if (!data?.setPostReaction) throw new Error("Could not save the reaction.");
+    return data.setPostReaction;
   },
 
   addComment: async (
@@ -405,6 +433,7 @@ export const postsApi = {
     token: string | null = null,
     actor?: Person,
     mentionedUserIds: string[] = [],
+    imageUrl?: string,
   ) => {
     if (postId.startsWith("local-post-")) {
       if (!actor?.id) throw new Error("Sign in to comment.");
@@ -413,6 +442,7 @@ export const postsApi = {
         id: socialId(),
         postId,
         content,
+        imageUrl,
         parentId: parentId || null,
         mentionedUserIds,
         authorId: actor.id,
@@ -430,14 +460,18 @@ export const postsApi = {
 
     const { data } = await apolloClient.mutate({
       mutation: CREATE_COMMENT_MUTATION,
+      errorPolicy: "none",
+      context: token ? { headers: { authorization: `Bearer ${token}` } } : undefined,
       variables: {
         postId,
         content,
+        imageUrl,
         parentId: parentId || undefined,
         mentionedUserIds: mentionedUserIds.length > 0 ? mentionedUserIds : undefined,
       },
     });
 
+    if (!data?.createComment) throw new Error("Could not send your comment.");
     return { success: true, data: data?.createComment };
   },
 
@@ -567,10 +601,14 @@ export const postsApi = {
   uploadImage: async (
     file: File,
     token: string | null = null,
+    folder?: string,
   ): Promise<any> => {
-    const fileToUpload = await optimizeImageForUpload(file);
+    const fileToUpload = folder === "comment-images" && file.type === "image/gif"
+      ? file
+      : await optimizeImageForUpload(file);
     const formData = new FormData();
     formData.append("image", fileToUpload);
+    if (folder) formData.append("folder", folder);
     return apiClient.upload("/api/upload/image", formData, { token });
   },
 

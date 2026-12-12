@@ -1,30 +1,26 @@
 import React from "react";
 import { Navigate, useLocation } from "react-router";
 import { useSession } from "../../lib/auth-client";
-import { useAuth } from "../../context/AuthContext";
+import PagePlaceholder from "../common/PagePlaceholder";
+import { SessionCheckRetry } from "../common/SplashScreen";
 
 export interface PrivateRouteProps {
   children: React.ReactNode;
 }
 
 export const PrivateRoute: React.FC<PrivateRouteProps> = ({ children }) => {
-  const { data: session, isPending: sessionLoading } = useSession();
-  const { user: authUser, loading: authLoading } = useAuth();
+  const { data: session, isPending, hint, checkFailed, refetch } = useSession();
   const location = useLocation();
 
-  const user = session?.user || authUser;
-  const isLoading = (authLoading || sessionLoading) && !user;
-
-  if (isLoading) {
-    return (
-      <div
-        className="min-h-dvh bg-[#f0f2f5] dark:bg-[#18191a]"
-        aria-busy="true"
-      />
-    );
-  }
-
-  if (!user) {
+  if (!session?.user) {
+    if (hint !== "signed-out") {
+      if (isPending) return <PagePlaceholder label="Loading your session" />;
+      if (checkFailed) return (
+        <main className="grid min-h-dvh place-items-center bg-white dark:bg-[#18191a]">
+          <SessionCheckRetry onRetry={() => void refetch()} />
+        </main>
+      );
+    }
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 

@@ -40,7 +40,6 @@ const FriendsPage: React.FC = () => {
   const friends = cachedFriends;
   const requests = cachedRequests;
   const suggestions = cachedSuggestions.filter((s) => !removedSuggestionIds.has(s.id));
-  const loading = (isFriendsLoading || isRequestsLoading || isSuggestionsLoading) && (!cachedFriends.length && !cachedRequests.length && !cachedSuggestions.length);
 
   const mobileNavTabs = [
     { id: "home", label: "Home", badge: 0 },
@@ -136,17 +135,17 @@ const FriendsPage: React.FC = () => {
         {activeSection === "home" && (
           <div className="space-y-8">
             {/* 1. Friend Requests Section (top) */}
-            {requests.length > 0 ? (
+            {(requests.length > 0 || isRequestsLoading) && (
               <FriendRequestsView
                 requests={requests}
                 onConfirm={handleConfirmRequest}
                 onDelete={handleDeleteRequest}
                 onSeeAll={() => handleSelectSection("requests")}
-                loading={loading}
+                loading={isRequestsLoading}
                 processingId={processingRequestId}
                 processingAction={processingAction}
               />
-            ) : null}
+            )}
 
             {requests.length > 0 && (
               <div className="border-t border-gray-200 dark:border-gray-800"></div>
@@ -157,7 +156,7 @@ const FriendsPage: React.FC = () => {
               suggestions={suggestions}
               onAddFriend={handleAddFriend}
               onRemoveSuggestion={handleRemoveSuggestion}
-              loading={loading}
+              loading={isSuggestionsLoading}
               addingIds={addingIds}
             />
           </div>
@@ -168,7 +167,7 @@ const FriendsPage: React.FC = () => {
             requests={requests}
             onConfirm={handleConfirmRequest}
             onDelete={handleDeleteRequest}
-            loading={loading}
+            loading={isRequestsLoading}
             processingId={processingRequestId}
             processingAction={processingAction}
           />
@@ -179,7 +178,7 @@ const FriendsPage: React.FC = () => {
             suggestions={suggestions}
             onAddFriend={handleAddFriend}
             onRemoveSuggestion={handleRemoveSuggestion}
-            loading={loading}
+            loading={isSuggestionsLoading}
             addingIds={addingIds}
           />
         )}
@@ -188,7 +187,7 @@ const FriendsPage: React.FC = () => {
           <AllFriendsSplitView
             friends={friends}
             token={token}
-            loading={loading}
+            loading={isFriendsLoading}
           />
         )}
       </div>

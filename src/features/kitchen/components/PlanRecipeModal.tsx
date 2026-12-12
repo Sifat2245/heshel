@@ -2,12 +2,14 @@ import { useState } from "react";
 import { Search, Clock, CalendarDays, Check } from "lucide-react";
 import Modal from "../../../components/ui/Modal";
 import Button from "../../../components/ui/Button";
+import { SkeletonRows } from "../../../components/ui/Skeleton";
 import { useToast } from "../../../context/ToastContext";
 import { kitchenId, rememberRecipe, useKitchen } from "../model/kitchen-store";
 import { localDate, recipeTime, type Recipe } from "../model/recipe-utils";
 
 export default function PlanRecipeModal({
   recipes,
+  loading = false,
   initialRecipe,
   initialServings,
   editingMealId,
@@ -16,6 +18,7 @@ export default function PlanRecipeModal({
   onClose,
 }: {
   recipes: Recipe[];
+  loading?: boolean;
   initialRecipe?: Recipe;
   initialServings?: number;
   editingMealId?: string;
@@ -87,6 +90,7 @@ export default function PlanRecipeModal({
               />
             </label>
             <div className="space-y-2 max-h-80 overflow-y-auto">
+              {loading && recipes.length === 0 && <SkeletonRows label="Loading recipes to plan" thumbnail />}
               {recipes
                 .filter((p) =>
                   `${p.title} ${p.author?.name}`
@@ -126,7 +130,7 @@ export default function PlanRecipeModal({
                     </span>
                   </button>
                 ))}
-              {!recipes.some((p) =>
+              {!loading && !recipes.some((p) =>
                 `${p.title} ${p.author?.name}`
                   .toLowerCase()
                   .includes(search.toLowerCase()),

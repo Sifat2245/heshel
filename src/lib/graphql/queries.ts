@@ -112,6 +112,11 @@ export const POST_FRAGMENT = gql`
     commentCount
     repostCount
     hasLiked
+    reactionSummary {
+      myReaction
+      total
+      counts { type count }
+    }
     isCommentDisabled
     poll {
       id
@@ -241,13 +246,14 @@ export const FEED_QUERY = gql`
   }
 `;
 
-const COMMENT_FIELDS = gql`
+export const COMMENT_FIELDS = gql`
   fragment CommentFields on PostComment {
     id
     postId
     userId
     parentId
     content
+    imageUrl
     mentionedUserIds
     mentionedUsers {
       id
@@ -268,6 +274,7 @@ const COMMENT_FIELDS = gql`
       postId
       userId
       content
+      imageUrl
       mentionedUserIds
       mentionedUsers {
         id
@@ -586,6 +593,27 @@ export const GROUP_QUERY = gql`
   }
 `;
 
+export const GROUP_PREVIEW_QUERY = gql`
+  query GetGroupPreview($slug: String!) {
+    group(slug: $slug, memberLimit: 5) {
+      id
+      name
+      slug
+      avatar
+      coverImage
+      privacy
+      discoverability
+      status
+      membersCount
+      isMember
+      myMembershipStatus
+      myPendingInvite { id }
+      isBannedFromGroup
+      members { user { id name image } }
+    }
+  }
+`;
+
 export const GROUP_BANS_QUERY = gql`
   query GetGroupBans($groupId: ID!, $after: ID, $search: String) {
     groupBans(groupId: $groupId, after: $after, search: $search) {
@@ -602,7 +630,12 @@ export const GROUP_POST_REPORTS_QUERY = gql`
   query GetGroupPostReports($groupId: ID!, $after: ID) {
     groupPostReports(groupId: $groupId, after: $after) {
       endCursor
-      nodes { id reason createdAt post { id title caption authorName } }
+      nodes {
+        id createdAt reportCount
+        reasons { text count }
+        author { id name memberId }
+        post { id title caption authorName }
+      }
     }
   }
 `;

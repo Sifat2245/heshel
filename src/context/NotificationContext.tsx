@@ -174,18 +174,28 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     if (!socket || !userId) return;
 
-    const refreshGroupPostReview = (groupId: string) => {
+    const refreshGroupDetail = (groupId: string) => {
       void queryClient.invalidateQueries({
         predicate: ({ queryKey, state }) =>
           queryKey[0] === GROUP_DETAIL_QUERY_KEY && queryKey[1] === userId &&
           (state.data as Group | undefined)?.id === groupId,
       });
+    };
+
+    const refreshGroupPostReports = (groupId: string) => {
+      refreshGroupDetail(groupId);
+      void queryClient.invalidateQueries({ queryKey: ["groupPostReports", groupId, userId] });
+    };
+
+    const refreshGroupPostReview = (groupId: string) => {
+      refreshGroupDetail(groupId);
       void queryClient.invalidateQueries({ queryKey: ["groupPendingPosts", groupId, userId] });
       void queryClient.invalidateQueries({ queryKey: [MY_PENDING_GROUP_POSTS_QUERY_KEY, groupId, userId] });
     };
 
     const handleNew = (incoming: Notification) => {
       if (!incoming?.id) return;
+      if (incoming.groupId && incoming.type === "GROUP_POST_REPORT") refreshGroupPostReports(incoming.groupId);
       if (incoming.groupId && (incoming.type === "GROUP_POST_REVIEW" || incoming.type === "SYSTEM")) {
         refreshGroupPostReview(incoming.groupId);
         if (incoming.type === "SYSTEM") {
@@ -216,16 +226,13 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
       if (incoming.type === "GROUP_INVITE") {
         queryClient.invalidateQueries({ queryKey: [GROUPS_LIST_QUERY_KEY] });
       }
-      if (incoming.type === "GROUP_JOIN_REQUEST" || incoming.type === "GROUP_MEMBER_JOINED" || incoming.type === "GROUP_POST_REPORT") {
+      if (incoming.type === "GROUP_JOIN_REQUEST" || incoming.type === "GROUP_MEMBER_JOINED") {
         const slug = incoming.metadata?.groupSlug;
         queryClient.invalidateQueries({
           predicate: ({ queryKey }) => queryKey[0] === GROUP_DETAIL_QUERY_KEY && queryKey[2] === slug,
         });
         if (incoming.type === "GROUP_MEMBER_JOINED" && incoming.groupId) {
           queryClient.invalidateQueries({ queryKey: ["groupMembers", incoming.groupId] });
-        }
-        if (incoming.type === "GROUP_POST_REPORT" && incoming.groupId) {
-          queryClient.invalidateQueries({ queryKey: ["groupPostReports", incoming.groupId] });
         }
       }
     };
@@ -244,9 +251,12 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
       );
     };
 
-    const handleDismissed = (payload: { id?: string; groupId?: string }) => {
+    const handleDismissed = (payload: { id?: string; groupId?: string; type?: Notification["type"] }) => {
       if (!payload?.id) return;
-      if (payload.groupId) refreshGroupPostReview(payload.groupId);
+      if (payload.groupId) {
+        if (payload.type === "GROUP_POST_REPORT") refreshGroupPostReports(payload.groupId);
+        else refreshGroupPostReview(payload.groupId);
+      }
       setNotifications((prev) => prev.filter((item) => item.id !== payload.id));
       dismissPopup(payload.id);
     };

@@ -1,3 +1,4 @@
+import { ReviewQueueSkeleton } from "../../../components/ui/Skeleton";
 import { useEffect, useId, useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ArrowLeft, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
@@ -131,7 +132,7 @@ export default function MyPendingGroupPosts({ group, userId, token }: { group: G
         {!canView ? (
           <p className="text-sm text-gray-500">Pending posts are available to active group members.</p>
         ) : queue.isPending ? (
-          <p role="status" className="text-sm text-gray-500">Loading your pending posts…</p>
+          <ReviewQueueSkeleton label="Loading your pending posts" />
         ) : queue.isError && !posts.length ? (
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm">Couldn’t load pending posts.</p>
@@ -152,8 +153,9 @@ export default function MyPendingGroupPosts({ group, userId, token }: { group: G
             )}
           />
         ))}
-        {queue.hasNextPage && (
-          <Button variant="secondary" size="sm" loading={queue.isFetchingNextPage} onClick={() => void queue.fetchNextPage()}>
+        {queue.isFetchingNextPage && <ReviewQueueSkeleton label="Loading more pending posts" count={1} />}
+        {queue.hasNextPage && !queue.isFetchingNextPage && (
+          <Button variant="secondary" size="sm" onClick={() => void queue.fetchNextPage()}>
             {queue.isFetchNextPageError ? "Retry loading more posts" : "Show more pending posts"}
           </Button>
         )}
