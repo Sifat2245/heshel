@@ -19,7 +19,7 @@ import groupsApi from "../../groups/api/groups.api";
 import { useInvalidateGroupQueries } from "../../groups/hooks/useGroupQueries";
 import { isShowNutritionOverlay } from "../../../lib/media-preferences";
 import SaveRecipeModal from "../../kitchen/components/SaveRecipeModal";
-import { useKitchen } from "../../kitchen/model/kitchen-store";
+import { useRecipeLibrary } from "../../kitchen/model/useRecipeLibrary";
 import { useSocial } from "../../community/model/useSocial";
 import SharePostModal from "./SharePostModal";
 import EditPostModal from "./EditPostModal";
@@ -77,11 +77,9 @@ const PostCard: React.FC<PostCardProps> = ({
   const { data: session } = useSession();
   const { user, state: social, update: updateSocial } = useSocial();
   const { notify } = useToast();
-  const { state: kitchen } = useKitchen();
+  const { bookmarks } = useRecipeLibrary(post.postType === "RECIPE");
   const [showSave, setShowSave] = useState(false);
-  const isRecipeSaved = kitchen.collections.some((collection) =>
-    collection.recipeIds.includes(post.id),
-  );
+  const isRecipeSaved = bookmarks.has(post.id);
 
   // Post Actions Menu State
   const [isMenuOpen, setIsMenuOpen] = useState(false);

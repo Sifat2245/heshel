@@ -7,11 +7,13 @@ export default function KitchenLayout({
   title,
   description,
   action,
+  storageLabel = "Saved on this device",
   children,
 }: {
   title: string;
   description: string;
   action?: ReactNode;
+  storageLabel?: string | null;
   children: ReactNode;
 }) {
   return (
@@ -34,9 +36,7 @@ export default function KitchenLayout({
             <header className="space-y-5">
               <div className="flex items-center gap-2 text-sm font-semibold text-gray-500 dark:text-gray-400">
                 <ChefHat size={18} className="text-[#e02f21]" /> My kitchen{" "}
-                <span className="ml-auto text-xs font-normal">
-                  Saved on this device
-                </span>
+                {storageLabel && <span className="ml-auto text-xs font-normal">{storageLabel}</span>}
               </div>
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>

@@ -1,146 +1,147 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { BookOpen, Check, Plus } from "lucide-react";
 import Modal from "../../../components/ui/Modal";
 import Button from "../../../components/ui/Button";
 import { useToast } from "../../../context/ToastContext";
-import { kitchenId, rememberRecipe, useKitchen } from "../model/kitchen-store";
+import { useRecipeLibrary, useRecipeLibraryActions } from "../model/useRecipeLibrary";
+import type { Cookbook } from "../api/recipe-library.api";
 import type { Recipe } from "../model/recipe-utils";
 
-export default function SaveRecipeModal({
-  recipe,
-  onClose,
-}: {
+export default function SaveRecipeModal({ recipe, onClose }: { recipe: Recipe; onClose: () => void }) {
+  const { library, bookmarks, query } = useRecipeLibrary();
+
+  return (
+    <Modal isOpen onClose={onClose} title="Save recipe" subtitle={recipe.title} maxWidth="max-w-md">
+      {library ? (
+        <BookmarkForm
+          key={recipe.id}
+          recipe={recipe}
+          cookbooks={library.cookbooks}
+          initialSelection={bookmarks.get(recipe.id)}
+          onClose={onClose}
+        />
+      ) : (
+        <div className="p-5 sm:p-6">
+          {query.isError ? (
+            <div role="alert">
+              <p>Couldn’t load your cookbooks.</p>
+              <Button variant="secondary" className="mt-3" onClick={() => void query.refetch()}>Try again</Button>
+            </div>
+          ) : (
+            <div role="status" aria-label="Loading cookbooks" className="space-y-3 animate-pulse">
+              <div className="h-14 rounded-xl bg-gray-100 dark:bg-gray-800" />
+              <div className="h-10 w-40 rounded-xl bg-gray-100 dark:bg-gray-800" />
+            </div>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+function BookmarkForm({ recipe, cookbooks, initialSelection, onClose }: {
   recipe: Recipe;
+  cookbooks: Cookbook[];
+  initialSelection?: string[];
   onClose: () => void;
 }) {
-  const { state, update } = useKitchen();
+  const actions = useRecipeLibraryActions();
   const { notify } = useToast();
-  const [selected, setSelected] = useState(() => {
-    const ids = state.collections
-      .filter((c) => c.recipeIds.includes(recipe.id))
-      .map((c) => c.id);
-    return ids.length ? ids : state.collections.slice(0, 1).map((c) => c.id);
-  });
+  const [selected, setSelected] = useState(initialSelection ?? []);
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
-  function createCollection(event) {
-    event.preventDefault();
-    const clean = name.trim();
-    if (!clean) return;
-    if (
-      state.collections.some(
-        (c) => c.name.toLowerCase() === clean.toLowerCase(),
-      )
-    ) {
-      notify.error("A cookbook with that name already exists.");
-      return;
-    }
-    const id = kitchenId();
-    update((s) => {
-      s.collections.push({ id, name: clean, recipeIds: [] });
-    });
-    setSelected((ids) => [...ids, id]);
-    setName("");
-    setCreating(false);
-  }
-  function save() {
+  const [busy, setBusy] = useState<"create" | "save" | "remove" | null>(null);
+  const [error, setError] = useState("");
+
+  async function perform(action: NonNullable<typeof busy>, work: () => Promise<void>) {
+    setBusy(action);
+    setError("");
     try {
-      update((s) => {
-        rememberRecipe(s, recipe);
-        s.collections.forEach((c) => {
-          c.recipeIds = c.recipeIds.filter((id) => id !== recipe.id);
-          if (selected.includes(c.id)) c.recipeIds.push(recipe.id);
-        });
-      });
-      notify.success(
-        selected.length
-          ? "Recipe saved to your cookbooks"
-          : "Recipe removed from your cookbooks",
-      );
-      onClose();
-    } catch {
-      notify.error(
-        "Could not save. Please free some device storage and try again.",
-      );
+      await work();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Couldn’t update your recipe library.");
+    } finally {
+      setBusy(null);
     }
   }
+
+  function createCookbook(event: FormEvent) {
+    event.preventDefault();
+    void perform("create", async () => {
+      const cookbook = await actions.saveCookbook(name);
+      setSelected((ids) => [...ids, cookbook.id]);
+      setName("");
+      setCreating(false);
+    });
+  }
+
+  function saveBookmark() {
+    void perform("save", async () => {
+      await actions.saveBookmark(recipe, selected.filter((id) => cookbooks.some((cookbook) => cookbook.id === id)));
+      notify.success(initialSelection ? "Bookmark updated" : "Recipe saved");
+      onClose();
+    });
+  }
+
+  function removeBookmark() {
+    void perform("remove", async () => {
+      await actions.removeBookmark(recipe.id);
+      notify.success("Recipe removed from your library");
+      onClose();
+    });
+  }
+
   return (
-    <Modal
-      isOpen
-      onClose={onClose}
-      title="Save to a cookbook"
-      subtitle={recipe.title}
-      maxWidth="max-w-md"
-    >
-      <div className="p-5 sm:p-6 space-y-4">
-        <div className="space-y-2">
-          {state.collections.map((collection) => (
-            <label
-              key={collection.id}
-              className={`flex items-center gap-3 p-4 rounded-xl border cursor-pointer ${selected.includes(collection.id) ? "border-red-200 dark:border-red-900 bg-red-50/60 dark:bg-red-950/20" : "border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800"}`}
-            >
-              <BookOpen size={23} className="shrink-0 text-[#e02f21]" />
-              <span className="flex-1 min-w-0">
-                <span className="block font-semibold break-words">
-                  {collection.name}
-                </span>
-                <span className="block text-sm text-gray-500">
-                  {collection.recipeIds.length} recipes
-                </span>
-              </span>
-              <input
-                type="checkbox"
-                className="h-4 w-4 accent-[#e02f21]"
-                checked={selected.includes(collection.id)}
-                onChange={() =>
-                  setSelected((ids) =>
-                    ids.includes(collection.id)
-                      ? ids.filter((id) => id !== collection.id)
-                      : [...ids, collection.id],
-                  )
-                }
-              />
-            </label>
-          ))}
-        </div>
-        {creating ? (
-          <form onSubmit={createCollection} className="flex gap-2">
+    <div className="p-5 sm:p-6 space-y-4">
+      <p className="text-sm text-gray-600 dark:text-gray-300">
+        Choose any cookbooks for this recipe. You can also keep it just in All saved.
+      </p>
+      <div className="max-h-60 overflow-y-auto space-y-2">
+        {cookbooks.map(({ id, name: cookbookName }) => (
+          <label key={id} className="flex items-center gap-3 p-3 rounded-xl border border-gray-200 dark:border-gray-700 cursor-pointer has-checked:border-red-300 dark:has-checked:border-red-800">
+            <BookOpen size={20} className="shrink-0 text-[#e02f21]" />
+            <span className="flex-1 min-w-0 font-semibold break-words">{cookbookName}</span>
             <input
-              autoFocus
-              aria-label="New cookbook name"
-              maxLength={45}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Sunday lunches"
-              className="kitchen-input flex-1"
-              required
+              type="checkbox"
+              className="h-4 w-4 shrink-0 accent-[#e02f21]"
+              checked={selected.includes(id)}
+              disabled={Boolean(busy)}
+              onChange={(event) => {
+                const checked = event.target.checked;
+                setSelected((ids) => checked ? [...ids, id] : ids.filter((value) => value !== id));
+              }}
             />
-            <Button type="submit" size="sm">
-              Create
-            </Button>
-          </form>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setCreating(true)}
-            className="flex items-center gap-2 text-sm font-semibold text-[#e02f21] py-2"
-          >
-            <Plus size={18} />
-            Create a cookbook
-          </button>
-        )}
-        <p className="text-xs text-gray-500 dark:text-gray-400">
-          Only you can see your cookbooks. Saved on this device.
-        </p>
-        <div className="flex justify-end gap-2 pt-4 border-t border-gray-100 dark:border-gray-700">
-          <Button variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button icon={Check} onClick={save}>
-            Done
-          </Button>
-        </div>
+          </label>
+        ))}
       </div>
-    </Modal>
+      {creating ? (
+        <form onSubmit={createCookbook} className="flex flex-wrap gap-2">
+          <input
+            autoFocus required maxLength={45} aria-label="New cookbook name" value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="Cookbook name"
+            className="kitchen-input min-w-0 flex-1"
+          />
+          <Button type="submit" size="sm" loading={busy === "create"} disabled={Boolean(busy) || !name.trim()}>Create</Button>
+          <Button size="sm" variant="ghost" disabled={Boolean(busy)} onClick={() => setCreating(false)}>Cancel</Button>
+        </form>
+      ) : (
+        <Button variant="ghost" size="sm" icon={Plus} disabled={Boolean(busy)} onClick={() => setCreating(true)}>
+          New cookbook
+        </Button>
+      )}
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      <div className="flex flex-wrap justify-end gap-2 pt-4 border-t border-gray-100 dark:border-gray-700">
+        {initialSelection && (
+          <Button variant="danger" size="sm" className="mr-auto" loading={busy === "remove"} disabled={Boolean(busy)} onClick={removeBookmark}>
+            Unsave recipe
+          </Button>
+        )}
+        <Button variant="secondary" size="sm" disabled={Boolean(busy)} onClick={onClose}>Cancel</Button>
+        <Button icon={Check} size="sm" loading={busy === "save"} disabled={Boolean(busy)} onClick={saveBookmark}>
+          {initialSelection ? "Save changes" : "Save recipe"}
+        </Button>
+      </div>
+    </div>
   );
 }

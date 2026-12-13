@@ -61,6 +61,8 @@ export type Community = {
   }[];
 };
 export type KitchenState = {
+  bookmarks?: string[];
+  libraryImported?: boolean;
   collections: { id: string; name: string; recipeIds: string[] }[];
   recipes: Recipe[];
   pantry: string[];

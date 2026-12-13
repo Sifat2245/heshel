@@ -8,7 +8,6 @@ import {
   Plus,
   Star,
 } from "lucide-react";
-import { Link } from "react-router";
 import { useKitchen, kitchenId } from "../model/kitchen-store";
 import {
   ingredientText,
@@ -20,20 +19,22 @@ import SaveRecipeModal from "./SaveRecipeModal";
 import CookingModeModal from "./CookingModeModal";
 import CookedReviewModal from "./CookedReviewModal";
 import PlanRecipeModal from "./PlanRecipeModal";
-import Avatar from "../../../components/ui/Avatar";
+import RecipeReviews from "./RecipeReviews";
+import { useRecipeLibrary } from "../model/useRecipeLibrary";
+import { useRecipeReviews } from "../model/useRecipeReviews";
 import { useToast } from "../../../context/ToastContext";
 
 export default function RecipeExperience({ recipe, readOnly = false }: { recipe: Recipe; readOnly?: boolean }) {
-  const { state, update } = useKitchen();
+  const { update } = useKitchen();
+  const { bookmarks } = useRecipeLibrary(!readOnly);
+  const reviewData = useRecipeReviews(recipe.id);
   const { notify } = useToast();
   const [tool, setTool] = useState("");
   const [servings, setServings] = useState(Number(recipe.servings) || 2);
   const [checked, setChecked] = useState<number[]>([]);
-  const saved = state.collections.some((c) => c.recipeIds.includes(recipe.id));
+  const saved = bookmarks.has(recipe.id);
   const steps = recipeSteps(recipe);
-  const reviews = state.reviews.filter(
-    (review) => review.recipeId === recipe.id,
-  );
+  const canReview = !readOnly && (!recipe.isCommentDisabled || Boolean(reviewData.own));
   const ingredients = (recipe.ingredients || []).map((item) =>
     scaleIngredient(
       ingredientText(item),
@@ -56,7 +57,7 @@ export default function RecipeExperience({ recipe, readOnly = false }: { recipe:
             },
             { id: "cook", label: "Cook now", icon: ChefHat },
             { id: "plan", label: "Plan a meal", icon: CalendarPlus },
-            { id: "review", label: "I cooked this", icon: Star },
+            ...(canReview ? [{ id: "review", label: reviewData.own ? "Edit review" : "I cooked this", icon: Star }] : []),
           ].map(({ id, label, icon: Icon }) => (
             <button
               type="button"
@@ -202,83 +203,7 @@ export default function RecipeExperience({ recipe, readOnly = false }: { recipe:
           </p>
         )}
       </section>
-      <section className="border-t border-gray-100 dark:border-gray-700 pt-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <h3 className="text-lg font-semibold">
-            From other kitchens{" "}
-            <span className="text-gray-400 font-normal">
-              ({reviews.length})
-            </span>
-          </h3>
-          {!readOnly && (
-            <button
-              type="button"
-              onClick={() => setTool("review")}
-              className="text-sm font-semibold text-[#e02f21]"
-            >
-              Add your experience
-            </button>
-          )}
-        </div>
-        <div className="space-y-4">
-          {reviews.map((review) => (
-            <article
-              key={review.id}
-              className="rounded-xl border border-gray-200 dark:border-gray-700 p-4"
-            >
-              <div className="flex gap-2.5 items-center">
-                <Avatar
-                  src={review.author.image}
-                  alt={review.author.name}
-                  size="sm"
-                />
-                <div>
-                  <Link
-                    to={`/profile/${review.author.id}`}
-                    className="text-sm font-bold hover:underline"
-                  >
-                    {review.author.name}
-                  </Link>
-                  <div
-                    className="flex gap-0.5 mt-1 text-amber-500"
-                    aria-label={`${review.rating} out of 5 stars`}
-                  >
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <Star
-                        key={n}
-                        size={12}
-                        fill={n <= review.rating ? "currentColor" : "none"}
-                      />
-                    ))}
-                  </div>
-                </div>
-                <span className="ml-auto text-xs text-gray-400">
-                  {new Date(review.createdAt).toLocaleDateString(undefined, {
-                    month: "short",
-                    day: "numeric",
-                  })}
-                </span>
-              </div>
-              <p className="text-sm leading-relaxed mt-3 break-words">
-                {review.text}
-              </p>
-              {review.image && (
-                <img
-                  src={review.image}
-                  alt={`${review.author.name}’s version of ${recipe.title}`}
-                  loading="lazy"
-                  className="mt-3 h-28 w-36 rounded-lg object-cover"
-                />
-              )}
-            </article>
-          ))}
-        </div>
-        {!reviews.length && !readOnly && (
-          <p className="rounded-xl bg-gray-50 dark:bg-[#18191a] p-4 text-sm text-gray-500">
-            Cooked this recipe? Be the first to share how it went.
-          </p>
-        )}
-      </section>
+      <RecipeReviews data={reviewData} onReview={canReview ? () => setTool("review") : undefined} />
       {tool === "save" && (
         <SaveRecipeModal recipe={recipe} onClose={() => setTool("")} />
       )}
@@ -287,7 +212,7 @@ export default function RecipeExperience({ recipe, readOnly = false }: { recipe:
           recipe={recipe}
           servings={servings}
           onClose={() => setTool("")}
-          onReview={() => setTool("review")}
+          onReview={canReview ? () => setTool("review") : undefined}
         />
       )}
       {tool === "plan" && (

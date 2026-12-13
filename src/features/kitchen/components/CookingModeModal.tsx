@@ -28,7 +28,7 @@ export default function CookingModeModal({
   recipe: Recipe;
   servings?: number;
   onClose: () => void;
-  onReview: () => void;
+  onReview?: () => void;
 }) {
   const steps = recipeSteps(recipe);
   const [step, setStep] = useState(0);
@@ -74,16 +74,14 @@ export default function CookingModeModal({
             <PartyPopper size={38} />
           </div>
           <h2 className="text-2xl font-bold">You made something delicious.</h2>
-          <p className="text-gray-500">
-            How did it go? Share your version and a tip for the next home cook.
-          </p>
+          {onReview && (
+            <p className="text-gray-500">How did it go? Share a tip for the next cook.</p>
+          )}
           <div className="flex flex-wrap justify-center gap-3">
             <Button variant="secondary" onClick={onClose}>
               Back to recipe
             </Button>
-            <Button icon={ChefHat} onClick={onReview}>
-              I cooked this
-            </Button>
+            {onReview && <Button icon={ChefHat} onClick={onReview}>I cooked this</Button>}
           </div>
         </div>
       ) : (

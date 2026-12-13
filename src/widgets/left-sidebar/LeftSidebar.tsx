@@ -7,17 +7,25 @@ import Avatar from "../../components/ui/Avatar";
 import GroupHoverLink from "../../features/groups/components/GroupHoverLink";
 import { useGroupsListQuery } from "../../features/groups/hooks/useGroupQueries";
 import defaultGroupCover from "../../assets/group/group-default.png";
-import {
-  Home,
-  Users,
-  UserCheck,
-  MessageCircle,
-  Settings as SettingsIcon,
-  BookOpen,
-  Carrot,
-  CalendarDays,
-  FilePenLine,
-} from "lucide-react";
+// Microsoft Fluent Emoji 3D (MIT) — see assets/icons/3d/LICENSE-fluent-emoji.txt
+import feedIcon from "../../assets/icons/3d/feed--house.png";
+import friendsIcon from "../../assets/icons/3d/friends--handshake.png";
+import groupsIcon from "../../assets/icons/3d/friends--people-hugging.png";
+import messengerIcon from "../../assets/icons/3d/messenger--speech-balloon-red.png";
+import cookbooksIcon from "../../assets/icons/3d/cookbooks--books.png";
+import pantryIcon from "../../assets/icons/3d/pantry--canned-food.png";
+import mealPlannerIcon from "../../assets/icons/3d/meal-planner--tear-off-calendar.png";
+import recipeDraftsIcon from "../../assets/icons/3d/recipe-drafts--memo.png";
+import settingsIcon from "../../assets/icons/3d/settings--gear.png";
+
+const kitchenLinks = [
+  { to: "/cookbook", label: "Cookbooks", icon: cookbooksIcon },
+  { to: "/pantry", label: "My pantry", icon: pantryIcon },
+  { to: "/meal-planner", label: "Meal planner", icon: mealPlannerIcon },
+  { to: "/drafts", label: "Recipe drafts", icon: recipeDraftsIcon },
+];
+
+const settingsLink = { to: "/settings", label: "Settings", icon: settingsIcon };
 
 const LeftSidebar = ({ compact = false }: { compact?: boolean }) => {
   const { data: session } = useSession();
@@ -31,42 +39,44 @@ const LeftSidebar = ({ compact = false }: { compact?: boolean }) => {
   );
   const groups = compact ? [] : rawGroups;
 
-  if (compact)
+  const mainLinks = [
+    { to: "/", label: t("feed"), icon: feedIcon },
+    { to: "/friends", label: "Friends", icon: friendsIcon },
+    { to: "/groups", label: t("groups"), icon: groupsIcon },
+    { to: "/messages", label: "Messenger", icon: messengerIcon },
+  ];
+
+  function renderLink({ to, label, icon }: (typeof kitchenLinks)[number]) {
+    return (
+      <NavLink
+        key={to}
+        end={to === "/"}
+        to={to}
+        title={compact ? label : undefined}
+        aria-label={compact ? label : undefined}
+        className={({ isActive }) =>
+          `flex items-center rounded-xl transition ${compact ? "h-11 w-11 justify-center" : "gap-3 px-3.5 py-3 text-base font-medium"} ${
+            isActive
+              ? "bg-gray-200/80 dark:bg-[#3a3b3c] text-[#e02f21]"
+              : "text-gray-800 dark:text-gray-200 hover:bg-gray-200/60 dark:hover:bg-[#3a3b3c]"
+          }`
+        }
+      >
+        <span className={`grid shrink-0 place-items-center ${compact ? "size-7" : "size-9"}`}>
+          <img src={icon} alt="" className={`object-contain ${compact ? "size-7" : "size-8"}`} />
+        </span>
+        {!compact && <span>{label}</span>}
+      </NavLink>
+    );
+  }
+
+  if (compact) {
     return (
       <nav aria-label="Sidebar navigation" className="space-y-2">
-        {[
-          { to: "/", label: "Feed", icon: Home },
-          { to: "/friends", label: "Friends", icon: UserCheck },
-          { to: "/groups", label: "Groups", icon: Users },
-          { to: "/messages", label: "Messenger", icon: MessageCircle },
-          { to: "/cookbook", label: "Cookbooks", icon: BookOpen },
-          { to: "/pantry", label: "My pantry", icon: Carrot },
-          { to: "/meal-planner", label: "Meal planner", icon: CalendarDays },
-          { to: "/drafts", label: "Recipe drafts", icon: FilePenLine },
-          { to: "/settings", label: "Settings", icon: SettingsIcon },
-        ].map(({ to, label, icon: Icon }) => (
-          <NavLink
-            key={to}
-            end={to === "/"}
-            to={to}
-            title={label}
-            aria-label={label}
-            className={({ isActive }) =>
-              `h-11 w-11 flex items-center justify-center rounded-xl ${isActive ? "bg-gray-200 dark:bg-[#3a3b3c] text-[#e02f21]" : "text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-[#3a3b3c]"}`
-            }
-          >
-            <Icon size={21} />
-          </NavLink>
-        ))}
+        {[...mainLinks, ...kitchenLinks, settingsLink].map(renderLink)}
       </nav>
     );
-
-  const navRowClass = ({ isActive }) =>
-    `flex items-center gap-3 px-3.5 py-3 rounded-xl text-base font-medium transition cursor-pointer ${
-      isActive
-        ? "bg-gray-200/80 dark:bg-[#3a3b3c] text-[#e02f21]"
-        : "text-gray-800 dark:text-gray-200 hover:bg-gray-200/60 dark:hover:bg-[#3a3b3c]"
-    }`;
+  }
 
   return (
     <aside className="w-full space-y-1.5 select-none">
@@ -91,89 +101,13 @@ const LeftSidebar = ({ compact = false }: { compact?: boolean }) => {
         </Link>
       )}
 
-      {/* 2. Feed / Home */}
-      <NavLink to="/" end className={navRowClass}>
-        <div className="w-9 h-9 rounded-full bg-red-100 dark:bg-red-950/60 text-[#e02f21] flex items-center justify-center shrink-0">
-          <Home size={20} />
-        </div>
-        <span>{t("feed")}</span>
-      </NavLink>
-
-      {/* 3. Friends */}
-      <NavLink to="/friends" className={navRowClass}>
-        <div className="w-9 h-9 rounded-full bg-red-50 dark:bg-red-950/40 text-[#e02f21] flex items-center justify-center shrink-0">
-          <UserCheck size={20} />
-        </div>
-        <span>Friends</span>
-      </NavLink>
-
-      {/* 4. Groups */}
-      <NavLink to="/groups" className={navRowClass}>
-        <div className="w-9 h-9 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center shrink-0">
-          <Users size={20} />
-        </div>
-        <span>{t("groups")}</span>
-      </NavLink>
-
-      {/* 5. Messenger (matching user arrow in Image 3) */}
-      <NavLink to="/messages" className={navRowClass}>
-        <div className="w-9 h-9 rounded-full bg-blue-100 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center shrink-0">
-          <MessageCircle size={20} />
-        </div>
-        <span>Messenger</span>
-      </NavLink>
+      {mainLinks.map(renderLink)}
 
       <div className="px-3.5 pt-4 pb-1 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
         My kitchen
       </div>
-      {[
-        {
-          to: "/cookbook",
-          label: "Cookbooks",
-          icon: BookOpen,
-          color:
-            "bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400",
-        },
-        {
-          to: "/pantry",
-          label: "My pantry",
-          icon: Carrot,
-          color: "bg-emerald-100 dark:bg-emerald-950/40 text-emerald-600",
-        },
-        {
-          to: "/meal-planner",
-          label: "Meal planner",
-          icon: CalendarDays,
-          color:
-            "bg-blue-100 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400",
-        },
-        {
-          to: "/drafts",
-          label: "Recipe drafts",
-          icon: FilePenLine,
-          color:
-            "bg-purple-100 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400",
-        },
-      ].map(({ to, label, icon: Icon, color }) => (
-        <NavLink key={to} to={to} className={navRowClass}>
-          <div
-            className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${color}`}
-          >
-            <Icon size={20} />
-          </div>
-          <span>{label}</span>
-        </NavLink>
-      ))}
-
-      {/* Settings & Account */}
-      {user && (
-        <NavLink to="/settings" className={navRowClass}>
-          <div className="w-9 h-9 rounded-full bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300 flex items-center justify-center shrink-0">
-            <SettingsIcon size={20} />
-          </div>
-          <span>Settings</span>
-        </NavLink>
-      )}
+      {kitchenLinks.map(renderLink)}
+      {user && renderLink(settingsLink)}
 
       {/* Divider */}
       <div className="border-t border-gray-200 dark:border-gray-800 my-2.5 pt-1"></div>

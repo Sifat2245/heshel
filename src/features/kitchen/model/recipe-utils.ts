@@ -4,6 +4,7 @@ export type Recipe = {
   image?: string;
   caption?: string;
   postType?: string;
+  isCommentDisabled?: boolean;
   servings?: number;
   preparationTime?: number;
   cookingTime?: number;
