@@ -4,3 +4,6 @@ export const GROUP_DETAIL_QUERY_KEY = "groupDetail";
 export const GROUP_CHALLENGES_QUERY_KEY = "groupChallenges";
 export const MY_PENDING_GROUP_POSTS_QUERY_KEY = "myPendingGroupPosts";
 export const GROUP_POSTS_QUERY_KEY = "groupPosts";
+export const GROUP_LEADERSHIP_INVITATIONS_QUERY_KEY = "groupLeadershipInvitations";
+export const GROUP_JOIN_REQUESTS_QUERY_KEY = "groupJoinRequests";
+export const GROUP_PENDING_INVITATIONS_QUERY_KEY = "groupPendingInvitations";

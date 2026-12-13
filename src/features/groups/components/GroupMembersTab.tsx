@@ -1,3 +1,4 @@
+import { GROUP_LEADERSHIP_INVITATIONS_QUERY_KEY } from "../hooks/group-query-keys";
 import { useEffect, useId, useRef, useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -300,6 +301,7 @@ export default function GroupMembersTab({
 
       invalidateGroupDetail(group.slug || group.id);
       void queryClient.invalidateQueries({ queryKey: ["groupMembers", group.id] });
+      void queryClient.invalidateQueries({ queryKey: [GROUP_LEADERSHIP_INVITATIONS_QUERY_KEY, group.id] });
       close();
       onMembersChanged?.();
     } catch (err: any) {

@@ -22,7 +22,7 @@ import {
   playNotificationSound,
   unlockNotificationAudio,
 } from "../lib/notification-sound";
-import { GROUPS_LIST_QUERY_KEY, GROUP_DETAIL_QUERY_KEY, GROUP_FEED_POSTS_QUERY_KEY, GROUP_POSTS_QUERY_KEY, MY_PENDING_GROUP_POSTS_QUERY_KEY } from "../features/groups/hooks/group-query-keys";
+import { GROUPS_LIST_QUERY_KEY, GROUP_DETAIL_QUERY_KEY, GROUP_FEED_POSTS_QUERY_KEY, GROUP_JOIN_REQUESTS_QUERY_KEY, GROUP_PENDING_INVITATIONS_QUERY_KEY, GROUP_POSTS_QUERY_KEY, MY_PENDING_GROUP_POSTS_QUERY_KEY } from "../features/groups/hooks/group-query-keys";
 import type { Group } from "../features/groups/types/group.types";
 import { FRIEND_REQUESTS_QUERY_KEY } from "../features/friends/hooks/useFriendsQueries";
 
@@ -201,6 +201,10 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
         if (incoming.type === "SYSTEM") {
           void queryClient.invalidateQueries({ queryKey: [GROUP_POSTS_QUERY_KEY, incoming.groupId] });
         }
+      }
+      if (incoming.groupId && (incoming.type === "GROUP_JOIN_REQUEST" || incoming.type === "GROUP_MEMBER_JOINED")) {
+        void queryClient.invalidateQueries({ queryKey: [GROUP_JOIN_REQUESTS_QUERY_KEY, incoming.groupId] });
+        void queryClient.invalidateQueries({ queryKey: [GROUP_PENDING_INVITATIONS_QUERY_KEY, incoming.groupId] });
       }
       const prefs = getNotificationPreferences();
       if (!isNotificationTypeEnabled(incoming.type, prefs)) return;

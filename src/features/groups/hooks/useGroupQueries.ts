@@ -1,8 +1,9 @@
+import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import groupsApi from "../api/groups.api";
 import postsApi from "../../posts/api/posts.api";
 import type { Post } from "../../posts/types/post.types";
-import type { Group } from "../types/group.types";
+import type { Group, GroupPage } from "../types/group.types";
 
 import { GROUPS_LIST_QUERY_KEY, GROUP_FEED_POSTS_QUERY_KEY, GROUP_DETAIL_QUERY_KEY, GROUP_CHALLENGES_QUERY_KEY, GROUP_POSTS_QUERY_KEY, MY_PENDING_GROUP_POSTS_QUERY_KEY } from "./group-query-keys";
 export { GROUP_POSTS_QUERY_KEY } from "./group-query-keys";
@@ -141,33 +142,50 @@ export function useGroupsListQuery(
   });
 }
 
+export function useDebouncedGroupSearch(value: string) {
+  const search = value.trim();
+  const [debounced, setDebounced] = useState(search);
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setDebounced(search), 250);
+    return () => window.clearTimeout(timeout);
+  }, [search]);
+  return search ? debounced : "";
+}
+
+type GroupDirectoryData = { pages: GroupPage<Group>[]; pageParams: (string | null)[] };
+const directoryQueryKey = [GROUPS_LIST_QUERY_KEY, "directory"] as const;
+
+export function useGroupDirectoryQuery(search: string, category: string, token?: string | null, userId?: string, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: [...directoryQueryKey, userId ?? "anonymous", search, category],
+    queryFn: ({ pageParam, signal }) => groupsApi.getGroupDirectory(search, category, pageParam, token, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page, _pages, _pageParam, pageParams) =>
+      page.endCursor && !pageParams.includes(page.endCursor) ? page.endCursor : undefined,
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
 export function useGroupFeedPostsQuery(
   token?: string | null,
   userId?: string,
   enabled = true,
 ) {
-  const scope = userId || "anonymous";
-  const cacheKey = `feed:${scope}`;
-  const cached = readGroupCache<any[]>(cacheKey);
-
-  return useQuery({
-    queryKey: [GROUP_FEED_POSTS_QUERY_KEY, scope],
+  return useInfiniteQuery({
+    queryKey: [GROUP_FEED_POSTS_QUERY_KEY, userId || "anonymous"],
     enabled: enabled && Boolean(userId),
-    queryFn: async () => {
-      const data = await postsApi.getPosts(
-        { filter: "GROUPS", limit: 50 },
-        token,
-        userId,
-      );
-      const filtered = (data || []).filter((p: any) => p.group || p.groupId);
-      writeGroupCache(cacheKey, filtered);
-      return filtered;
+    queryFn: async ({ pageParam, signal }) => {
+      await Promise.resolve();
+      signal.throwIfAborted();
+      const page = await postsApi.getFeedPage({ filter: "GROUPS" }, token ?? null, userId!, pageParam, signal);
+      return { ...page, posts: page.posts.filter((post) => post.group || post.groupId) };
     },
-    initialData: cached?.data,
-    initialDataUpdatedAt: 0,
-    staleTime: 10 * 60 * 1000,
+    initialPageParam: null as string | null,
+    getNextPageParam: (page, _pages, _pageParam, pageParams) =>
+      page.cursor && !pageParams.includes(page.cursor) ? page.cursor : undefined,
+    staleTime: 60_000,
     gcTime: 15 * 60 * 1000,
-    placeholderData: (previousData) => previousData,
     refetchOnWindowFocus: false,
   });
 }
@@ -279,29 +297,23 @@ export function useInvalidateGroupQueries() {
       queryClient.invalidateQueries({ queryKey: [GROUP_CHALLENGES_QUERY_KEY, groupId] }),
     invalidateMyPendingPosts: (groupId: string) =>
       queryClient.invalidateQueries({ queryKey: [MY_PENDING_GROUP_POSTS_QUERY_KEY, groupId] }),
-    updateGroupMembershipInCache: (groupId: string, isMember: boolean, isPending = false) => {
+    updateGroupMembershipInCache: (groupId: string, userId: string, isMember: boolean, isPending = false) => {
       const nextStatus = isMember ? "APPROVED" : isPending ? "PENDING" : "NONE";
-      // Update in groupsList queries
-      queryClient.setQueriesData({ queryKey: [GROUPS_LIST_QUERY_KEY] }, (oldGroups: any) => {
-        if (!Array.isArray(oldGroups)) return oldGroups;
-        return oldGroups.map((g: any) => {
-          if (g.id === groupId || g.slug === groupId) {
-            const currentCount = g.membersCount ?? 0;
-            const wasMember = Boolean(g.isMember);
-            const delta = isMember === wasMember ? 0 : isMember ? 1 : -1;
-            return {
-              ...g,
-              isMember,
-              myMembershipStatus: nextStatus,
-              membersCount: Math.max(0, currentCount + delta),
-            };
-          }
-          return g;
-        });
-      });
+      const updateMemberStatus = (group: Group): Group => {
+        if (group.id !== groupId && group.slug !== groupId) return group;
+        const delta = isMember === Boolean(group.isMember) ? 0 : isMember ? 1 : -1;
+        return {
+          ...group, isMember, myMembershipStatus: nextStatus,
+          membersCount: Math.max(0, (group.membersCount ?? 0) + delta),
+        };
+      };
+      queryClient.setQueriesData<Group[]>({ queryKey: [GROUPS_LIST_QUERY_KEY, userId] }, (groups) =>
+        Array.isArray(groups) ? groups.map(updateMemberStatus) : groups);
+      queryClient.setQueriesData<GroupDirectoryData>({ queryKey: [...directoryQueryKey, userId] }, (data) =>
+        data && { ...data, pages: data.pages.map((page) => ({ ...page, nodes: page.nodes.map(updateMemberStatus) })) });
 
       // Update in groupDetail queries
-      queryClient.setQueriesData({ queryKey: [GROUP_DETAIL_QUERY_KEY] }, (oldGroup: any) => {
+      queryClient.setQueriesData({ queryKey: [GROUP_DETAIL_QUERY_KEY, userId] }, (oldGroup: any) => {
         if (!oldGroup || (oldGroup.id !== groupId && oldGroup.slug !== groupId)) {
           return oldGroup;
         }
@@ -388,13 +400,13 @@ export function useInvalidateGroupQueries() {
         const [first, ...rest] = data.pages;
         return { ...data, pages: [{ ...first, posts: [newPost, ...first.posts] }, ...rest] };
       });
-      // Add to group feed query
-      queryClient.setQueriesData(
-        { queryKey: [GROUP_FEED_POSTS_QUERY_KEY] },
-        (oldPosts: any) => {
-          if (!Array.isArray(oldPosts)) return [newPost];
-          return [newPost, ...oldPosts.filter((p: any) => p.id !== newPost.id)];
-        }
+      queryClient.setQueriesData<GroupPostPages>(
+        { queryKey: [GROUP_FEED_POSTS_QUERY_KEY], predicate: ({ queryKey }) => queryKey[1] === newPost.authorId },
+        (data) => {
+          if (!data?.pages.length || data.pages.some((page) => page.posts.some((post) => post.id === newPost.id))) return data;
+          const [first, ...rest] = data.pages;
+          return { ...data, pages: [{ ...first, posts: [newPost, ...first.posts] }, ...rest] };
+        },
       );
     },
     updatePostInGroup: (groupId: string, updatedPost: any) => {
@@ -402,12 +414,9 @@ export function useInvalidateGroupQueries() {
         { queryKey: [GROUP_POSTS_QUERY_KEY, groupId] },
         (data) => updateGroupPostPages(data, (posts) => posts.map((post) => post.id === updatedPost.id ? { ...post, ...updatedPost } : post)),
       );
-      queryClient.setQueriesData(
+      queryClient.setQueriesData<GroupPostPages>(
         { queryKey: [GROUP_FEED_POSTS_QUERY_KEY] },
-        (oldPosts: any) => {
-          if (!Array.isArray(oldPosts)) return oldPosts;
-          return oldPosts.map((p: any) => (p.id === updatedPost.id ? { ...p, ...updatedPost } : p));
-        }
+        (data) => updateGroupPostPages(data, (posts) => posts.map((post) => post.id === updatedPost.id ? { ...post, ...updatedPost } : post)),
       );
     },
     deletePostFromGroup: (groupId: string, postId: string) => {
@@ -415,12 +424,9 @@ export function useInvalidateGroupQueries() {
         { queryKey: [GROUP_POSTS_QUERY_KEY, groupId] },
         (data) => updateGroupPostPages(data, (posts) => posts.filter((post) => post.id !== postId)),
       );
-      queryClient.setQueriesData(
+      queryClient.setQueriesData<GroupPostPages>(
         { queryKey: [GROUP_FEED_POSTS_QUERY_KEY] },
-        (oldPosts: any) => {
-          if (!Array.isArray(oldPosts)) return oldPosts;
-          return oldPosts.filter((p: any) => p.id !== postId);
-        }
+        (data) => updateGroupPostPages(data, (posts) => posts.filter((post) => post.id !== postId)),
       );
     },
   };

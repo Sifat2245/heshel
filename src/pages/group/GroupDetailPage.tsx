@@ -209,7 +209,7 @@ const GroupDetailPage = () => {
     const wasMember = Boolean(group.isMember);
 
     if (wasMember || isPending) {
-      updateGroupMembershipInCache(group.id, false, false);
+      updateGroupMembershipInCache(group.id, user.id, false, false);
       try {
         await groupsApi.leaveGroup(group.id || group.slug, session?.session?.token);
         notify.info(isPending ? `Cancelled request to join ${group.name}` : `Left ${group.name}`);
@@ -220,7 +220,7 @@ const GroupDetailPage = () => {
         invalidateAllGroups();
         invalidateFeed();
       } catch (err: any) {
-        updateGroupMembershipInCache(group.id, wasMember, isPending);
+        updateGroupMembershipInCache(group.id, user.id, wasMember, isPending);
         notify.error(err.message || 'Could not update your group membership. Please try again.');
       }
       return;
@@ -277,10 +277,10 @@ const GroupDetailPage = () => {
         throw new Error('This group invitation is no longer available.');
       }
       if (result.status === 'PENDING_APPROVAL') {
-        updateGroupMembershipInCache(joinDestination.id, false, true);
+        updateGroupMembershipInCache(joinDestination.id, user.id, false, true);
         notify.info(`Join request sent for ${joinDestination.name}. Waiting for approval.`);
       } else {
-        updateGroupMembershipInCache(joinDestination.id, true, false);
+        updateGroupMembershipInCache(joinDestination.id, user.id, true, false);
         notify.success(`Joined ${joinDestination.name}!`, 'Welcome', true);
       }
       refreshMembership(joinDestination.id);

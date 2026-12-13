@@ -527,6 +527,18 @@ export const GROUPS_QUERY = gql`
   }
 `;
 
+export const GROUP_DIRECTORY_QUERY = gql`
+  query GetGroupDirectory($search: String, $category: String, $after: ID) {
+    groupDirectoryPage(search: $search, category: $category, after: $after) {
+      endCursor
+      nodes {
+        id name slug description coverImage avatar privacy discoverability joinMode status
+        ownerId createdById membersCount isMember myMembershipStatus currentUserRole
+      }
+    }
+  }
+`;
+
 export const GROUP_QUERY = gql`
   query GetGroupBySlug($slug: String!, $memberLimit: Int) {
     group(slug: $slug, memberLimit: $memberLimit) {
@@ -662,22 +674,39 @@ export const GROUP_MEMBERS_QUERY = gql`
   }
 `;
 
+export const GROUP_LEADERSHIP_INVITATIONS_QUERY = gql`
+  query GetGroupLeadershipInvitations($groupId: ID!, $after: ID) {
+    groupLeadershipInvitations(groupId: $groupId, after: $after) {
+      nodes {
+        id role createdAt
+        invitee { id name image }
+        inviter { id name }
+      }
+      endCursor
+    }
+  }
+`;
+
 export const GROUP_JOIN_REQUESTS_QUERY = gql`
-  query GetGroupJoinRequests($groupId: ID!) {
-    groupJoinRequests(groupId: $groupId) {
-      id
-      groupId
-      userId
-      role
-      isApproved
-      acceptedRulesVersion
-      acceptedRulesAt
-      createdAt
-      user {
+  query GetGroupJoinRequests($groupId: ID!, $search: String, $after: ID) {
+    groupJoinRequestsPage(groupId: $groupId, search: $search, after: $after) {
+      endCursor
+      totalCount
+      nodes {
         id
-        name
-        image
-        bio
+        groupId
+        userId
+        role
+        isApproved
+        acceptedRulesVersion
+        acceptedRulesAt
+        createdAt
+        user {
+          id
+          name
+          image
+          bio
+        }
       }
     }
   }
@@ -713,24 +742,28 @@ export const MY_PENDING_GROUP_POSTS_QUERY = gql`
 `;
 
 export const GROUP_PENDING_INVITATIONS_QUERY = gql`
-  query GetGroupPendingInvitations($groupId: ID!) {
-    groupPendingInvitations(groupId: $groupId) {
-      id
-      groupId
-      inviterId
-      inviteeId
-      role
-      status
-      createdAt
-      inviter {
+  query GetGroupPendingInvitations($groupId: ID!, $search: String, $after: ID) {
+    groupPendingInvitationsPage(groupId: $groupId, search: $search, after: $after) {
+      endCursor
+      totalCount
+      nodes {
         id
-        name
-        image
-      }
-      invitee {
-        id
-        name
-        image
+        groupId
+        inviterId
+        inviteeId
+        role
+        status
+        createdAt
+        inviter {
+          id
+          name
+          image
+        }
+        invitee {
+          id
+          name
+          image
+        }
       }
     }
   }

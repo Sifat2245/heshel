@@ -1,40 +1,35 @@
-import React from 'react';
+import { Link } from 'react-router';
+import { motion, useReducedMotion } from 'framer-motion';
 import image from '../assets/404.jpg';
-import { Link } from 'react-router'; 
-import { motion } from 'framer-motion';
 
-const MotionDiv = motion.div;
+export default function NotFound() {
+  const reducedMotion = useReducedMotion();
 
-const NotFound = () => {
-    return (
-        <div
-            style={{ backgroundImage: `url(${image})` }}
-            className="w-full min-h-dvh bg-cover bg-center flex items-center justify-center lg:justify-end px-4 py-10 md:px-12"
+  return (
+    <main className="relative isolate flex min-h-dvh flex-col bg-[#edf0f1] text-gray-900 lg:justify-center dark:bg-[#18191a] dark:text-gray-100">
+      <div aria-hidden="true" className="relative h-[min(45svh,26rem)] lg:absolute lg:inset-0 lg:-z-10 lg:h-full">
+        <img src={image} alt="" className="size-full object-cover object-[27%_48%] lg:object-center" />
+        <div className="absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-[#edf0f1] to-transparent lg:hidden dark:from-[#18191a]" />
+        <div className="absolute inset-0 hidden bg-linear-to-r from-black/10 via-[#18191a]/90 to-[#18191a] dark:lg:block" />
+      </div>
+
+      <div className="flex flex-1 items-center justify-center px-5 py-8 sm:px-8 lg:flex-none lg:justify-end lg:px-[5vw] lg:py-12">
+        <motion.div
+          initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3 }}
+          className="w-full max-w-xl space-y-4 text-center lg:max-w-[48%] xl:max-w-xl"
         >
-            <MotionDiv
-                initial={{ opacity: 0, x: 50 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.8 }}
-                className="bg-white/95 dark:bg-[#242526]/95 text-gray-900 dark:text-gray-100 p-6 sm:p-10 rounded-2xl text-center w-full max-w-lg shadow-xl space-y-4"
-            >
-                <p className="text-sm font-bold tracking-widest text-[#e02f21]">404 · HESHEL</p>
-                <h1 className="text-3xl sm:text-4xl font-bold">This page is off the menu</h1>
-                <p className="text-sm sm:text-base text-gray-500 dark:text-gray-400 leading-relaxed">
-                    We couldn’t find this page. It may have moved, or the link may be incomplete. There’s still plenty of good food in your feed.
-                </p>
-
-                <Link
-                    to="/"
-                    className="inline-block mt-4 px-6 py-3 bg-[#e02f21] text-white font-semibold rounded-xl hover:bg-[#c22417] transition"
-                    data-tip="Go back to the home page"
-                >
-                    Back to the feed
-                </Link>
-
-                
-            </MotionDiv>
-        </div>
-    );
-};
-
-export default NotFound;
+          <p className="text-sm font-bold tracking-widest text-[#b92b20] dark:text-[#ff8579]">404 · HESHEL</p>
+          <h1 className="text-balance text-4xl font-bold leading-tight sm:text-[2.75rem]">This page is off the menu</h1>
+          <p className="mx-auto max-w-[48ch] text-pretty text-lg text-gray-700 dark:text-gray-300">
+            We couldn’t find this page. It may have moved, or the link may be incomplete. There’s still plenty of good food in your feed.
+          </p>
+          <Link to="/" className="mt-3 inline-block rounded-xl bg-[#e02f21] px-6 py-3 text-base font-semibold text-white transition hover:bg-[#c22417]">
+            Back to the feed
+          </Link>
+        </motion.div>
+      </div>
+    </main>
+  );
+}

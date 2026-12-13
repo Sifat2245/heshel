@@ -117,7 +117,7 @@ export const GroupManageView: React.FC<GroupManageViewProps> = ({
         <GroupRulesPanel key={group.id} group={group} isAdmin={isAdmin} token={token} onUpdated={onGroupUpdated} />
       )}
       {section === "COMMUNITY_ROLES" && (
-        <CommunityRolesPanel group={group} onMembersChanged={onGroupUpdated} />
+        <CommunityRolesPanel group={group} isAdmin={isAdmin} token={token} onMembersChanged={onGroupUpdated} />
       )}
       {section === "SETTINGS" && (
         <GroupSettingsPanel

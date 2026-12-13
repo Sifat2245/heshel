@@ -198,3 +198,17 @@ export interface CreateGroupPayload {
   requiresPostApproval?: boolean;
   invitedUserIds?: string[];
 }
+
+
+export interface PendingLeadershipInvitation {
+  id: string;
+  role: GroupLeadershipRole;
+  createdAt: string;
+  invitee: { id: string; name: string; image?: string | null };
+  inviter: { id: string; name: string };
+}
+
+export interface GroupPage<T> {
+  nodes: T[];
+  endCursor: string | null;
+}

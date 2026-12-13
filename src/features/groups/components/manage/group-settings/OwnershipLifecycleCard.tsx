@@ -1,5 +1,7 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { GROUP_LEADERSHIP_INVITATIONS_QUERY_KEY } from "../../../hooks/group-query-keys";
 import { ArchiveRestore, Crown, PauseCircle, AlertTriangle, X } from "lucide-react";
 import Button from "../../../../../components/ui/Button";
 import Modal from "../../../../../components/ui/Modal";
@@ -25,6 +27,7 @@ export const OwnershipLifecycleCard: React.FC<OwnershipLifecycleCardProps> = ({
   const { user } = useAuth();
   const { notify } = useToast();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { invalidateAllGroups, invalidateGroupPosts, invalidateGroupFeed } = useInvalidateGroupQueries();
   const { invalidateFeed } = useInvalidateFeedQueries();
 
@@ -53,6 +56,7 @@ export const OwnershipLifecycleCard: React.FC<OwnershipLifecycleCardProps> = ({
         "OWNER",
         token || null
       );
+      void queryClient.invalidateQueries({ queryKey: [GROUP_LEADERSHIP_INVITATIONS_QUERY_KEY, group.id] });
       notify.success("Ownership invitation sent.");
       setSelectedCandidate(null);
       setConfirmTransferModal(false);
@@ -132,6 +136,11 @@ export const OwnershipLifecycleCard: React.FC<OwnershipLifecycleCardProps> = ({
             Transfer ownership
           </Button>
         </div>
+        {isOwner && (
+          <Link to={`/group/${group.slug}/manage/roles`} className="inline-block text-sm font-semibold text-[#e02f21] hover:underline">
+            View pending leadership invitations
+          </Link>
+        )}
       </div>
 
       {/* Group status action */}

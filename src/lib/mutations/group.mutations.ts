@@ -176,6 +176,12 @@ export const INVITE_GROUP_LEADERSHIP_MUTATION = gql`
   }
 `;
 
+export const CANCEL_GROUP_LEADERSHIP_INVITATION_MUTATION = gql`
+  mutation CancelGroupLeadershipInvitation($groupId: ID!, $invitationId: ID!) {
+    cancelGroupLeadershipInvitation(groupId: $groupId, invitationId: $invitationId)
+  }
+`;
+
 export const UPDATE_GROUP_COVER_MUTATION = gql`
   mutation UpdateGroupCover($groupId: ID!, $coverImage: String!) {
     updateGroupCover(groupId: $groupId, coverImage: $coverImage) {

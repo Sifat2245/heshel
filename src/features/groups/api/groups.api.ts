@@ -1,12 +1,14 @@
 import { apolloClient } from "../../../lib/graphql/client";
 import {
   GROUPS_QUERY,
+  GROUP_DIRECTORY_QUERY,
   GROUP_QUERY,
   GROUP_PREVIEW_QUERY,
   GROUP_MEMBERS_QUERY,
   GROUP_BANS_QUERY,
   GROUP_POST_REPORTS_QUERY,
   GROUP_JOIN_REQUESTS_QUERY,
+  GROUP_LEADERSHIP_INVITATIONS_QUERY,
   GROUP_PENDING_POSTS_QUERY,
   MY_PENDING_GROUP_POSTS_QUERY,
   GROUP_PENDING_INVITATIONS_QUERY,
@@ -39,11 +41,12 @@ import {
   RESOLVE_GROUP_POST_REPORT_MUTATION,
   UPDATE_GROUP_RULES_MUTATION,
   INVITE_GROUP_LEADERSHIP_MUTATION,
+  CANCEL_GROUP_LEADERSHIP_INVITATION_MUTATION,
 } from "../../../lib/mutations/group.mutations";
 import { Group, GroupBansPage, GroupMembersPage, CreateGroupPayload, PendingGroupPostsPage, GroupPostReviewDecision, GroupRule, GroupRuleSet, GroupRulesAcceptance, GroupLeadershipRole } from "../types/group.types";
 import type {
   GroupInviteLink, GroupInvitePreview, GroupJoinRequest, GroupMember, GroupPendingInvitation,
-  GroupPostReportsPage, GroupPreview, GroupReportAction,
+  GroupPage, GroupPostReportsPage, GroupPreview, GroupReportAction, PendingLeadershipInvitation,
 } from "../types/group.types";
 
 interface GroupJoinResult {
@@ -136,6 +139,27 @@ export const groupsApi = {
     });
   },
 
+  getLeadershipInvitations: async (groupId: string, after: string | null, token?: string | null, signal?: AbortSignal) => {
+    const { data } = await apolloClient.query<{
+      groupLeadershipInvitations: { nodes: PendingLeadershipInvitation[]; endCursor: string | null };
+    }>({
+      query: GROUP_LEADERSHIP_INVITATIONS_QUERY,
+      variables: { groupId, after },
+      fetchPolicy: "no-cache",
+      context: { queryDeduplication: false, fetchOptions: { signal }, ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}) },
+    });
+    return data.groupLeadershipInvitations;
+  },
+
+  cancelLeadershipInvitation: async (groupId: string, invitationId: string, token?: string | null) => {
+    const { data } = await apolloClient.mutate<{ cancelGroupLeadershipInvitation: boolean }>({
+      mutation: CANCEL_GROUP_LEADERSHIP_INVITATION_MUTATION,
+      variables: { groupId, invitationId },
+      context: token ? { headers: { authorization: `Bearer ${token}` } } : undefined,
+    });
+    return data?.cancelGroupLeadershipInvitation === true;
+  },
+
   getPendingPosts: async (groupId: string, after: string | null, token?: string | null, signal?: AbortSignal) => {
     const { data } = await apolloClient.query<{ groupPendingPosts: PendingGroupPostsPage }>({
       query: GROUP_PENDING_POSTS_QUERY,
@@ -202,6 +226,16 @@ export const groupsApi = {
     });
 
     return data?.groups || [];
+  },
+
+  getGroupDirectory: async (search: string, category: string, after: string | null, token?: string | null, signal?: AbortSignal) => {
+    const { data } = await apolloClient.query<{ groupDirectoryPage: GroupPage<Group> }>({
+      query: GROUP_DIRECTORY_QUERY,
+      variables: { search, category, after },
+      fetchPolicy: "no-cache",
+      context: { queryDeduplication: false, fetchOptions: { signal }, ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}) },
+    });
+    return data.groupDirectoryPage;
   },
 
   getGroupBySlug: async (
@@ -415,16 +449,14 @@ export const groupsApi = {
     return data?.respondGroupInvitation;
   },
 
-  getJoinRequests: async (groupId: string, token: string | null = null) => {
-    const { data } = await apolloClient.query<{ groupJoinRequests: GroupJoinRequest[] }>({
+  getJoinRequests: async (groupId: string, search: string, after: string | null, token?: string | null, signal?: AbortSignal) => {
+    const { data } = await apolloClient.query<{ groupJoinRequestsPage: GroupPage<GroupJoinRequest> & { totalCount: number | null } }>({
       query: GROUP_JOIN_REQUESTS_QUERY,
-      variables: { groupId },
-      fetchPolicy: "network-only",
-      context: token
-        ? { headers: { authorization: `Bearer ${token}` } }
-        : undefined,
+      variables: { groupId, search, after },
+      fetchPolicy: "no-cache",
+      context: { queryDeduplication: false, fetchOptions: { signal }, ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}) },
     });
-    return data?.groupJoinRequests || [];
+    return data.groupJoinRequestsPage;
   },
 
   handleJoinRequest: async (
@@ -443,16 +475,14 @@ export const groupsApi = {
     return Boolean(data?.handleGroupJoinRequest);
   },
 
-  getPendingInvitations: async (groupId: string, token: string | null = null) => {
-    const { data } = await apolloClient.query<{ groupPendingInvitations: GroupPendingInvitation[] }>({
+  getPendingInvitations: async (groupId: string, search: string, after: string | null, token?: string | null, signal?: AbortSignal) => {
+    const { data } = await apolloClient.query<{ groupPendingInvitationsPage: GroupPage<GroupPendingInvitation> & { totalCount: number | null } }>({
       query: GROUP_PENDING_INVITATIONS_QUERY,
-      variables: { groupId },
-      fetchPolicy: "network-only",
-      context: token
-        ? { headers: { authorization: `Bearer ${token}` } }
-        : undefined,
+      variables: { groupId, search, after },
+      fetchPolicy: "no-cache",
+      context: { queryDeduplication: false, fetchOptions: { signal }, ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}) },
     });
-    return data?.groupPendingInvitations || [];
+    return data.groupPendingInvitationsPage;
   },
 
   cancelInvitation: async (

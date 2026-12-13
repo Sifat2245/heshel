@@ -1,6 +1,6 @@
 import { useSocial } from '../../features/community/model/useSocial';
 import { resolveGroup } from '../../features/community/model/community-domain';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useSession } from '../../lib/auth-client';
 import SocialHeader from '../../widgets/navbar/SocialHeader';
@@ -17,9 +17,12 @@ import GroupCard from '../../features/groups/components/GroupCard';
 import GroupHoverLink from '../../features/groups/components/GroupHoverLink';
 import {
   useGroupsListQuery,
+  useDebouncedGroupSearch,
+  useGroupDirectoryQuery,
   useGroupFeedPostsQuery,
   useInvalidateGroupQueries,
 } from '../../features/groups/hooks/useGroupQueries';
+import { uniquePreservingOrder } from '../../features/posts/model/post-policy';
 import { useInvalidateFeedQueries } from '../../features/posts/hooks/useFeedQueries';
 import { useToast } from '../../context/ToastContext';
 import defaultGroupCover from '../../assets/group/group-default.png';
@@ -53,6 +56,8 @@ const GroupsPage: React.FC = () => {
   const { notify } = useToast();
   const { user, state: social } = useSocial();
   const token = session?.session?.token;
+  const scrollRef = useRef<HTMLElement>(null);
+  const pageEndRef = useRef<HTMLDivElement>(null);
 
   // View state: 'FEED' | 'DISCOVER' | 'YOUR_GROUPS'
   const initialView = (searchParams.get('tab') as GroupView) || 'FEED';
@@ -60,6 +65,7 @@ const GroupsPage: React.FC = () => {
 
   const [groupSearch, setGroupSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const search = useDebouncedGroupSearch(groupSearch);
 
   const currentUserId = user?.id || session?.user?.id;
 
@@ -70,17 +76,34 @@ const GroupsPage: React.FC = () => {
     isError: groupsError,
     refetch: refetchGroups,
   } = useGroupsListQuery({ myGroups: true }, token, currentUserId);
-  const {
-    data: discoverGroups = [],
-    isLoading: loadingDiscover,
-    isError: discoverError,
-    refetch: refetchDiscover,
-  } = useGroupsListQuery({ enabled: activeView === 'DISCOVER' }, token, currentUserId);
+  const searchingGroups = groupSearch.trim() !== search;
+  const directory = useGroupDirectoryQuery(
+    search, selectedCategory === 'All' ? '' : selectedCategory.split(' & ')[0],
+    token, currentUserId, activeView === 'DISCOVER' && !searchingGroups,
+  );
 
   const {
-    data: groupPosts = [],
-    isLoading: loadingPosts,
+    data: feedData, isLoading: loadingPosts, isError: feedError, isFetching: fetchingFeed,
+    fetchNextPage: fetchNextFeedPage, hasNextPage: hasNextFeedPage,
+    isFetchingNextPage: fetchingNextFeedPage, isFetchNextPageError: nextFeedError,
+    refetch: refetchFeed,
   } = useGroupFeedPostsQuery(token, currentUserId, activeView === 'FEED');
+  const groupPosts = uniquePreservingOrder(feedData?.pages.flatMap((page) => page.posts) ?? []);
+
+  const prefetchNextPage = activeView === 'FEED'
+    ? hasNextFeedPage && !fetchingFeed && !feedError
+    : activeView === 'DISCOVER' && !searchingGroups && directory.hasNextPage && !directory.isFetching && !directory.isError;
+  const fetchMore = activeView === 'FEED' ? fetchNextFeedPage : directory.fetchNextPage;
+  useEffect(() => {
+    const root = scrollRef.current;
+    const end = pageEndRef.current;
+    if (!root || !end || !prefetchNextPage) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) void fetchMore({ cancelRefetch: false });
+    }, { root, rootMargin: '0px 0px 1000px 0px' });
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, [activeView, prefetchNextPage, fetchMore]);
 
   const {
     updateGroupMembershipInCache,
@@ -112,7 +135,7 @@ const GroupsPage: React.FC = () => {
     const wasMember = Boolean(group.isMember);
 
     if (wasMember || isPending) {
-      updateGroupMembershipInCache(group.id, false, false);
+      updateGroupMembershipInCache(group.id, user.id, false, false);
       try {
         await groupsApi.leaveGroup(group.id || group.slug, token);
         notify.info(isPending ? `Cancelled request to join ${group.name}` : `Left ${group.name}`);
@@ -120,7 +143,7 @@ const GroupsPage: React.FC = () => {
         invalidateGroupFeed();
         invalidateFeed();
       } catch (err: any) {
-        updateGroupMembershipInCache(group.id, wasMember, isPending);
+        updateGroupMembershipInCache(group.id, user.id, wasMember, isPending);
         notify.error(err.message || 'Action failed');
       }
       return;
@@ -141,13 +164,12 @@ const GroupsPage: React.FC = () => {
   const managedGroups = groups.filter((group) => getManagedRole(group));
   const joinedGroupsSidebar = groups.filter((group) => group.isMember && !getManagedRole(group));
 
-  const filteredGroups = discoverGroups
-    .map((group) => resolveGroup(group, social.members[group.id], currentUserId))
-    .filter((group) =>
-      group.name.toLowerCase().includes(groupSearch.toLowerCase()) &&
-      (selectedCategory === 'All' || group.category === selectedCategory ||
-        `${group.name} ${group.description}`.toLowerCase().includes(selectedCategory.split(' & ')[0].toLowerCase()))
-    );
+  const discoverGroups = uniquePreservingOrder(directory.data?.pages.flatMap((page) => page.nodes) ?? [])
+    .map((group) => resolveGroup(group, social.members[group.id], currentUserId));
+  const changeGroupSearch = (value: string) => {
+    setGroupSearch(value);
+    if (activeView !== 'DISCOVER') handleSelectView('DISCOVER');
+  };
   useEffect(() => { const tab = searchParams.get('tab'); setActiveView(tab === 'DISCOVER' || tab === 'YOUR_GROUPS' ? tab : 'FEED'); }, [searchParams]);
 
   return (
@@ -183,7 +205,8 @@ const GroupsPage: React.FC = () => {
               <input
                 type="text"
                 value={groupSearch}
-                onChange={(e) => setGroupSearch(e.target.value)}
+                onChange={(e) => changeGroupSearch(e.target.value)}
+                aria-label="Search groups"
                 placeholder="Search groups"
                 className="w-full pl-10 pr-4 py-2 bg-gray-100 dark:bg-[#3a3b3c] rounded-full text-sm font-medium text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-[#e02f21] transition"
               />
@@ -383,7 +406,7 @@ const GroupsPage: React.FC = () => {
         </aside>
 
         {/* CENTER / MAIN CONTENT (Feed, Discover, or Your Groups) */}
-        <main className="flex-1 min-w-0 min-h-0 w-full h-full overflow-y-auto no-scrollbar py-4 sm:py-6 px-3.5 sm:px-6 lg:px-8">
+        <main ref={scrollRef} className="flex-1 min-w-0 min-h-0 w-full h-full overflow-y-auto no-scrollbar py-4 sm:py-6 px-3.5 sm:px-6 lg:px-8">
           {/* Mobile Navigation Tabs (< lg screens) with More dropdown */}
           <ResponsiveTabs
             items={[
@@ -418,7 +441,7 @@ const GroupsPage: React.FC = () => {
                   <PostSkeleton />
                   <PostSkeleton compact />
                 </SkeletonGroup>
-              ) : groupPosts.length > 0 ? (
+              ) : groupPosts.length > 0 || hasNextFeedPage || feedError ? (
                 groupPosts.map((post) => (
                   <PostCard
                     key={post.id}
@@ -454,6 +477,17 @@ const GroupsPage: React.FC = () => {
                   </button>
                 </div>
               )}
+              {feedError && (
+                <div className="rounded-xl border border-gray-200 bg-white p-4 text-sm dark:border-gray-800 dark:bg-[#242526]">
+                  <p>{groupPosts.length ? 'Couldn’t load more group posts.' : 'Couldn’t load your group feed.'}</p>
+                  <button type="button" className="mt-1 font-semibold text-[#e02f21] hover:underline"
+                    onClick={() => void (nextFeedError ? fetchNextFeedPage({ cancelRefetch: false }) : refetchFeed())}>
+                    Try again
+                  </button>
+                </div>
+              )}
+              {fetchingNextFeedPage && <SkeletonGroup label="Loading more group posts"><PostSkeleton compact /></SkeletonGroup>}
+              <div ref={pageEndRef} aria-hidden="true" className="h-px" />
             </div>
           )}
 
@@ -483,6 +517,13 @@ const GroupsPage: React.FC = () => {
                 </Link>
               </div>
 
+              <label className="relative block lg:hidden">
+                <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input type="search" value={groupSearch} onChange={(event) => changeGroupSearch(event.target.value)}
+                  aria-label="Search groups" placeholder="Search groups"
+                  className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-4 text-base dark:border-gray-800 dark:bg-[#242526]" />
+              </label>
+
               {/* Category Pills (Responsive with More dropdown) */}
               <ResponsiveTabs
                 items={DISCOVER_CATEGORIES.map((cat) => ({ id: cat, label: cat }))}
@@ -492,14 +533,14 @@ const GroupsPage: React.FC = () => {
               />
 
               <div className={groupCardGrid}>
-                {discoverError && (
-                  <button type="button" onClick={() => void refetchDiscover()}
+                {!searchingGroups && directory.isError && (
+                  <button type="button" onClick={() => void (directory.isFetchNextPageError ? directory.fetchNextPage({ cancelRefetch: false }) : directory.refetch())}
                     className="col-span-full text-left text-sm font-semibold text-[#c62820] dark:text-red-400 hover:underline"
                   >
                     Couldn’t load groups. Try again
                   </button>
                 )}
-                {!loadingDiscover && !discoverError && !filteredGroups.length && (
+                {!searchingGroups && !directory.isPending && !directory.isError && !discoverGroups.length && (
                   <div className="col-span-full rounded-2xl border border-gray-200 bg-white p-8 text-center dark:border-gray-700 dark:bg-[#242526]">
                     <h3 className="font-bold">No groups match your search</h3>
                     <button type="button" onClick={() => { setGroupSearch(''); setSelectedCategory('All'); }}
@@ -509,10 +550,11 @@ const GroupsPage: React.FC = () => {
                     </button>
                   </div>
                 )}
-                {loadingDiscover
-                  ? [1, 2, 3].map((index) => <GroupCardSkeleton key={index} />)
-                  : filteredGroups.map((group) => <GroupCard key={group.id} group={group} onJoinToggle={handleJoinToggle} />)}
+                {!searchingGroups && discoverGroups.map((group) => <GroupCard key={group.id} group={group} onJoinToggle={handleJoinToggle} />)}
+                {(searchingGroups || directory.isPending || directory.isFetchingNextPage) &&
+                  [1, 2, 3].map((index) => <GroupCardSkeleton key={index} />)}
               </div>
+              <div ref={pageEndRef} aria-hidden="true" className="h-px" />
             </div>
           )}
 
