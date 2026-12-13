@@ -72,13 +72,14 @@ export function useRecipeLibraryActions() {
   const { actor, api, demo, key } = useKitchenViewer();
   const { state, update } = useKitchen();
   const cache = useQueryClient();
+  const libraryKey = ["recipeLibrary", ...key];
   const importable = !demo && Boolean(actor) && !state.libraryImported
     ? state.collections.filter(({ id, recipeIds }) => id !== "saved" || recipeIds.length > 0)
     : [];
 
   async function refresh() {
     await Promise.all([
-      cache.invalidateQueries({ queryKey: ["recipeLibrary", ...key] }),
+      cache.invalidateQueries({ queryKey: libraryKey }),
       cache.invalidateQueries({ queryKey: ["savedRecipes", ...key] }),
     ]);
   }
@@ -102,7 +103,14 @@ export function useRecipeLibraryActions() {
     async saveCookbook(name: string, id?: string) {
       if (demo) return writeLocalCookbook(name, id);
       const cookbook = id ? await api.renameCookbook(id, name) : await api.createCookbook(name);
-      await refresh();
+      await cache.cancelQueries({ queryKey: libraryKey, exact: true });
+      cache.setQueryData<Library>(libraryKey, (library) => library && ({
+        ...library,
+        cookbooks: library.cookbooks.some((item) => item.id === cookbook.id)
+          ? library.cookbooks.map((item) => item.id === cookbook.id ? cookbook : item)
+          : [cookbook, ...library.cookbooks],
+      }));
+      void cache.invalidateQueries({ queryKey: libraryKey, exact: true });
       return cookbook;
     },
     async deleteCookbook(id: string) {

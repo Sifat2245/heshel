@@ -450,7 +450,7 @@ const GroupDetailPage = () => {
 
         <main
           ref={mainScrollRef}
-          className="flex-1 min-w-0 min-h-0 h-full overflow-y-auto no-scrollbar w-full"
+          className="flex-1 min-w-0 min-h-0 h-full overflow-y-auto w-full"
         >
           {isPendingPostsRoute && user ? (
             <MyPendingGroupPosts key={group.id} group={group} userId={user.id} token={session?.session?.token} />

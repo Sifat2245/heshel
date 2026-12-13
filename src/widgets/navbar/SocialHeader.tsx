@@ -354,8 +354,10 @@ const SocialHeader: React.FC<SocialHeaderProps> = ({
               <button
                 type="button"
                 onClick={onToggleRightSidebar}
-                className="xl:hidden relative w-9 h-9 rounded-full bg-[#f0f2f5] dark:bg-[#3a3b3c] hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 flex items-center justify-center transition cursor-pointer shrink-0"
-                title="Filter Recipes & Food"
+                className="feed-filter-panel:hidden relative w-9 h-9 rounded-full bg-[#f0f2f5] dark:bg-[#3a3b3c] hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 flex items-center justify-center transition cursor-pointer shrink-0"
+                title="Feed filters"
+                aria-label="Feed filters"
+                aria-haspopup="dialog"
               >
                 <SlidersHorizontal size={18} />
                 {hasActiveFilters && (
@@ -487,7 +489,7 @@ const SocialHeader: React.FC<SocialHeaderProps> = ({
               </button>
             </div>
             <div
-              className="flex-1 overflow-y-auto p-3 no-scrollbar"
+              className="flex-1 overflow-y-auto p-3"
               onClick={() => setGlobalMenuOpen(false)}
             >
               <LeftSidebar />

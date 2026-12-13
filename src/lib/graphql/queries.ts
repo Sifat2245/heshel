@@ -214,6 +214,8 @@ export const FEED_QUERY = gql`
     $after: String
     $type: String
     $cuisine: String
+    $maxTime: Int
+    $tag: String
     $search: String
     $authorId: ID
     $groupId: ID
@@ -226,6 +228,8 @@ export const FEED_QUERY = gql`
       after: $after
       type: $type
       cuisine: $cuisine
+      maxTime: $maxTime
+      tag: $tag
       search: $search
       authorId: $authorId
       groupId: $groupId

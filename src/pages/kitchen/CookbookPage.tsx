@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { BookOpen, Bookmark, Pencil, Plus, Search } from "lucide-react";
 import KitchenLayout from "../../features/kitchen/components/KitchenLayout";
 import RecipeCard from "../../features/kitchen/components/RecipeCard";
@@ -14,16 +14,18 @@ import { useToast } from "../../context/ToastContext";
 export default function CookbookPage() {
   const { library, query: libraryQuery } = useRecipeLibrary();
   const { notify } = useToast();
-  const [active, setActive] = useState<string | null>(null);
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
+  const [params, setParams] = useSearchParams();
+  const active = params.get("cookbook");
+  const searchInput = params.get("q")?.slice(0, 120) ?? "";
+  const [search, setSearch] = useState(() => searchInput.trim());
   const [saving, setSaving] = useState<Recipe | null>(null);
   const [editing, setEditing] = useState<Cookbook | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const actions = useRecipeLibraryActions();
   const activeCookbook = library?.cookbooks.find(({ id }) => id === active);
-  const { items, query, demo } = useSavedRecipes(activeCookbook?.id ?? null, search);
+  const cookbookId = library ? activeCookbook?.id ?? null : active;
+  const { items, query, demo } = useSavedRecipes(cookbookId, search);
   const cookbookCounts = new Map<string, number>();
   for (const bookmark of library?.bookmarks ?? []) {
     for (const id of bookmark.cookbookIds) cookbookCounts.set(id, (cookbookCounts.get(id) ?? 0) + 1);
@@ -33,6 +35,16 @@ export default function CookbookPage() {
     const delay = window.setTimeout(() => setSearch(searchInput.trim()), 250);
     return () => window.clearTimeout(delay);
   }, [searchInput]);
+
+  function updateParam(key: "cookbook" | "q", value: string | null, replace = false) {
+    if ((params.get(key) || null) === (value || null)) return;
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value) next.set(key, value);
+      else next.delete(key);
+      return next;
+    }, { replace, preventScrollReset: true });
+  }
 
   async function importBookmarks() {
     setImporting(true);
@@ -77,27 +89,40 @@ export default function CookbookPage() {
           <Button size="sm" variant="secondary" onClick={() => void libraryQuery.refetch()}>Try again</Button>
         </div>
       )}
-      <section aria-label="Your cookbooks" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <section aria-label="Your cookbooks">
         {!library && libraryQuery.isLoading ? (
           <div role="status" aria-label="Loading cookbooks" className="h-24 animate-pulse rounded-2xl bg-gray-200 dark:bg-gray-800" />
         ) : library && (
           <>
-            <CollectionTile name="All saved" count={library.bookmarks.length} selected={!activeCookbook} icon={Bookmark} onClick={() => setActive(null)} />
-            {library.cookbooks.map(({ id, name }) => (
-              <CollectionTile key={id} name={name} count={cookbookCounts.get(id) ?? 0} selected={activeCookbook?.id === id} icon={BookOpen} onClick={() => setActive(id)} />
-            ))}
+            <label className="block xl:hidden">
+              <span className="block font-semibold mb-1.5">Cookbook</span>
+              <select className="kitchen-input w-full" value={cookbookId ?? ""} onChange={(event) => updateParam("cookbook", event.target.value || null)}>
+                <option value="">All saved ({library.bookmarks.length})</option>
+                {library.cookbooks.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+              </select>
+            </label>
+            <div className="hidden gap-3 xl:grid xl:grid-cols-3">
+              <CollectionTile name="All saved" count={library.bookmarks.length} selected={!activeCookbook} icon={Bookmark} onClick={() => updateParam("cookbook", null)} />
+              {library.cookbooks.map(({ id, name }) => (
+                <CollectionTile key={id} name={name} count={cookbookCounts.get(id) ?? 0} selected={activeCookbook?.id === id} icon={BookOpen} onClick={() => updateParam("cookbook", id)} />
+              ))}
+            </div>
           </>
         )}
       </section>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <h2 className="text-lg font-bold break-words min-w-0">{activeCookbook?.name ?? "All saved recipes"}</h2>
-          {activeCookbook && <Button variant="ghost" size="sm" icon={Pencil} onClick={() => setEditing(activeCookbook)}>Edit cookbook</Button>}
+          {activeCookbook && (
+            <Button variant="ghost" size="sm" icon={Pencil} aria-label="Edit cookbook" title="Edit cookbook" onClick={() => setEditing(activeCookbook)}>
+              <span className="hidden sm:inline">Edit cookbook</span>
+            </Button>
+          )}
         </div>
         <label className="relative w-full sm:w-64">
           <Search size={17} className="absolute left-3 top-3 text-gray-400" aria-hidden />
           <input type="search" aria-label="Search saved recipes" placeholder="Search saved recipes" maxLength={120}
-            value={searchInput} onChange={(event) => setSearchInput(event.target.value)} className="kitchen-input w-full pl-10!" />
+            value={searchInput} onChange={(event) => updateParam("q", event.target.value, true)} className="kitchen-input w-full pl-10!" />
         </label>
       </div>
       {!demo && query.isError && (!items.length || query.isRefetchError) ? (
@@ -145,7 +170,7 @@ export default function CookbookPage() {
         <EditCookbook
           cookbook={editing}
           onClose={() => setEditing(null)}
-          onSaved={(id) => { setActive(id); setEditing(null); }}
+          onSaved={(id) => { updateParam("cookbook", id, id === null); setEditing(null); }}
         />
       )}
     </KitchenLayout>

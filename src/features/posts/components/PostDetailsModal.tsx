@@ -819,7 +819,7 @@ const PostDetailsModal: React.FC<PostDetailsModalProps> = ({
           {loadingComments && !comments.length ? (
             <SkeletonRows label="Loading comments" count={2} />
           ) : comments.length > 0 ? (
-            <div className={`space-y-4 pr-1 ${inline ? "" : "max-h-80 overflow-y-auto no-scrollbar"}`}>
+            <div className={`space-y-4 pr-1 ${inline ? "" : "max-h-80 overflow-y-auto"}`}>
               {comments.map((comment) => {
                 const commentAuthor = comment.user || comment.author;
                 const authorName = commentAuthor?.name || "Home cook";

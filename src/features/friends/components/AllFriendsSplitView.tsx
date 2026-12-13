@@ -123,7 +123,7 @@ const AllFriendsSplitView: React.FC<AllFriendsSplitViewProps> = ({
         </div>
 
         {/* Friends Vertical List */}
-        <div className="space-y-1 max-h-[calc(100vh-220px)] overflow-y-auto no-scrollbar pt-1">
+        <div className="space-y-1 max-h-[calc(100vh-220px)] overflow-y-auto pt-1">
           {loading ? (
             [1, 2, 3, 4].map((i) => (
               <div

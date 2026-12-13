@@ -21,12 +21,12 @@ export const GroupLayout: React.FC<GroupLayoutProps> = ({
       {/* Main Container */}
       <div className="flex-1 min-h-0 mt-[100px] md:mt-14 flex overflow-hidden">
         {showSidebar && (
-          <aside className="hidden lg:block w-[320px] xl:w-[340px] h-full shrink-0 overflow-y-auto no-scrollbar">
+          <aside className="hidden lg:block w-[320px] xl:w-[340px] h-full shrink-0 overflow-y-auto">
             <LeftSidebar />
           </aside>
         )}
 
-        <main className="flex-1 min-w-0 min-h-0 h-full overflow-y-auto no-scrollbar py-6 px-4 sm:px-6">
+        <main className="flex-1 min-w-0 min-h-0 h-full overflow-y-auto py-6 px-4 sm:px-6">
           <div className={containerClassName}>{children}</div>
         </main>
       </div>

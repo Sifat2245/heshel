@@ -188,7 +188,7 @@ const FloatingChatDock: React.FC = () => {
       )}
 
       {/* B. Message Stream (matching Image 1) */}
-      <div className="flex-1 overflow-y-auto no-scrollbar p-3 space-y-2.5 bg-white dark:bg-[#18191a]">
+      <div className="flex-1 overflow-y-auto p-3 space-y-2.5 bg-white dark:bg-[#18191a]">
         {/* Contact Avatar Header */}
         <div className="py-4 flex flex-col items-center justify-center text-center space-y-1 select-none">
           <img

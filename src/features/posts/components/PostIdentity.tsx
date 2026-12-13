@@ -78,10 +78,11 @@ function PrivateGroupPostIcon({ size = 13 }: { size?: number }) {
 }
 
 export default function PostIdentity({
-  post, showGroupIdentity = true,
-}: { post: any; showGroupIdentity?: boolean }) {
+  post, showGroupIdentity = true, size = "default",
+}: { post: any; showGroupIdentity?: boolean; size?: "default" | "large" }) {
   const location = useLocation();
   const rememberPost = usePostPreview();
+  const large = size === "large";
   const group = post.group;
   const showGroup = Boolean(group && showGroupIdentity);
   const author = post.author;
@@ -110,11 +111,11 @@ export default function PostIdentity({
   return (
     <div className="flex items-center gap-3 min-w-0 flex-1">
       {showGroup ? (
-        <div className="relative h-11 w-11 shrink-0">
+        <div className={`relative shrink-0 ${large ? "size-[52px] sm:size-14" : "size-11"}`}>
           <GroupHoverLink
             group={group}
             aria-label={`Open ${group.name}`}
-            className="flex h-10 w-10 items-center justify-center rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800 text-gray-500"
+            className={`flex items-center justify-center rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800 text-gray-500 ${large ? "size-12 sm:size-[52px]" : "size-10"}`}
           >
             <img
               src={group.avatar || group.coverImage || defaultGroupCover}
@@ -125,21 +126,23 @@ export default function PostIdentity({
           <ProfileHoverCard
             userId={author?.id}
             initialUser={author}
-            className="absolute -right-1 -bottom-1"
+            className={`absolute ${large ? "right-0 bottom-0" : "-right-1 -bottom-1"}`}
           >
             <Link
               to={`/profile/${author?.id}`}
               aria-label={`View ${author?.name}`}
-              className="block rounded-full ring-2 ring-white dark:ring-[#242526]"
+              className="flex rounded-full ring-2 ring-white dark:ring-[#242526]"
             >
-              <Avatar src={author?.image} alt={author?.name} size="xs" />
+              <Avatar src={author?.image} alt={author?.name} size={large ? "sm" : "xs"}
+                className={large ? "max-sm:size-7" : ""} />
             </Link>
           </ProfileHoverCard>
         </div>
       ) : (
         <ProfileHoverCard userId={author?.id} initialUser={author} className="shrink-0">
-          <Link to={`/profile/${author?.id}`} className="block shrink-0">
-            <Avatar src={author?.image} alt={author?.name} size="md" />
+          <Link to={`/profile/${author?.id}`} className="flex shrink-0">
+            <Avatar src={author?.image} alt={author?.name} size={large ? "lg" : "md"}
+              className={large ? "sm:size-[52px]" : ""} />
           </Link>
         </ProfileHoverCard>
       )}

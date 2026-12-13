@@ -1,177 +1,104 @@
 import React, { useState, useEffect } from "react";
+import { X } from "lucide-react";
+import Modal from "../../components/ui/Modal";
+import type { FeedFilters } from "../../features/posts/model/feed-filters";
 import SocialHeader from "../../widgets/navbar/SocialHeader";
 import LeftSidebar from "../../widgets/left-sidebar/LeftSidebar";
 import RightSidebar from "../../widgets/right-sidebar/RightSidebar";
-import { X } from "lucide-react";
 
 export interface FeedLayoutProps {
   children: React.ReactNode;
   scrollContainerRef?: React.Ref<HTMLElement>;
-  onOpenCreatePost?: () => void;
-  activeCuisine?: string;
-  onSelectCuisine?: (cuisine: string) => void;
-  activeTag?: string;
-  onSelectTag?: (tag: string) => void;
-  activeMaxTime?: string;
-  onSelectMaxTime?: (time: string) => void;
-  onResetFilters?: () => void;
+  filters: FeedFilters;
+  hasActiveFilters: boolean;
+  onApplyFilters: (filters: FeedFilters) => void;
+  onResetFilters: () => void;
 }
 
 export const FeedLayout: React.FC<FeedLayoutProps> = ({
   children,
   scrollContainerRef,
-  activeCuisine = "",
-  onSelectCuisine,
-  activeTag = "",
-  onSelectTag,
-  activeMaxTime = "",
-  onSelectMaxTime,
+  filters,
+  hasActiveFilters,
+  onApplyFilters,
   onResetFilters,
 }) => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const filterKey = JSON.stringify(filters);
 
-  const hasActiveFilters = Boolean(activeCuisine || activeTag || activeMaxTime);
   useEffect(() => {
-    if (!isMobileMenuOpen && !isMobileFilterOpen) return;
+    if (!isMobileMenuOpen) return;
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setIsMobileMenuOpen(false);
-        setIsMobileFilterOpen(false);
-      }
+      if (event.key === "Escape") setIsMobileMenuOpen(false);
     };
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
-  }, [isMobileMenuOpen, isMobileFilterOpen]);
+  }, [isMobileMenuOpen]);
 
   return (
-    <div className="h-dvh flex flex-col bg-[#f0f2f5] dark:bg-[#18191a] text-gray-900 dark:text-gray-100 transition-colors overflow-hidden">
-      {/* Fixed Topbar with Responsive Menu & Filter Actions */}
+    <div className="h-dvh flex flex-col overflow-hidden bg-[#f0f2f5] text-gray-900 transition-colors dark:bg-[#18191a] dark:text-gray-100">
       <SocialHeader
         onToggleLeftSidebar={() => setIsMobileMenuOpen((prev) => !prev)}
-        onToggleRightSidebar={() => setIsMobileFilterOpen((prev) => !prev)}
+        onToggleRightSidebar={() => setIsFilterOpen(true)}
         hasActiveFilters={hasActiveFilters}
       />
 
-      {/* Main 3-Column Layout: Left Sidebar + Central Feed + Right Sidebar */}
-      <div className="flex-1 min-h-0 mt-[100px] md:mt-14 flex overflow-hidden">
-        {/* Left Sticky Sidebar with generous top gap and breathing room */}
-        <aside className="hidden lg:block w-60 xl:w-64 2xl:w-80 h-full shrink-0 overflow-y-auto no-scrollbar pt-4 pb-6 px-3">
-          <LeftSidebar />
-        </aside>
+      <section ref={scrollContainerRef} aria-label="Feed" className="mt-[100px] min-h-0 flex-1 overflow-x-hidden overflow-y-auto md:mt-14">
+        <div className="grid min-h-full items-start lg:grid-cols-[15rem_minmax(0,1fr)] feed-filter-panel:grid-cols-[clamp(16rem,16.67vw,20rem)_minmax(0,1fr)_clamp(15rem,15vw,18rem)]">
+          <aside aria-label="Feed navigation" tabIndex={0}
+            className="sidebar-scrollbar sticky top-0 hidden h-[calc(100dvh-3.5rem)] overflow-y-auto px-3 pt-4 pb-6 lg:block">
+            <LeftSidebar />
+          </aside>
 
-        {/* Center Scrollable Feed Stream */}
-        <main
-          ref={scrollContainerRef}
-          className="flex-1 min-w-0 min-h-0 h-full overflow-y-auto no-scrollbar py-0 sm:py-5 px-0 sm:px-4 2xl:px-6"
-        >
-          <div className="mx-auto max-w-[760px] space-y-2.5 sm:space-y-4 xl:max-w-[800px]">
-            {children}
-          </div>
-        </main>
+          <main className="min-w-0 py-0 sm:px-4 sm:py-5 2xl:px-6">
+            <div className="mx-auto max-w-[760px] space-y-2.5 sm:space-y-4 xl:max-w-[800px]">
+              {children}
+            </div>
+          </main>
 
-        {/* Right Sticky Sidebar with generous top gap and breathing room */}
-        <aside className="hidden xl:block w-60 2xl:w-72 h-full shrink-0 overflow-y-auto no-scrollbar pt-4 pb-6 px-3">
-          <RightSidebar
-            activeCuisine={activeCuisine}
-            onSelectCuisine={onSelectCuisine}
-            activeTag={activeTag}
-            onSelectTag={onSelectTag}
-            activeMaxTime={activeMaxTime}
-            onSelectMaxTime={onSelectMaxTime}
-            onResetFilters={onResetFilters}
-          />
-        </aside>
-      </div>
+          <aside aria-label="Filter controls" className="sticky top-0 hidden px-3 pt-4 pb-4 feed-filter-panel:block">
+            <RightSidebar key={filterKey} value={filters} onApply={onApplyFilters} onReset={onResetFilters} />
+          </aside>
+        </div>
+      </section>
 
-      {/* Mobile Left Sidebar Drawer */}
       {isMobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs transition-opacity"
-            onClick={() => setIsMobileMenuOpen(false)}
-          />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Navigation menu"
-            className="relative w-[300px] max-w-[85vw] bg-white dark:bg-[#242526] h-full shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-200"
-          >
-            <div className="flex items-center justify-between p-4 border-b border-gray-100 dark:border-gray-800">
-              <span className="font-bold text-sm text-gray-900 dark:text-white">
-                Navigation Menu
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsMobileMenuOpen(false)}
-                aria-label="Close navigation menu"
-                className="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 cursor-pointer"
-              >
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-xs" onClick={() => setIsMobileMenuOpen(false)} />
+          <div role="dialog" aria-modal="true" aria-label="Navigation menu"
+            className="relative z-10 flex h-full w-[300px] max-w-[85vw] flex-col bg-white shadow-2xl animate-in slide-in-from-left dark:bg-[#242526]">
+            <div className="flex items-center justify-between border-b border-gray-100 p-4 dark:border-gray-800">
+              <span className="font-bold">Navigation Menu</span>
+              <button type="button" onClick={() => setIsMobileMenuOpen(false)} aria-label="Close navigation menu"
+                className="flex size-9 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700">
                 <X size={18} />
               </button>
             </div>
-            <div
-              className="flex-1 overflow-y-auto p-3"
-              onClick={() => setIsMobileMenuOpen(false)}
-            >
+            <div className="flex-1 overflow-y-auto p-3" onClick={() => setIsMobileMenuOpen(false)}>
               <LeftSidebar />
             </div>
           </div>
         </div>
       )}
 
-      {/* Mobile Right Filter Drawer */}
-      {isMobileFilterOpen && (
-        <div className="fixed inset-0 z-50 xl:hidden flex justify-end">
-          <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs transition-opacity"
-            onClick={() => setIsMobileFilterOpen(false)}
+      <Modal isOpen={isFilterOpen} onClose={() => setIsFilterOpen(false)} title="Feed filters" maxWidth="max-w-md">
+        {isFilterOpen && (
+          <RightSidebar
+            key={filterKey}
+            value={filters}
+            inDialog
+            onApply={(next) => {
+              onApplyFilters(next);
+              setIsFilterOpen(false);
+            }}
+            onReset={() => {
+              onResetFilters();
+              setIsFilterOpen(false);
+            }}
           />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Recipe filters"
-            className="relative w-[320px] max-w-[85vw] bg-white dark:bg-[#242526] h-full shadow-2xl flex flex-col z-10 animate-in slide-in-from-right duration-200"
-          >
-            <div className="flex items-center justify-between p-4 border-b border-gray-100 dark:border-gray-800">
-              <span className="font-bold text-sm text-gray-900 dark:text-white">
-                Recipe & Food Filters
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsMobileFilterOpen(false)}
-                aria-label="Close recipe filters"
-                className="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 cursor-pointer"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-4">
-              <RightSidebar
-                activeCuisine={activeCuisine}
-                onSelectCuisine={(c) => {
-                  onSelectCuisine?.(c);
-                  setIsMobileFilterOpen(false);
-                }}
-                activeTag={activeTag}
-                onSelectTag={(t) => {
-                  onSelectTag?.(t);
-                  setIsMobileFilterOpen(false);
-                }}
-                activeMaxTime={activeMaxTime}
-                onSelectMaxTime={(tm) => {
-                  onSelectMaxTime?.(tm);
-                  setIsMobileFilterOpen(false);
-                }}
-                onResetFilters={() => {
-                  onResetFilters?.();
-                  setIsMobileFilterOpen(false);
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 };

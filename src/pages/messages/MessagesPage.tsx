@@ -126,7 +126,7 @@ const MessagesPage: React.FC = () => {
           />
 
           {/* Conversations List */}
-          <div className="flex-1 overflow-y-auto no-scrollbar px-2 py-1 space-y-1">
+          <div className="flex-1 overflow-y-auto px-2 py-1 space-y-1">
             {filteredConversations.length > 0 ? (
               filteredConversations.map((chat) => {
                 const isSelected = selectedChatId === chat.id;

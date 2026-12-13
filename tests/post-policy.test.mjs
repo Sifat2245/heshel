@@ -133,6 +133,17 @@ test("local polls and recipes use consistent text, cuisine, category and time fi
   );
   assert.equal(matchesPost(recipe, { maxTime: 15 }), false);
 });
+test("food tags match whole hashtags and categories, regardless of case", () => {
+  const recipe = post("recipe", 1, {
+    title: "Rice for dinner #QuickMeal",
+    caption: "Try it with #খিচুড়ি, #RiceBowl, and bread.",
+    categories: ["Family dinner"],
+  });
+  assert.equal(matchesPost(recipe, { tag: "#quickmeal" }), true);
+  assert.equal(matchesPost(recipe, { tag: "খিচুড়ি" }), true);
+  assert.equal(matchesPost(recipe, { tag: "family dinner" }), true);
+  assert.equal(matchesPost(recipe, { tag: "Rice" }), false);
+});
 test("profile filters hide group posts from both current and older payloads", () => {
   const profile = { authorId: "cook", filter: "PROFILE" };
   const personalPost = post("personal", 1, { groupId: null });

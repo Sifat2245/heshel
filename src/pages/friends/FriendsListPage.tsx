@@ -259,7 +259,7 @@ export const FriendsListPage = () => {
           </div>
 
           {/* Scrollable Friends Vertical List */}
-          <div className="flex-1 overflow-y-auto no-scrollbar p-2 space-y-1">
+          <div className="flex-1 overflow-y-auto p-2 space-y-1">
             {loading ? (
               [1, 2, 3, 4, 5].map((i) => (
                 <div key={i} className="flex items-center gap-3 p-2.5 rounded-xl animate-pulse">
@@ -373,7 +373,7 @@ export const FriendsListPage = () => {
 
         {/* Right / Main Area: Preview Profile OR Empty State (matching Facebook Screenshot 5) */}
         <main
-          className={`flex-1 min-w-0 min-h-0 h-full overflow-y-auto no-scrollbar ${
+          className={`flex-1 min-w-0 min-h-0 h-full overflow-y-auto ${
             selectedFriendId ? 'block' : 'hidden md:block'
           }`}
         >

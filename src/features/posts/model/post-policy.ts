@@ -105,6 +105,23 @@ export function uniquePreservingOrder(posts: any[]): any[] {
   }
   return result;
 }
+function normalizeFoodTag(value: string) {
+  return value.trim().replace(/^#+/, "").trim().normalize("NFC").toLowerCase();
+}
+
+function matchesFoodTag(post: any, tag: string) {
+  const needle = normalizeFoodTag(tag);
+  if (!needle) return true;
+  const categories: string[] = [...(post.tags || []), ...(post.categories || [])];
+  if (categories.some((category) => normalizeFoodTag(category) === needle)) return true;
+  const text = [post.title, post.caption].filter(Boolean).join("\n");
+  const hashtags = text.matchAll(/(?<![\p{L}\p{N}\p{M}_\u200c\u200d#])#([\p{L}\p{N}\p{M}_\u200c\u200d]+)/gu);
+  for (const [, hashtag] of hashtags) {
+    if (normalizeFoodTag(hashtag) === needle) return true;
+  }
+  return false;
+}
+
 export function matchesPost(post: any, params: any): boolean {
   const text = [
     post.title,
@@ -121,16 +138,14 @@ export function matchesPost(post: any, params: any): boolean {
     (!params.authorId || post.authorId === params.authorId) &&
     (!params.groupId || (post.groupId || post.group?.id) === params.groupId) &&
     (params.filter !== "PROFILE" || !(post.groupId || post.group?.id)) &&
+    (params.filter !== "GROUPS" || Boolean(post.groupId || post.group?.id)) &&
     (!params.type ||
       post.postType === params.type ||
       (params.type === "CASUAL" && post.postType === "POLL")) &&
     (!params.cuisine ||
       post.cuisine?.toLowerCase() === params.cuisine.toLowerCase()) &&
     (!params.maxTime || (time > 0 && time <= Number(params.maxTime))) &&
-    (!params.tag ||
-      [...(post.tags || []), ...(post.categories || [])].includes(
-        params.tag,
-      )) &&
+    (!params.tag || matchesFoodTag(post, params.tag)) &&
     (!params.search || text.includes(params.search.toLowerCase()))
   );
 }

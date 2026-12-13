@@ -1,3 +1,4 @@
+import { recipeCuisines } from "../model/recipe-cuisines";
 import React, { useState, useEffect, useRef } from "react";
 import { useSession } from "../../../lib/auth-client";
 import Avatar from "../../../components/ui/Avatar";
@@ -561,12 +562,9 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({
                   onChange={(e) => setCuisine(e.target.value)}
                   className="w-full px-2.5 py-2.5 bg-white dark:bg-[#242526] border border-gray-200 dark:border-gray-700 rounded-lg text-sm dark:text-white"
                 >
-                  <option value="Bangladeshi">Bangladeshi</option>
-                  <option value="Indian">Indian Curries</option>
-                  <option value="Mughlai">Mughlai</option>
-                  <option value="Desserts">Desserts</option>
-                  <option value="Chinese">Desi Chinese</option>
-                  <option value="Street Food">Street Food</option>
+                  {recipeCuisines.map(({ value, label }) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
                 </select>
               </div>
             </div>

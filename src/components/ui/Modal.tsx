@@ -12,6 +12,7 @@ export interface ModalProps {
   title?: string;
   subtitle?: string;
   children: React.ReactNode;
+  footer?: React.ReactNode;
   maxWidth?: string;
   fullScreen?: boolean;
   label?: string;
@@ -25,6 +26,7 @@ export const Modal: React.FC<ModalProps> = ({
   title,
   subtitle,
   children,
+  footer,
   maxWidth = "max-w-xl",
   fullScreen = false,
   label = "Dialog",
@@ -184,6 +186,7 @@ export const Modal: React.FC<ModalProps> = ({
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
           {children}
         </div>
+        {footer && <div className="shrink-0">{footer}</div>}
       </div>
     </div>,
     document.body,

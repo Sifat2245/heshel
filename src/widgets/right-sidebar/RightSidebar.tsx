@@ -1,292 +1,105 @@
-import React from "react";
+import { useId, useState, type FormEvent } from "react";
+import { SlidersHorizontal } from "lucide-react";
+import Button from "../../components/ui/Button";
 import {
-  Flame,
-  Tag,
-  Clock,
-  X,
-  Filter,
-  Check,
-  RotateCcw,
-  Utensils,
-  Soup,
-  Cookie,
-  Zap,
-  Timer,
-  ChefHat,
-  Salad,
-  Pizza,
-} from "lucide-react";
+  emptyFeedFilters,
+  feedCookingTimes,
+  feedFilterKeys,
+  feedPostTypes,
+  feedSources,
+  type FeedFilters,
+} from "../../features/posts/model/feed-filters";
+import { recipeCuisines } from "../../features/posts/model/recipe-cuisines";
 
 export interface RightSidebarProps {
-  activeCuisine?: string;
-  onSelectCuisine?: (cuisine: string) => void;
-  activeTag?: string;
-  onSelectTag?: (tag: string) => void;
-  activeMaxTime?: string;
-  onSelectMaxTime?: (time: string) => void;
-  onResetFilters?: () => void;
+  value: FeedFilters;
+  onApply: (value: FeedFilters) => void;
+  onReset: () => void;
+  inDialog?: boolean;
 }
 
-const RightSidebar: React.FC<RightSidebarProps> = ({
-  activeCuisine = "",
-  onSelectCuisine,
-  activeTag = "",
-  onSelectTag,
-  activeMaxTime = "",
-  onSelectMaxTime,
-  onResetFilters,
-}) => {
-  const cuisines = [
-    {
-      id: "Bangladeshi",
-      label: "Bangladeshi",
-      native: "বাঙালি রান্না",
-      Icon: ChefHat,
-    },
-    {
-      id: "Indian",
-      label: "Indian Curries",
-      native: "ভারতীয় কারি",
-      Icon: Soup,
-    },
-    {
-      id: "Mughlai",
-      label: "Mughlai & Biryani",
-      native: "মোগলাই ও বিরিয়ানি",
-      Icon: Utensils,
-    },
-    {
-      id: "Desserts",
-      label: "Desserts & Sweets",
-      native: "মিষ্টি ও ডেজার্ট",
-      Icon: Cookie,
-    },
-    { id: "Chinese", label: "Desi Chinese", native: "চাইনিজ", Icon: Salad },
-    {
-      id: "Street Food",
-      label: "Street Food",
-      native: "স্ট্রিট ফুড",
-      Icon: Pizza,
-    },
-  ];
+const foodTags = [
+  "KacchiBiryani", "Ilish", "BeefBhuna", "QuickMeal", "ChickenRoast",
+  "Sweets", "HealthyDiet", "Spicy", "TeaTimeSnacks", "Pitha", "Khichuri",
+];
 
-  const popularTags = [
-    "#KacchiBiryani",
-    "#Ilish",
-    "#BeefBhuna",
-    "#QuickMeal",
-    "#ChickenRoast",
-    "#Sweets",
-    "#HealthyDiet",
-    "#Spicy",
-    "#TeaTimeSnacks",
-    "#Pitha",
-    "#Khichuri",
-  ];
+const fieldClass = "mt-1 block h-9 w-full rounded-lg border border-gray-200 bg-white px-2.5 text-sm font-normal dark:border-gray-700 dark:bg-[#18191a]";
+const cuisineOptions = [{ value: "", label: "All cuisines" }, ...recipeCuisines];
 
-  const cookingTimes = [
-    { label: "Under 15 mins", value: "15", Icon: Zap },
-    { label: "Under 30 mins", value: "30", Icon: Clock },
-    { label: "Under 60 mins", value: "60", Icon: Timer },
-  ];
+export default function RightSidebar({ value, onApply, onReset, inDialog = false }: RightSidebarProps) {
+  const [draft, setDraft] = useState(value);
+  const tagsId = useId();
+  const changed = feedFilterKeys.some((key) => draft[key] !== value[key]);
+  const canClear = Object.values(value).some(Boolean) || Object.values(draft).some(Boolean);
+  const cuisines = draft.cuisine && !cuisineOptions.some(({ value }) => value === draft.cuisine)
+    ? [...cuisineOptions, { value: draft.cuisine, label: draft.cuisine }]
+    : cuisineOptions;
 
-  const hasActiveFilters = Boolean(activeCuisine || activeTag || activeMaxTime);
+  function select(key: keyof FeedFilters, option: string) {
+    setDraft((current) => {
+      const next = { ...current, [key]: option };
+      if (key === "type" && option !== "RECIPE") {
+        next.cuisine = "";
+        next.maxTime = "";
+      } else if ((key === "cuisine" || key === "maxTime") && option) {
+        next.type = "RECIPE";
+      }
+      return next;
+    });
+  }
+
+  function apply(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    onApply({ ...draft, tag: draft.tag.trim().replace(/^#+/, "").trim() });
+  }
 
   return (
-    <aside className="w-full space-y-4 select-none pb-8 text-gray-800 dark:text-gray-200">
-      {/* Reset Button (Visible only when filters are active) */}
-      {hasActiveFilters && (
-        <div className="flex items-center justify-end px-2 pt-1">
-          <button
-            type="button"
-            onClick={onResetFilters}
-            className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#e02f21] hover:underline cursor-pointer"
-          >
-            <RotateCcw size={14} />
-            <span>Reset filters</span>
-          </button>
-        </div>
+    <form aria-label={inDialog ? undefined : "Feed filters"} onSubmit={apply}
+      className={inDialog ? "p-3" : "rounded-2xl border border-gray-200 bg-white p-3.5 dark:border-gray-800 dark:bg-[#242526]"}>
+      {!inDialog && (
+        <h2 className="mb-3 flex items-center gap-2 font-semibold">
+          <SlidersHorizontal size={17} aria-hidden /> Feed filters
+        </h2>
       )}
-
-      {/* Active Filters Summary Pill (if any active) */}
-      {hasActiveFilters && (
-        <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-100 dark:border-red-900/40 text-sm space-y-1.5">
-          <p className="text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-400">
-            Active Filters
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {activeCuisine && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#e02f21] text-white text-xs sm:text-sm font-bold">
-                {activeCuisine}
-                <button
-                  type="button"
-                  onClick={() => onSelectCuisine("")}
-                  className="hover:text-black cursor-pointer"
-                >
-                  <X size={13} />
-                </button>
-              </span>
-            )}
-            {activeTag && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-600 text-white text-xs sm:text-sm font-bold">
-                {activeTag}
-                <button
-                  type="button"
-                  onClick={() => onSelectTag("")}
-                  className="hover:text-black cursor-pointer"
-                >
-                  <X size={13} />
-                </button>
-              </span>
-            )}
-            {activeMaxTime && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-600 text-white text-xs sm:text-sm font-bold">
-                ≤ {activeMaxTime}m
-                <button
-                  type="button"
-                  onClick={() => onSelectMaxTime("")}
-                  className="hover:text-black cursor-pointer"
-                >
-                  <X size={13} />
-                </button>
-              </span>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* 1. Cuisines Section */}
-      <div className="space-y-2">
-        <div className="flex items-center gap-2 px-2 text-base font-bold text-gray-800 dark:text-gray-200">
-          <Flame size={18} className="text-orange-500" />
-          <span>Cuisines</span>
-        </div>
-
-        <div className="space-y-1">
-          {cuisines.map((c) => {
-            const isSelected =
-              activeCuisine.toLowerCase() === c.id.toLowerCase();
-            const Icon = c.Icon;
-            return (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => onSelectCuisine(isSelected ? "" : c.id)}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-base font-bold transition cursor-pointer text-left ${
-                  isSelected
-                    ? "bg-[#e02f21] text-white shadow-xs"
-                    : "hover:bg-gray-200/60 dark:hover:bg-[#3a3b3c] text-gray-800 dark:text-gray-200"
-                }`}
-              >
-                <div className="flex items-center gap-2.5 truncate">
-                  <div
-                    className={`p-1.5 rounded-lg shrink-0 ${
-                      isSelected
-                        ? "bg-white/20 text-white"
-                        : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300"
-                    }`}
-                  >
-                    <Icon size={18} />
-                  </div>
-                  <div className="truncate">
-                    <p className="truncate leading-tight font-bold">
-                      {c.label}
-                    </p>
-                    <p
-                      className={`text-sm ${
-                        isSelected ? "text-red-100" : "text-gray-400"
-                      }`}
-                    >
-                      {c.native}
-                    </p>
-                  </div>
-                </div>
-
-                {isSelected && <Check size={18} className="shrink-0" />}
-              </button>
-            );
-          })}
-        </div>
+      <div className={`grid gap-x-3 gap-y-2 ${inDialog ? "grid-cols-2" : "grid-cols-1"}`}>
+        <FilterSelect label="Post type" value={draft.type} items={feedPostTypes} onChange={(type) => select("type", type)} />
+        <FilterSelect label="From" value={draft.filter} items={feedSources} onChange={(filter) => select("filter", filter)} />
+        <FilterSelect
+          label="Cuisine" value={draft.cuisine} items={cuisines}
+          onChange={(cuisine) => select("cuisine", cuisine)}
+        />
+        <FilterSelect label="Cooking time" value={draft.maxTime} items={feedCookingTimes} onChange={(maxTime) => select("maxTime", maxTime)} />
+        <label className={`min-w-0 text-sm font-medium ${inDialog ? "col-span-2" : ""}`}>
+          Food tag
+          <input
+            type="text" value={draft.tag} list={tagsId} maxLength={64}
+            autoComplete="off" placeholder="e.g. Ilish"
+            onChange={(event) => select("tag", event.target.value)} className={fieldClass}
+          />
+          <datalist id={tagsId}>
+            {foodTags.map((tag) => <option key={tag} value={tag} />)}
+          </datalist>
+        </label>
       </div>
-
-      <div className="border-t border-gray-200 dark:border-gray-800 my-2"></div>
-
-      {/* 2. Cooking Time Filter */}
-      <div className="space-y-2">
-        <div className="flex items-center gap-2 px-2 text-base font-bold text-gray-800 dark:text-gray-200">
-          <Clock size={18} className="text-blue-500" />
-          <span>Prep & Cooking Time</span>
-        </div>
-
-        <div className="grid grid-cols-1 gap-1">
-          {cookingTimes.map((item) => {
-            const isSelected = activeMaxTime === item.value;
-            const Icon = item.Icon;
-            return (
-              <button
-                key={item.value}
-                type="button"
-                onClick={() => onSelectMaxTime(isSelected ? "" : item.value)}
-                className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-base font-bold transition cursor-pointer text-left ${
-                  isSelected
-                    ? "bg-amber-600 text-white shadow-xs"
-                    : "hover:bg-gray-200/60 dark:hover:bg-[#3a3b3c] text-gray-800 dark:text-gray-200"
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <div
-                    className={`p-1.5 rounded-lg shrink-0 ${
-                      isSelected
-                        ? "bg-white/20 text-white"
-                        : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300"
-                    }`}
-                  >
-                    <Icon size={18} />
-                  </div>
-                  <span>{item.label}</span>
-                </div>
-                {isSelected && <Check size={18} className="shrink-0" />}
-              </button>
-            );
-          })}
-        </div>
+      <div className="mt-2 flex items-center justify-end gap-2">
+        {canClear && (
+          <Button size="sm" variant="ghost" onClick={() => { setDraft(emptyFeedFilters); onReset(); }}>Clear</Button>
+        )}
+        <Button type="submit" size="sm" className={inDialog ? "" : "flex-1"} disabled={!changed}>Apply filters</Button>
       </div>
-
-      <div className="border-t border-gray-200 dark:border-gray-800 my-2"></div>
-
-      {/* 3. Popular Food Tags */}
-      <div className="space-y-2">
-        <div className="flex items-center gap-2 px-2 text-base font-bold text-gray-800 dark:text-gray-200">
-          <Tag size={18} className="text-emerald-500" />
-          <span>Popular Food Tags</span>
-        </div>
-
-        <div className="flex flex-wrap gap-2 px-1">
-          {popularTags.map((tag) => {
-            const cleanTag = tag.replace("#", "");
-            const isSelected =
-              activeTag.toLowerCase() === cleanTag.toLowerCase() ||
-              activeTag.toLowerCase() === tag.toLowerCase();
-
-            return (
-              <button
-                key={tag}
-                type="button"
-                onClick={() => onSelectTag(isSelected ? "" : cleanTag)}
-                className={`px-3.5 py-1.5 rounded-xl text-sm font-bold transition cursor-pointer ${
-                  isSelected
-                    ? "bg-[#e02f21] text-white shadow-xs"
-                    : "bg-gray-200/70 dark:bg-[#3a3b3c] text-gray-700 dark:text-gray-300 hover:bg-gray-300/80 dark:hover:bg-gray-700"
-                }`}
-              >
-                {tag}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    </aside>
+    </form>
   );
-};
+}
 
-export default RightSidebar;
+function FilterSelect({ label, value, items, onChange }: {
+  label: string; value: string; items: { value: string; label: string }[]; onChange: (value: string) => void;
+}) {
+  return (
+    <label className="min-w-0 text-sm font-medium">
+      {label}
+      <select className={fieldClass} value={value} onChange={(event) => onChange(event.target.value)}>
+        {items.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+      </select>
+    </label>
+  );
+}

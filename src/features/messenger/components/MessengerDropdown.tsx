@@ -132,7 +132,7 @@ const MessengerDropdown: React.FC<MessengerDropdownProps> = ({
       />
 
       {/* 4. Conversations List */}
-      <div className="flex-1 overflow-y-auto no-scrollbar space-y-0.5 max-h-[340px]">
+      <div className="flex-1 overflow-y-auto space-y-0.5 max-h-[340px]">
         {filteredConversations.length > 0 ? (
           filteredConversations.map((chat) => (
             <button

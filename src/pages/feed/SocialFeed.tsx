@@ -10,7 +10,17 @@ import SharePostModal from "../../features/posts/components/SharePostModal";
 import FeedPeopleYouMayKnow from "../../features/friends/components/FeedPeopleYouMayKnow";
 import UploadProgressFeedCard from "../../features/posts/components/UploadProgressFeedCard";
 import { PostSkeleton, SkeletonGroup } from "../../components/ui/Skeleton";
-import { uniquePreservingOrder } from "../../features/posts/model/post-policy";
+import { matchesPost, uniquePreservingOrder } from "../../features/posts/model/post-policy";
+import {
+  emptyFeedFilters,
+  feedCookingTimes,
+  feedFilterKeys,
+  feedPostTypes,
+  feedSources,
+  readFeedFilters,
+  type FeedFilters,
+} from "../../features/posts/model/feed-filters";
+import { recipeCuisines } from "../../features/posts/model/recipe-cuisines";
 import {
   useFeedInfiniteQuery,
   useInvalidateFeedQueries,
@@ -29,14 +39,13 @@ const SocialFeed = () => {
   const scrollContainerRef = useRef<HTMLElement>(null);
   const feedEndRef = useRef<HTMLDivElement>(null);
 
-  // Active filters from query or local state
-  const typeParam = searchParams.get("type") || ""; // 'RECIPE', 'CASUAL'
-  const filterParam = searchParams.get("filter") || ""; // 'FOLLOWING'
-  const searchKeyword = searchParams.get("search") || "";
+  const filters = useMemo(() => readFeedFilters(searchParams), [searchParams]);
+  const searchKeyword = searchParams.get("search")?.trim() ?? "";
+  const feedParams = useMemo(() => ({ ...filters, search: searchKeyword }), [filters, searchKeyword]);
 
-  const [activeCuisine, setActiveCuisine] = useState("");
-  const [activeTag, setActiveTag] = useState("");
-  const [activeMaxTime, setActiveMaxTime] = useState("");
+  useEffect(() => {
+    scrollContainerRef.current?.scrollTo({ top: 0 });
+  }, [feedParams]);
 
   // TanStack Query Infinite Query with 10 minutes cache
   const {
@@ -49,16 +58,7 @@ const SocialFeed = () => {
     isLoading: isFeedLoading,
     isError: isFeedError,
     refetch: refetchFeed,
-  } = useFeedInfiniteQuery({
-    type: typeParam,
-    filter: filterParam,
-    cuisine: activeCuisine,
-    tag: activeTag,
-    maxTime: activeMaxTime,
-    search: searchKeyword,
-    actorId: activeUser?.id,
-    token,
-  });
+  } = useFeedInfiniteQuery({ ...feedParams, actorId: activeUser?.id, token });
 
   useEffect(() => {
     const root = scrollContainerRef.current;
@@ -87,8 +87,10 @@ const SocialFeed = () => {
   const posts = useMemo(() => {
     if (!feedData?.pages) return [];
     const all = feedData.pages.flatMap((page) => page.posts || []);
-    return uniquePreservingOrder(all);
-  }, [feedData]);
+    return uniquePreservingOrder(all).filter((post) =>
+      (!feedParams.type || post.postType === feedParams.type) && matchesPost(post, feedParams),
+    );
+  }, [feedData, feedParams]);
 
   // Modals state
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -99,18 +101,23 @@ const SocialFeed = () => {
     navigate("/login");
   };
 
-  const clearSearch = () => {
-    searchParams.delete("search");
-    setSearchParams(searchParams);
-  };
+  function applyFilters(next: FeedFilters, clearSearch = false) {
+    const params = new URLSearchParams(searchParams);
+    for (const key of feedFilterKeys) {
+      if (next[key]) params.set(key, next[key]);
+      else params.delete(key);
+    }
+    if (clearSearch) params.delete("search");
+    setSearchParams(params, { preventScrollReset: true });
+  }
 
-  const handleResetFilters = () => {
-    setActiveCuisine("");
-    setActiveTag("");
-    setActiveMaxTime("");
-    clearSearch();
-    navigate("/");
-  };
+  const handleResetFilters = () => applyFilters(emptyFeedFilters, true);
+
+  function removeFilter(key: keyof FeedFilters | "search") {
+    if (key === "search") applyFilters(filters, true);
+    else if (key === "type") applyFilters({ ...filters, type: "", cuisine: "", maxTime: "" });
+    else applyFilters({ ...filters, [key]: "" });
+  }
 
   const handleOpenCreateModal = (mode = "CASUAL") => {
     if (!activeUser) {
@@ -129,12 +136,19 @@ const SocialFeed = () => {
     setSharingPost(post);
   };
 
-  const hasAnyFilter = Boolean(
-    activeCuisine ||
-    activeTag ||
-    activeMaxTime ||
-    searchKeyword,
-  );
+  const filterOptions = {
+    type: feedPostTypes, filter: feedSources, cuisine: recipeCuisines, maxTime: feedCookingTimes,
+  };
+  const activeFilters: { key: keyof FeedFilters | "search"; label: string }[] = feedFilterKeys
+    .filter((key) => filters[key])
+    .map((key) => ({
+      key,
+      label: key === "tag"
+        ? `#${filters.tag}`
+        : filterOptions[key].find((item) => item.value === filters[key])?.label ?? filters[key],
+    }));
+  if (searchKeyword) activeFilters.push({ key: "search", label: searchKeyword });
+  const hasAnyFilter = activeFilters.length > 0;
 
   if (!activeUser) {
     return null;
@@ -144,13 +158,9 @@ const SocialFeed = () => {
     <>
       <FeedLayout
         scrollContainerRef={scrollContainerRef}
-        onOpenCreatePost={() => handleOpenCreateModal("CASUAL")}
-        activeCuisine={activeCuisine}
-        onSelectCuisine={setActiveCuisine}
-        activeTag={activeTag}
-        onSelectTag={setActiveTag}
-        activeMaxTime={activeMaxTime}
-        onSelectMaxTime={setActiveMaxTime}
+        filters={filters}
+        hasActiveFilters={hasAnyFilter}
+        onApplyFilters={applyFilters}
         onResetFilters={handleResetFilters}
       >
         {/* Feed Error Alert */}
@@ -177,70 +187,18 @@ const SocialFeed = () => {
         />
         <UploadProgressFeedCard />
 
-        {/* Active Filters Summary Bar */}
         {hasAnyFilter && (
-          <div className="flex items-center justify-between gap-2 flex-wrap text-xs bg-red-50 dark:bg-red-950/30 p-2.5 rounded-xl border border-red-100 dark:border-red-900/40">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="font-bold text-gray-600 dark:text-gray-300">
-                Filters:
-              </span>
-              {activeCuisine && (
-                <span className="bg-[#e02f21] text-white px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1">
-                  Cuisine: {activeCuisine}
-                  <button
-                    type="button"
-                    onClick={() => setActiveCuisine("")}
-                    className="cursor-pointer"
-                  >
-                    <X size={12} />
-                  </button>
-                </span>
-              )}
-              {activeTag && (
-                <span className="bg-blue-600 text-white px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1">
-                  Tag: {activeTag}
-                  <button
-                    type="button"
-                    onClick={() => setActiveTag("")}
-                    className="cursor-pointer"
-                  >
-                    <X size={12} />
-                  </button>
-                </span>
-              )}
-              {activeMaxTime && (
-                <span className="bg-amber-600 text-white px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1">
-                  Time: ≤{activeMaxTime}m
-                  <button
-                    type="button"
-                    onClick={() => setActiveMaxTime("")}
-                    className="cursor-pointer"
-                  >
-                    <X size={12} />
-                  </button>
-                </span>
-              )}
-              {searchKeyword && (
-                <span className="bg-gray-800 text-white px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1">
-                  "{searchKeyword}"
-                  <button
-                    type="button"
-                    onClick={clearSearch}
-                    className="cursor-pointer"
-                  >
-                    <X size={12} />
-                  </button>
-                </span>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="flex items-center gap-1 text-[11px] font-bold text-[#e02f21] hover:underline cursor-pointer ml-auto"
-            >
-              <RotateCcw size={12} />
-              <span>Reset All</span>
+          <div aria-label="Active feed filters" role="group" className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 bg-white p-2.5 text-sm dark:border-gray-800 dark:bg-[#242526]">
+            {activeFilters.map(({ key, label }) => (
+              <button key={key} type="button" onClick={() => removeFilter(key)} aria-label={`Remove ${label} filter`}
+                className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 text-[#c52518] dark:bg-red-950/50 dark:text-red-300">
+                <span className="truncate">{label}</span>
+                <X size={14} className="shrink-0" aria-hidden />
+              </button>
+            ))}
+            <button type="button" onClick={handleResetFilters}
+              className="ml-auto flex shrink-0 items-center gap-1.5 px-2 py-1 text-[#c52518] hover:underline dark:text-red-300">
+              <RotateCcw size={14} aria-hidden /> Clear all
             </button>
           </div>
         )}
@@ -262,7 +220,7 @@ const SocialFeed = () => {
                 onDeletePost={(deletedId) => deletePostFromFeed(deletedId)}
                 onUpdatePost={(updated) => updatePostInFeed(updated)}
               />
-              {index === 3 && <FeedPeopleYouMayKnow />}
+              {index === 3 && !hasAnyFilter && <FeedPeopleYouMayKnow />}
             </React.Fragment>
           ))
         ) : isFeedError || hasNextPage ? null : (
@@ -272,11 +230,11 @@ const SocialFeed = () => {
                 <Utensils size={32} />
               </div>
               <h3 className="font-bold text-base sm:text-lg text-gray-900 dark:text-white">
-                {hasAnyFilter ? "No Posts Match Your Filters" : "Welcome to Your Heshel Feed"}
+                {hasAnyFilter ? "No posts match your filters" : "Welcome to Your Heshel Feed"}
               </h3>
               <p className="text-xs sm:text-sm text-gray-500 max-w-md mx-auto">
                 {hasAnyFilter
-                  ? "Try clearing some of your cuisine or tag filters to see more delicious food posts."
+                  ? "Clear a filter to see more posts."
                   : "Discover heirloom recipes, culinary tips, and food updates from friends and passionate cooks. Share your first recipe or add friends to see more!"}
               </p>
               <div className="flex items-center justify-center gap-2 pt-2 flex-wrap">
@@ -286,7 +244,7 @@ const SocialFeed = () => {
                     onClick={handleResetFilters}
                     className="px-4 py-2 bg-[#e02f21] text-white text-xs sm:text-sm font-bold rounded-xl hover:bg-[#c22417] transition cursor-pointer"
                   >
-                    Reset Filters
+                    Clear filters
                   </button>
                 ) : (
                   <button
@@ -300,8 +258,7 @@ const SocialFeed = () => {
               </div>
             </div>
 
-            {/* Embedded People You May Know for new or caught-up users */}
-            <FeedPeopleYouMayKnow />
+            {!hasAnyFilter && <FeedPeopleYouMayKnow />}
           </div>
         )}
         {hasNextPage && (

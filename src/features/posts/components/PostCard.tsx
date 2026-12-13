@@ -466,7 +466,7 @@ const PostCard: React.FC<PostCardProps> = ({
 
       {/* Header: Author Info + 3-dots Menu */}
       <div className="p-3.5 sm:p-4 flex items-center justify-between rounded-t-2xl">
-        <PostIdentity post={post} showGroupIdentity={!groupPin} />
+        <PostIdentity post={post} showGroupIdentity={!groupPin} size="large" />
 
         {/* 3-Dots Action Menu Container */}
         <div className="relative shrink-0" ref={menuRef}>

@@ -162,7 +162,7 @@ export const SearchResultsPage: React.FC = () => {
 
       <div className="flex-1 min-h-0 mt-[100px] md:mt-14 flex overflow-hidden">
         {/* Left Sidebar: Filters & Navigation (Screenshot 3) */}
-        <aside className="w-80 2xl:w-88 shrink-0 bg-white dark:bg-[#242526] border-r border-gray-100 dark:border-gray-800 p-4 overflow-y-auto no-scrollbar hidden md:block">
+        <aside className="w-80 2xl:w-88 shrink-0 bg-white dark:bg-[#242526] border-r border-gray-100 dark:border-gray-800 p-4 overflow-y-auto hidden md:block">
           <div className="pb-3 border-b border-gray-100 dark:border-gray-800 mb-3">
             <h1 className="text-xl font-black text-gray-900 dark:text-white">
               Search results
@@ -352,7 +352,7 @@ export const SearchResultsPage: React.FC = () => {
         </aside>
 
         {/* Main Content Area */}
-        <main className="flex-1 h-full overflow-y-auto no-scrollbar p-3 sm:p-5 lg:px-8">
+        <main className="flex-1 h-full overflow-y-auto p-3 sm:p-5 lg:px-8">
           <div className="max-w-2xl mx-auto space-y-4">
             {/* Mobile Filter Tabs (Visible on screens < md) */}
             <ResponsiveTabs

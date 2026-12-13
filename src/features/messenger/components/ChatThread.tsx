@@ -103,7 +103,7 @@ const ChatThread: React.FC<ChatThreadProps> = ({ conversation, onBack }) => {
       </div>
 
       {/* 2. Messages Stream */}
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-4 space-y-3 bg-[#f0f2f5]/40 dark:bg-[#18191a]">
+      <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3 bg-[#f0f2f5]/40 dark:bg-[#18191a]">
         {/* Contact Introduction Header */}
         <div className="py-6 flex flex-col items-center justify-center text-center space-y-2 select-none">
           <img

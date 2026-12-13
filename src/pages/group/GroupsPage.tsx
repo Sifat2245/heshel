@@ -296,7 +296,7 @@ const GroupsPage: React.FC = () => {
           <div className="mx-4 my-2 border-t border-gray-100 dark:border-gray-800" />
 
           {/* Scrollable Groups Lists */}
-          <div className="flex-1 overflow-y-auto px-4 py-2 space-y-5 no-scrollbar">
+          <div className="flex-1 overflow-y-auto px-4 py-2 space-y-5">
             {groupsError && (
               <button type="button" className="text-sm font-semibold text-[#c62820] dark:text-red-400 hover:underline"
                 onClick={() => void refetchGroups()}
@@ -406,7 +406,7 @@ const GroupsPage: React.FC = () => {
         </aside>
 
         {/* CENTER / MAIN CONTENT (Feed, Discover, or Your Groups) */}
-        <main ref={scrollRef} className="flex-1 min-w-0 min-h-0 w-full h-full overflow-y-auto no-scrollbar py-4 sm:py-6 px-3.5 sm:px-6 lg:px-8">
+        <main ref={scrollRef} className="flex-1 min-w-0 min-h-0 w-full h-full overflow-y-auto py-4 sm:py-6 px-3.5 sm:px-6 lg:px-8">
           {/* Mobile Navigation Tabs (< lg screens) with More dropdown */}
           <ResponsiveTabs
             items={[

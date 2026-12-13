@@ -80,7 +80,7 @@ const NotificationDropdown = ({
       </div>
 
       {/* Notifications List */}
-      <div className="flex-1 overflow-y-auto no-scrollbar divide-y divide-gray-50 dark:divide-gray-800/50 space-y-0.5">
+      <div className="flex-1 overflow-y-auto divide-y divide-gray-50 dark:divide-gray-800/50 space-y-0.5">
         {loading && notifications.length === 0 ? (
           <SkeletonRows label="Loading notifications" />
         ) : filtered.length > 0 ? (
