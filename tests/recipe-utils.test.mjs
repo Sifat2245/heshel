@@ -24,6 +24,14 @@ test('pantry matching recognizes plurals and common names without substring matc
   assert.ok(pantryMatch('1 tbsp olive oil', ['Olive oil']));
   assert.ok(pantryMatch('2 eggs', ['Egg']));
   assert.ok(pantryMatch('1 cup chickpeas', ['Chickpea']));
+  assert.ok(pantryMatch('১ কাপ চাল', ['Rice']));
+  assert.ok(pantryMatch('2 cups beans', ['Bean']));
+  assert.ok(pantryMatch('750g Basmati Rice (washed & soaked for 30 mins)', ['বাসমতি চাল']));
+  assert.equal(pantryMatch('2 tbsp tomato paste', ['Tomato']), false);
+  assert.equal(pantryMatch('2 tbsp tomato (paste)', ['Tomato']), false);
+  assert.equal(pantryMatch('1 cup rice flour', ['Flour']), false);
+  assert.equal(pantryMatch('salt, pepper', ['Salt']), false);
+  assert.equal(pantryMatch('salt, chopped cilantro', ['Salt']), false);
   assert.equal(pantryMatch('1 cup flour', ['flourish']), false);
   assert.equal(pantryMatch('4 potatoes', []), false);
 });

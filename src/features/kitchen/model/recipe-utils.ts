@@ -71,31 +71,52 @@ export function scaleIngredient(text: string, factor: number) {
   return `${Number((quantity * factor).toFixed(2))}${text.slice(match[0].length)}`;
 }
 
-function words(value: string) {
-  return value
+const pantryAliases: Readonly<Record<string, string>> = Object.fromEntries(
+  [
+    ["potato", "আলু", "potatoes"],
+    ["garlic", "রসুন", "garlic cloves"],
+    ["tomato", "টমেটো", "tomatoes"],
+    ["onion", "পেঁয়াজ", "পেয়াজ", "onions"],
+    ["rice", "চাল"],
+    ["basmati rice", "বাসমতি চাল"],
+    ["carrot", "গাজর", "carrots"],
+    ["chickpea", "ছোলা", "chickpeas"],
+    ["flour", "ময়দা", "all purpose flour", "plain flour"],
+    ["rice flour", "চালের গুঁড়া", "চালের গুঁড়ো"],
+    ["egg", "ডিম", "eggs"],
+    ["milk", "দুধ"],
+    ["salt", "লবণ"],
+    ["olive oil", "জলপাই তেল", "অলিভ অয়েল"],
+    ["ginger", "আদা"],
+    ["prawn", "চিংড়ি", "shrimp", "shrimps", "prawns"],
+    ["bean", "beans"],
+    ["lentil", "lentils"],
+    ["noodle", "noodles"],
+    ["lemon", "lemons"],
+    ["lime", "limes"],
+    ["green chili", "কাঁচা মরিচ", "green chillies", "green chilies", "green chilli"],
+  ].flatMap(([name, ...aliases]) => aliases.map((alias) => [alias.normalize("NFKC"), name])),
+);
+
+export function pantryIngredientKey(value: string) {
+  const key = value
+    .normalize("NFKC")
     .toLowerCase()
-    .replace(/potatoes/g, "potato")
-    .replace(/tomatoes/g, "tomato")
-    .replace(/onions/g, "onion")
-    .replace(/carrots/g, "carrot")
-    .replace(/prawns|shrimp/g, "prawn")
-    .replace(/noodles/g, "noodle")
-    .replace(/leaves/g, "leaf")
-    .replace(/\beggs\b/g, "egg")
-    .replace(/\bchickpeas\b/g, "chickpea")
-    .replace(/\blentils\b/g, "lentil")
-    .replace(/\bherbs\b/g, "herb")
-    .replace(/\bpeppers\b/g, "pepper")
-    .replace(/[^a-z\s]/g, " ")
-    .split(/\s+/)
-    .filter(Boolean);
+    .trim()
+    .replace(/^[0-9০-৯]+(?:[0-9০-৯ .,/⁄–-]*[0-9০-৯])?\s*(?:(?:tablespoons?|teaspoons?|cups?|cloves?|pieces?|pinches|pinch|handfuls?|kilograms?|grams?|litres?|liters?|tbsp|tsp|kgs?|g|ml|l|কাপ|চা\s*চামচ|টেবিল\s*চামচ|চামচ|কোয়া|গ্রাম|কেজি|লিটার|টি|টা)(?=\s|$))?\s*/u, "")
+    .replace(/(\s*,\s*(chopped|sliced|diced|minced|grated|peeled|crushed|shredded)|\s*\(\s*(chopped|sliced|diced|minced|grated|peeled|crushed|shredded|cut|washed|rinsed|soaked|drained|fried)(\s[^()]*)?\))+\s*$/u, "")
+    .trim()
+    .replace(/দিতে হবে$|পরিমাণমতো$|স্বাদমতো$|\s+to taste$/u, "")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/^((of|small|medium|large|chopped|sliced|diced|minced|grated|peeled|crushed|shredded)\s+)+/, "")
+    .replace(/\s+(chopped|sliced|diced|minced|grated|peeled|crushed|shredded)$/, "");
+  return Object.prototype.hasOwnProperty.call(pantryAliases, key) ? pantryAliases[key] : key;
 }
+
 export function pantryMatch(ingredient: string, pantry: string[]) {
-  const tokens = words(ingredient);
-  return pantry.some((item) => {
-    const terms = words(item);
-    return terms.length > 0 && terms.every((term) => tokens.includes(term));
-  });
+  const key = pantryIngredientKey(ingredient);
+  return Boolean(key) && pantry.some((item) => pantryIngredientKey(item) === key);
 }
 export const localDate = (date = new Date()) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;

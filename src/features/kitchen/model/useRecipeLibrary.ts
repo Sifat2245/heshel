@@ -13,7 +13,7 @@ export function useKitchenViewer() {
   const demo = isDemoMode();
   const actor = session?.user || user;
   const token = session?.session?.token;
-  return { actor, demo, key: [demo ? "demo" : "account", actor?.id ?? "guest"], api: recipeApi(token) };
+  return { actor, demo, token, key: [demo ? "demo" : "account", actor?.id ?? "guest"], api: recipeApi(token) };
 }
 
 function localLibrary(state: KitchenState): Library {

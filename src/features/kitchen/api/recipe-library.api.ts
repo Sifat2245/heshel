@@ -98,7 +98,7 @@ function requestContext(token?: string | null, signal?: AbortSignal) {
   };
 }
 
-export function recipeApi(token?: string | null) {
+export function kitchenRequests(token?: string | null) {
   async function query<T>(document: DocumentNode, field: string, variables?: Record<string, unknown>, signal?: AbortSignal) {
     const { data } = await apolloClient.query<Record<string, T>>({
       query: document, variables, context: requestContext(token, signal),
@@ -114,6 +114,11 @@ export function recipeApi(token?: string | null) {
     return data![field];
   }
 
+  return { query, mutate };
+}
+
+export function recipeApi(token?: string | null) {
+  const { query, mutate } = kitchenRequests(token);
   return {
     library: (signal?: AbortSignal) => query<Library>(LIBRARY, "recipeLibrary", undefined, signal),
     saved: (cookbookId: string | null, search: string, after: string | null, signal?: AbortSignal) =>
