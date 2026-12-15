@@ -49,6 +49,7 @@ function Pantry({ demo }: { demo: boolean }) {
   const { items, itemsLoading, itemsError, matchesQuery, matches } = pantry;
   const { bookmarks } = useRecipeLibrary(matches.length > 0);
   const { fetchNextPage, hasNextPage, isFetching, isFetchNextPageError, isError } = matchesQuery;
+  const singleMatch = matches.length === 1 && !hasNextPage;
   const showFilters = items.length > 0;
   const canWrite = !itemsLoading && (!itemsError || showFilters) && !busy;
   const ingredientKeys = new Set(items.map(({ name }) => pantryIngredientKey(name)));
@@ -225,9 +226,9 @@ function Pantry({ demo }: { demo: boolean }) {
           ) : matches.length ? (
             <>
               <p className="text-sm text-gray-600 dark:text-gray-300">Matches use ingredient names. Check the quantities in the full recipe before cooking.</p>
-              <div className={grid}>
+              <div className={singleMatch ? "@container" : grid}>
                 {matches.map(({ recipe, missing, matchedCount, totalCount }) => (
-                  <RecipeCard key={recipe.id} recipe={recipe} saved={bookmarks.has(recipe.id)} onSave={() => setSaving(recipe)}>
+                  <RecipeCard key={recipe.id} recipe={recipe} saved={bookmarks.has(recipe.id)} onSave={() => setSaving(recipe)} wide={singleMatch}>
                     <div className="space-y-1.5 border-t border-gray-100 pt-3 dark:border-gray-700">
                       <p className={missing.length ? "text-sm font-semibold" : "flex items-center gap-1.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400"}>
                         {missing.length ? `${matchedCount} of ${totalCount} ingredients in your pantry` : <><Check size={16} aria-hidden="true" /> All ingredients in your pantry</>}

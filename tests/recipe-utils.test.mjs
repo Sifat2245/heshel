@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { scaleIngredient, pantryMatch, ingredientText, recipeSteps, localDate, weekDays } from '../src/features/kitchen/model/recipe-utils.ts';
+import { mealWeekStart, shiftDate } from '../src/features/kitchen/model/meal-planner-dates.ts';
 
 test('serving changes scale whole, decimal and attached-unit quantities', () => {
   assert.equal(scaleIngredient('200g pasta', 2), '400g pasta');
@@ -49,4 +50,12 @@ test('meal dates use local calendar days and weeks start on Monday', () => {
   assert.equal(new Set(current.map((date) => localDate(date))).size, 7);
   const nextMonday = new Date(current[0]); nextMonday.setDate(nextMonday.getDate() + 7);
   assert.equal(localDate(weekDays(1)[0]), localDate(nextMonday));
+});
+
+
+test('planner dates keep their calendar day across daylight-saving and year boundaries', () => {
+  assert.equal(shiftDate('2026-03-08', 1), '2026-03-09');
+  assert.equal(shiftDate('2026-11-01', 1), '2026-11-02');
+  assert.equal(mealWeekStart('2027-01-01'), '2026-12-28');
+  assert.equal(mealWeekStart('2027-01-04'), '2027-01-04');
 });

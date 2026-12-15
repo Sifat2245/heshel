@@ -40,6 +40,7 @@ export type Meal = {
   slot: string;
   recipeId: string;
   servings: number;
+  revision?: number;
 };
 export type CookedReview = {
   id: string;
@@ -67,7 +68,7 @@ export type KitchenState = {
   recipes: Recipe[];
   pantry: string[];
   meals: Meal[];
-  shopping: { id: string; text: string; source?: string }[];
+  shopping: { id: string; text: string; source?: string; weekStart?: string; recipeId?: string }[];
   checkedShopping: string[];
   drafts: Draft[];
   reviews: CookedReview[];

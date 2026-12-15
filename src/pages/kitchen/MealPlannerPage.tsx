@@ -1,43 +1,232 @@
-import { useState } from 'react';
-import { Link } from 'react-router';
-import { CalendarDays, ChevronLeft, ChevronRight, Plus, ShoppingBasket, Trash2, Copy, Check, Utensils, Sun, Moon, Coffee } from 'lucide-react';
-import KitchenLayout from '../../features/kitchen/components/KitchenLayout';
-import PlanRecipeModal from '../../features/kitchen/components/PlanRecipeModal';
-import { kitchenId, shoppingItems, useKitchen } from '../../features/kitchen/model/kitchen-store';
-import { localDate, weekDays } from '../../features/kitchen/model/recipe-utils';
-import { useRecipeFeed } from '../../features/kitchen/model/useRecipeFeed';
-import { useToast } from '../../context/ToastContext';
-import Button from '../../components/ui/Button';
+import { useState, type FormEvent } from "react";
+import { Link } from "react-router";
+import { CalendarDays, ChevronLeft, ChevronRight, Plus, ShoppingBasket, Trash2, Copy, Check, Sun, Moon, Coffee, Pencil } from "lucide-react";
+import Button from "../../components/ui/Button";
+import { SkeletonRows } from "../../components/ui/Skeleton";
+import { useToast } from "../../context/ToastContext";
+import { mealSlotLabels, mealSlots, type MealSlot, type MealWeek } from "../../features/kitchen/api/meal-planner.api";
+import KitchenLayout from "../../features/kitchen/components/KitchenLayout";
+import PlanRecipeModal from "../../features/kitchen/components/PlanRecipeModal";
+import { formatMealDate, mealWeekStart, shiftDate } from "../../features/kitchen/model/meal-planner-dates";
+import { localDate } from "../../features/kitchen/model/recipe-utils";
+import { useMealPlannerActions, useMealWeek } from "../../features/kitchen/model/useMealPlanner";
 
-const slots = [{ name: 'Breakfast', icon: Coffee }, { name: 'Lunch', icon: Sun }, { name: 'Dinner', icon: Moon }];
+const slotIcons = { BREAKFAST: Coffee, LUNCH: Sun, DINNER: Moon };
+
 export default function MealPlannerPage() {
-  const { state, update } = useKitchen();
-  const { recipes, loading, error, retry } = useRecipeFeed();
+  const [selectedDate, setSelectedDate] = useState(localDate);
+  const [picker, setPicker] = useState<{ slot: MealSlot; editId?: string } | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importNotice, setImportNotice] = useState("");
   const { notify } = useToast();
-  const [offset, setOffset] = useState(0);
-  const [selectedDate, setSelectedDate] = useState(localDate());
-  const [picker, setPicker] = useState<string | null>(null);
-  const [extra, setExtra] = useState('');
-  const days = weekDays(offset);
-  const dates = days.map((day) => localDate(day));
-  const meals = state.meals.filter((meal) => dates.includes(meal.date));
-  const shopping = shoppingItems(state, dates);
-  const plannedMeal = meals.find((meal) => meal.date === selectedDate && meal.slot === picker);
-  const remaining = shopping.filter((item) => !state.checkedShopping.includes(item.id)).length;
-  const selectedLabel = new Date(selectedDate + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
-  function moveWeek(delta: number) { const next = offset + delta; setOffset(next); setSelectedDate(localDate(weekDays(next)[0])); }
-  function addExtra(event) { event.preventDefault(); if (!extra.trim()) return; update((s) => { s.shopping.push({ id: kitchenId(), text: extra.trim() }); }); setExtra(''); }
-  return <KitchenLayout title="A good week starts at the table" description="A little planning, fewer last-minute decisions, and more meals to look forward to." action={<Button icon={Plus} onClick={() => setPicker('Dinner')} disabled={loading}>Plan a meal</Button>}>
-    <div className="grid grid-cols-3 gap-3">{[{ icon: CalendarDays, value: meals.length, label: 'Meals this week' }, { icon: Utensils, value: new Set(meals.map((m) => m.recipeId)).size, label: 'Different recipes' }, { icon: ShoppingBasket, value: remaining, label: 'Items to pick up' }].map(({ icon: Icon, value, label }) => <div key={label} className="kitchen-panel p-3 sm:p-5"><Icon size={21} className="text-[#e02f21] mb-3" /><p className="text-xl sm:text-2xl font-bold">{value}</p><p className="text-xs sm:text-sm text-gray-500 mt-1">{label}</p></div>)}</div>
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_330px]">
-      <section className="kitchen-panel p-4 sm:p-6 space-y-5">
-        <div className="flex flex-wrap justify-between items-center gap-3"><h2 className="font-bold text-lg">{days[0].toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – {days[6].toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</h2><div className="flex items-center gap-1"><button type="button" aria-label="Previous week" className="rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-gray-800" onClick={() => moveWeek(-1)}><ChevronLeft size={18} /></button><button type="button" onClick={() => { setOffset(0); setSelectedDate(localDate()); }} className="text-sm font-semibold px-2">Today</button><button type="button" aria-label="Next week" className="rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-gray-800" onClick={() => moveWeek(1)}><ChevronRight size={18} /></button></div></div>
-        <div className="grid grid-cols-7 gap-1" role="group" aria-label="Choose a day">{days.map((day) => { const date = localDate(day); const count = meals.filter((m) => m.date === date).length; return <button type="button" key={date} aria-pressed={selectedDate === date} aria-label={day.toLocaleDateString(undefined, { dateStyle: 'full' })} onClick={() => setSelectedDate(date)} className={`rounded-xl py-3 text-center ${selectedDate === date ? 'bg-[#e02f21] text-white shadow-sm' : 'hover:bg-gray-100 dark:hover:bg-gray-800'}`}><span className="block text-[11px] sm:text-xs opacity-80">{day.toLocaleDateString(undefined, { weekday: 'short' })}</span><span className="block text-base sm:text-lg font-bold mt-1">{day.getDate()}</span><span className={`mx-auto mt-2 block w-1.5 h-1.5 rounded-full ${count ? selectedDate === date ? 'bg-white' : 'bg-[#e02f21]' : 'bg-transparent'}`} /></button>; })}</div>
-        <div className="border-t border-gray-100 dark:border-gray-700 pt-5"><h3 className="font-semibold mb-4">{selectedLabel}</h3><div className="space-y-3">{slots.map(({ name, icon: Icon }) => { const meal = meals.find((m) => m.date === selectedDate && m.slot === name); const recipe = state.recipes.find((p) => p.id === meal?.recipeId); return <div key={name} className="rounded-xl border border-gray-200 dark:border-gray-700 p-4"><div className="flex justify-between items-center mb-3"><span className="flex items-center gap-2 text-sm font-semibold text-gray-500"><Icon size={16} />{name}</span>{meal && <button type="button" aria-label={`Remove ${name.toLowerCase()} from plan`} onClick={() => update((s) => { s.meals = s.meals.filter((m) => m.id !== meal.id); s.checkedShopping = s.checkedShopping.filter((key) => !key.startsWith(meal.id + ':')); })} className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"><Trash2 size={16} /></button>}</div>{meal && recipe ? <div className="flex gap-3 items-center">{recipe.image && <img src={recipe.image} alt="" className="w-16 h-16 rounded-lg object-cover shrink-0" />}<div className="min-w-0"><Link className="font-bold hover:underline" to={`/post/${recipe.id}`}>{recipe.title}</Link><p className="text-sm text-gray-500 mt-1">Serves {meal.servings}</p><button type="button" className="text-sm text-[#e02f21] mt-1" onClick={() => setPicker(name)}>Change meal</button></div></div> : <button type="button" onClick={() => setPicker(name)} className="w-full flex gap-2 items-center justify-center rounded-lg border border-dashed border-gray-300 dark:border-gray-600 py-5 text-sm text-gray-500 hover:text-[#e02f21] hover:border-[#e02f21]"><Plus size={17} />Something to look forward to</button>}</div>; })}</div></div>
-        {error && <div role="alert" className="text-sm text-gray-500">{error} <button type="button" onClick={retry} className="font-semibold text-[#e02f21]">Try again</button></div>}
-      </section>
-      <aside className="kitchen-panel p-5 space-y-4 self-start" aria-label="Shopping list"><div className="flex justify-between items-center"><h2 className="font-bold text-lg flex gap-2 items-center"><ShoppingBasket size={20} className="text-[#e02f21]" />Shopping list</h2><button type="button" aria-label="Copy shopping list" className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500" disabled={!remaining} onClick={async () => { try { await navigator.clipboard.writeText(shopping.filter((item) => !state.checkedShopping.includes(item.id)).map((item) => `• ${item.text}${item.source ? ` (${item.source})` : ''}`).join('\n')); notify.success('Shopping list copied'); } catch { notify.error('Could not copy the list. Please try again.'); } }}><Copy size={17} /></button></div><p className="text-sm text-gray-500">Ingredients for this week’s meals. Quantities follow your chosen servings.</p><form onSubmit={addExtra} className="flex gap-2"><input aria-label="Extra shopping item" placeholder="Add something else" value={extra} maxLength={120} onChange={(e) => setExtra(e.target.value)} className="kitchen-input flex-1 w-full" /><button type="submit" aria-label="Add shopping item" disabled={!extra.trim()} className="rounded-xl px-3 bg-gray-100 dark:bg-gray-800 text-[#e02f21]"><Plus size={18} /></button></form><div className="divide-y divide-gray-100 dark:divide-gray-700 max-h-[600px] overflow-y-auto">{shopping.map((item) => { const checked = state.checkedShopping.includes(item.id); return <div key={item.id} className="flex gap-2 items-start py-3"><label className="flex items-start gap-3 flex-1 min-w-0 cursor-pointer"><input type="checkbox" checked={checked} onChange={() => update((s) => { s.checkedShopping = checked ? s.checkedShopping.filter((id) => id !== item.id) : [...s.checkedShopping, item.id]; })} className="mt-1 h-4 w-4 shrink-0 accent-[#e02f21]" /><span className="min-w-0"><span className={`block text-sm break-words ${checked ? 'line-through text-gray-400' : ''}`}>{item.text}</span>{item.source && <span className="block text-xs text-gray-400 leading-relaxed mt-0.5">{item.source}</span>}</span></label>{state.shopping.some((i) => i.id === item.id) && <button type="button" aria-label={`Remove ${item.text} from shopping list`} className="p-1 text-gray-400 hover:text-red-500" onClick={() => update((s) => { s.shopping = s.shopping.filter((i) => i.id !== item.id); s.checkedShopping = s.checkedShopping.filter((id) => id !== item.id); })}><Trash2 size={14} /></button>}</div>; })}</div>{!shopping.length && <div className="text-center py-7 text-sm text-gray-500"><ShoppingBasket size={28} className="mx-auto text-gray-300 mb-3" />Plan a meal to start your list.</div>}{shopping.length > 0 && <p className="text-xs text-gray-500 flex gap-1.5 items-center"><Check size={14} />{shopping.length - remaining} of {shopping.length} picked up</p>}</aside>
-    </div>
-    {picker && <PlanRecipeModal recipes={recipes} loading={loading} editingMealId={plannedMeal?.id} initialRecipe={recipes.find((p) => p.id === plannedMeal?.recipeId) || state.recipes.find((p) => p.id === plannedMeal?.recipeId)} initialServings={plannedMeal?.servings} date={selectedDate} slot={picker} onClose={() => setPicker(null)} />}
-  </KitchenLayout>;
+  const start = mealWeekStart(selectedDate);
+  const days = Array.from({ length: 7 }, (_, index) => shiftDate(start, index));
+  const { week, loading, error: weekError, retry, demo, pendingSlots, syncingIngredients } = useMealWeek(start);
+  const actions = useMealPlannerActions();
+  const meals = week?.meals ?? [];
+  const legacyCount = actions.importable.meals.length + actions.importable.items.length;
+  const current = meals.find((meal) => meal.id === picker?.editId);
+  const canEdit = Boolean(week);
+  const recipeCount = new Set(meals.flatMap(({ recipe }) => recipe ? [recipe.id] : [])).size;
+
+  async function perform(work: () => Promise<void>) {
+    try {
+      await work();
+    } catch (failure) {
+      notify.error(failure instanceof Error ? failure.message : "Couldn’t update the meal planner.");
+    }
+  }
+
+  return (
+    <KitchenLayout
+      title="Meal planner"
+      description="Plan meals for the week and build your shopping list."
+      storageLabel={demo ? "Saved on this device" : "Saved to your account"}
+      action={<Button icon={Plus} disabled={!canEdit} onClick={() => setPicker({ slot: "DINNER" })}>Plan a meal</Button>}
+    >
+      {(legacyCount > 0 || actions.unlinkedItems > 0 || importNotice) && (
+        <div className="kitchen-panel flex flex-wrap items-center justify-between gap-3 p-4">
+          <div className="space-y-1 text-sm">
+            {legacyCount > 0 && <p>Import meals from this device into their original dates. Import manual shopping items into the displayed week.</p>}
+            {actions.unlinkedItems > 0 && <p>To include ingredients previously added from recipe posts, add them again from those posts.</p>}
+            {importNotice && <p role="status">{importNotice}</p>}
+          </div>
+          {legacyCount > 0 && <Button variant="secondary" size="sm" disabled={!canEdit} loading={importing} onClick={() => {
+            setImporting(true);
+            void perform(async () => {
+              const { imported, skipped } = await actions.importDevice(start);
+              setImportNotice(`Imported ${imported} ${imported === 1 ? "entry" : "entries"}.${skipped ? ` ${skipped} stayed on this device because recipes were unavailable or slots were occupied.` : ""}`);
+            }).finally(() => setImporting(false));
+          }}>Import from this device</Button>}
+        </div>
+      )}
+      {weekError && (
+        <div role="alert" className="kitchen-panel flex flex-wrap items-center gap-3 p-4">
+          <p>Couldn’t load this week.</p>
+          <Button variant="secondary" size="sm" onClick={() => void retry()}>Try again</Button>
+        </div>
+      )}
+      <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(19rem,23rem)]">
+        <section className="kitchen-panel min-w-0 space-y-5 p-3 sm:p-6" aria-label="Meal calendar">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[17px] font-semibold">
+              {formatMealDate(start, { month: "short", day: "numeric" })} – {formatMealDate(days[6], { month: "short", day: "numeric", year: "numeric" })}
+            </h2>
+            <div className="flex items-center gap-1">
+              <Button variant="ghost" size="none" className="size-9" aria-label="Previous week" onClick={() => setSelectedDate(shiftDate(start, -7))}><ChevronLeft size={18} /></Button>
+              <Button variant="ghost" size="sm" onClick={() => setSelectedDate(localDate())}>Today</Button>
+              <Button variant="ghost" size="none" className="size-9" aria-label="Next week" onClick={() => setSelectedDate(shiftDate(start, 7))}><ChevronRight size={18} /></Button>
+            </div>
+          </div>
+          {week && <p className="text-sm text-gray-600 dark:text-gray-300">
+            {meals.length} {meals.length === 1 ? "meal" : "meals"} this week · {recipeCount} {recipeCount === 1 ? "recipe" : "different recipes"}
+          </p>}
+          <div className="grid grid-cols-7 gap-0.5 sm:gap-1" role="group" aria-label="Choose a day">
+            {days.map((date) => (
+              <button type="button" key={date} aria-pressed={selectedDate === date}
+                aria-label={formatMealDate(date, { dateStyle: "full" })} onClick={() => setSelectedDate(date)}
+                className={`min-w-0 rounded-lg py-2 text-center sm:rounded-xl sm:py-3 ${selectedDate === date ? "bg-[#e02f21] text-white" : "hover:bg-gray-100 dark:hover:bg-gray-800"}`}>
+                <span className="block text-[11px] sm:text-xs">{formatMealDate(date, { weekday: "short" })}</span>
+                <span className="block text-base font-bold sm:text-lg">{Number(date.slice(-2))}</span>
+                <span className={`mx-auto mt-1 block size-1.5 rounded-full ${meals.some((meal) => meal.date === date) ? selectedDate === date ? "bg-white" : "bg-[#e02f21]" : "bg-transparent"}`} />
+              </button>
+            ))}
+          </div>
+          <div className="space-y-3 border-t border-gray-100 pt-4 dark:border-gray-700">
+            <h3 className="text-[17px] font-semibold">{formatMealDate(selectedDate, { weekday: "long", month: "short", day: "numeric" })}</h3>
+            {loading ? <SkeletonRows label="Loading meals" /> : week && mealSlots.map((slot) => {
+              const name = mealSlotLabels[slot];
+              const Icon = slotIcons[slot];
+              const meal = meals.find((item) => item.date === selectedDate && item.slot === slot);
+              const savingSlot = pendingSlots.has(selectedDate + "/" + slot);
+              return (
+                <div key={slot} className="rounded-xl border border-gray-200 p-3 sm:p-4 dark:border-gray-700">
+                  <div className="mb-2 flex items-center justify-between gap-1">
+                    <h4 className="flex items-center gap-2 text-sm font-semibold text-gray-600 dark:text-gray-300"><Icon size={16} aria-hidden="true" />{name}</h4>
+                    {meal && <Button variant="ghost" size="none" className="size-8" aria-label={`Remove ${name.toLowerCase()} from plan`}
+                      disabled={savingSlot} onClick={() => void perform(() => actions.removeMeal(meal))}><Trash2 size={16} /></Button>}
+                  </div>
+                  {meal ? (
+                    <div className="flex items-center gap-3">
+                      {meal.recipe?.image && <img src={meal.recipe.image} alt="" className="size-14 shrink-0 rounded-lg object-cover" />}
+                      <div className="min-w-0">
+                        {meal.recipe
+                          ? <Link className="break-words font-semibold hover:underline" to={`/post/${meal.recipe.id}`}>{meal.recipe.title || "Untitled recipe"}</Link>
+                          : <p className="font-semibold">Recipe unavailable</p>}
+                        <p className="text-sm text-gray-600 dark:text-gray-300">Serves {meal.servings}</p>
+                        <button type="button" disabled={savingSlot} className="text-sm font-semibold text-[#e02f21] disabled:opacity-50"
+                          onClick={() => setPicker({ slot, editId: meal.id })}>Change meal</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <Button size="sm" variant="outline" className="w-full" icon={Plus} disabled={savingSlot} onClick={() => setPicker({ slot })}>
+                      Plan {name.toLowerCase()}
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+        {loading ? <div className="kitchen-panel self-start p-4"><SkeletonRows label="Loading shopping list" /></div> : week && (
+          <ShoppingList key={start} week={week} syncingIngredients={syncingIngredients} perform={perform} actions={actions} />
+        )}
+      </div>
+      {picker && <PlanRecipeModal
+        editing={current} date={selectedDate} slot={picker.slot}
+        onClose={() => setPicker(null)} onSaved={setSelectedDate}
+      />}
+    </KitchenLayout>
+  );
+}
+
+function ShoppingList({ week, syncingIngredients, perform, actions }: {
+  week: MealWeek;
+  syncingIngredients: boolean;
+  perform: (work: () => Promise<void>) => Promise<void>;
+  actions: ReturnType<typeof useMealPlannerActions>;
+}) {
+  const { notify } = useToast();
+  const [{ text, editing }, setDraft] = useState<{ text: string; editing?: string }>({ text: "" });
+  const remaining = week.shopping.filter((item) => !item.checked);
+  function save(event: FormEvent) {
+    event.preventDefault();
+    if (!text.trim()) return;
+    setDraft({ text: "" });
+    void perform(async () => {
+      try {
+        await actions.saveItem(week.weekStart, text, editing);
+      } catch (failure) {
+        setDraft((draft) => draft.text || draft.editing ? draft : { text, editing });
+        throw failure;
+      }
+    });
+  }
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(remaining.map(({ text, sources }) => `• ${text}${sources.length ? ` (${sources.join(", ")})` : ""}`).join("\n"));
+      notify.success("Shopping list copied");
+    } catch {
+      notify.error("Couldn’t copy the shopping list.");
+    }
+  }
+
+  return (
+    <aside className="kitchen-panel min-w-0 space-y-4 self-start p-3 sm:p-5" aria-label="Shopping list">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-[17px] font-semibold"><ShoppingBasket size={20} className="text-[#e02f21]" />Shopping list</h2>
+        <Button variant="ghost" size="none" className="size-9" aria-label="Copy shopping list" disabled={!remaining.length}
+          onClick={() => void copy()}><Copy size={17} /></Button>
+      </div>
+      {syncingIngredients && <p role="status" className="text-sm text-gray-600 dark:text-gray-300">Updating recipe ingredients…</p>}
+      <form onSubmit={save} className="flex flex-wrap gap-2">
+        <input aria-label={editing ? "Edit shopping item" : "Extra shopping item"} placeholder="Add something else" value={text} maxLength={120}
+          onChange={(event) => setDraft({ text: event.target.value, editing })} className="kitchen-input min-w-[7rem] flex-1" />
+        <Button type="submit" size="sm" icon={editing ? Check : Plus} disabled={!text.trim()}>{editing ? "Save" : "Add"}</Button>
+        {editing && <Button variant="ghost" size="sm" onClick={() => setDraft({ text: "" })}>Cancel</Button>}
+      </form>
+      {week.shopping.length ? (
+        <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+          {week.shopping.map((item) => (
+            <li key={item.key} className="flex items-start gap-1 py-2.5">
+              <label className="flex min-w-0 flex-1 items-start gap-2">
+                <input type="checkbox" checked={item.checked} onChange={(event) => {
+                  const checked = event.target.checked;
+                  void perform(() => actions.check(week.weekStart, item.key, checked));
+                }} className="mt-1 size-4 shrink-0 accent-[#e02f21]" />
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  <span className={`block text-[15px] ${item.checked ? "text-gray-500 line-through" : ""}`}>{item.text}</span>
+                  {item.sources.length > 0 && <span className="block text-xs text-gray-600 dark:text-gray-300">{item.sources.join(" • ")}</span>}
+                </span>
+              </label>
+              {item.id && <>
+                <Button variant="ghost" size="none" className="size-8 shrink-0" aria-label={`Edit ${item.text}`}
+                  onClick={() => setDraft({ text: item.text, editing: item.id ?? undefined })}><Pencil size={15} /></Button>
+                <Button variant="ghost" size="none" className="size-8 shrink-0" aria-label={`Remove ${item.text}`} onClick={() => {
+                  const id = item.id!;
+                  if (editing === id) setDraft({ text: "" });
+                  void perform(() => actions.removeItem(week.weekStart, id));
+                }}><Trash2 size={15} /></Button>
+              </>}
+            </li>
+          ))}
+        </ul>
+      ) : <p className="py-4 text-center text-sm text-gray-600 dark:text-gray-300">Plan a meal or add an item to start the list.</p>}
+      {week.shopping.length > 0 && <p className="text-xs text-gray-600 dark:text-gray-300">{week.shopping.length - remaining.length} of {week.shopping.length} picked up · {remaining.length} left</p>}
+      {week.addedRecipes.length > 0 && (
+        <div className="space-y-1 border-t border-gray-100 pt-3 dark:border-gray-700">
+          <h3 className="text-sm font-semibold">Ingredients added from recipes</h3>
+          <ul>
+            {week.addedRecipes.map(({ recipe, servings }) => (
+              <li key={recipe.id} className="flex items-center justify-between gap-2 text-sm">
+                <span className="min-w-0 break-words">{recipe.title || "Recipe"} · serves {servings}</span>
+                <Button variant="ghost" size="none" className="size-8 shrink-0" aria-label={`Remove extra ingredients for ${recipe.title || "recipe"}`}
+                  onClick={() => void perform(() => actions.shoppingRecipe(week.weekStart, recipe, null))}><Trash2 size={15} /></Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </aside>
+  );
 }

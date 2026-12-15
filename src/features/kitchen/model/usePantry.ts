@@ -39,7 +39,7 @@ export function usePantry(maxTime: number | null, mode: PantryMatchMode) {
   const itemsQuery = useQuery({
     enabled: Boolean(actor) && !demo,
     queryKey: itemsKey,
-    queryFn: ({ signal }) => api.items(signal),
+    queryFn: () => api.items(),
     staleTime: 30_000,
   });
   const localItems = useMemo(() => demo

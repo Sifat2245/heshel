@@ -8,19 +8,21 @@ export default function RecipeCard({
   recipe,
   saved,
   onSave,
+  wide = false,
   children,
 }: {
   recipe: Recipe;
   saved: boolean;
   onSave: () => void;
+  wide?: boolean;
   children?: ReactNode;
 }) {
   return (
-    <article className="min-w-0 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#242526] overflow-hidden shadow-xs group">
-      <div className="relative aspect-[4/3] overflow-hidden bg-red-50 dark:bg-red-950/20">
+    <article className={`group min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xs dark:border-gray-800 dark:bg-[#242526] ${wide ? "@min-[36rem]:grid @min-[36rem]:grid-cols-[min(38%,22rem)_minmax(0,1fr)]" : ""}`}>
+      <div className={`relative aspect-[4/3] overflow-hidden bg-red-50 dark:bg-red-950/20 ${wide ? "@min-[36rem]:aspect-auto @min-[36rem]:min-h-56" : ""}`}>
         <Link
           to={`/post/${recipe.id}`}
-          className="block w-full h-full"
+          className={`block h-full w-full ${wide ? "@min-[36rem]:absolute @min-[36rem]:inset-0" : ""}`}
           aria-label={`View ${recipe.title}`}
         >
           {recipe.image ? (
@@ -54,7 +56,7 @@ export default function RecipeCard({
           </span>
         )}
       </div>
-      <div className="p-4 space-y-3">
+      <div className={`min-w-0 space-y-3 p-4 ${wide ? "@min-[36rem]:p-6" : ""}`}>
         <div>
           <p className="text-xs font-semibold text-[#e02f21] dark:text-red-400 mb-1">
             {recipe.cuisine || "From a home kitchen"}

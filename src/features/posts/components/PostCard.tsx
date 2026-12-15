@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { lazy, Suspense, useState, useRef, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useSession } from "../../../lib/auth-client";
 import PostIdentity from "./PostIdentity";
@@ -42,9 +42,12 @@ import {
   Plus,
   AlertTriangle,
   Bookmark,
+  CalendarPlus,
   MessageSquareOff,
   EyeOff,
 } from "lucide-react";
+
+const PlanRecipeModal = lazy(() => import("../../kitchen/components/PlanRecipeModal"));
 
 interface PostCardProps {
   post: any;
@@ -79,10 +82,12 @@ const PostCard: React.FC<PostCardProps> = ({
   const { notify } = useToast();
   const { bookmarks } = useRecipeLibrary(post.postType === "RECIPE");
   const [showSave, setShowSave] = useState(false);
+  const [showPlan, setShowPlan] = useState(false);
   const isRecipeSaved = bookmarks.has(post.id);
 
   // Post Actions Menu State
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const groupPin = pinContext?.type === "group";
   const isPinned = groupPin ? Boolean(post.groupFeaturedAt) : pinnedIn(post, social.pins, pinContext);
@@ -431,6 +436,7 @@ const PostCard: React.FC<PostCardProps> = ({
   };
 
   const isRecipe = post.postType === "RECIPE";
+  const canPlanRecipe = Boolean(isRecipe && session?.user && (!post.status || post.status === "PUBLISHED"));
   const isRepost = post.postType === "REPOST";
   const isAuthor = Boolean(user?.id && (user.id === post.author?.id || user.id === post.authorId));
 
@@ -472,9 +478,11 @@ const PostCard: React.FC<PostCardProps> = ({
         <div className="relative shrink-0" ref={menuRef}>
           <button
             type="button"
+            ref={menuButtonRef}
             onClick={() => setIsMenuOpen(!isMenuOpen)}
             className="w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 transition cursor-pointer"
             aria-label="Post options"
+            aria-expanded={isMenuOpen}
           >
             <MoreHorizontal size={20} />
           </button>
@@ -501,6 +509,20 @@ const PostCard: React.FC<PostCardProps> = ({
                       ? "Manage saved recipe"
                       : "Save recipe to a cookbook"}
                   </span>
+                </button>
+              )}
+              {canPlanRecipe && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    menuButtonRef.current?.focus();
+                    setIsMenuOpen(false);
+                    setShowPlan(true);
+                  }}
+                  className="w-full px-4 py-3 text-left text-sm font-semibold hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center gap-3"
+                >
+                  <CalendarPlus size={18} className="shrink-0 text-[#e02f21]" aria-hidden="true" />
+                  <span>Plan a meal</span>
                 </button>
               )}
               {/* Pins belong to the profile or group currently being viewed. */}
@@ -784,6 +806,11 @@ const PostCard: React.FC<PostCardProps> = ({
 
       {showSave && (
         <SaveRecipeModal recipe={post} onClose={() => setShowSave(false)} />
+      )}
+      {showPlan && canPlanRecipe && (
+        <Suspense fallback={null}>
+          <PlanRecipeModal initialRecipe={post} allowSearch={false} onClose={() => setShowPlan(false)} />
+        </Suspense>
       )}
 
       <PostActionBar

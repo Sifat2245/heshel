@@ -8,7 +8,6 @@ import {
   Plus,
   Star,
 } from "lucide-react";
-import { useKitchen, kitchenId } from "../model/kitchen-store";
 import {
   ingredientText,
   scaleIngredient,
@@ -18,17 +17,15 @@ import {
 import SaveRecipeModal from "./SaveRecipeModal";
 import CookingModeModal from "./CookingModeModal";
 import CookedReviewModal from "./CookedReviewModal";
+import AddRecipeToShoppingModal from "./AddRecipeToShoppingModal";
 import PlanRecipeModal from "./PlanRecipeModal";
 import RecipeReviews from "./RecipeReviews";
 import { useRecipeLibrary } from "../model/useRecipeLibrary";
 import { useRecipeReviews } from "../model/useRecipeReviews";
-import { useToast } from "../../../context/ToastContext";
 
 export default function RecipeExperience({ recipe, readOnly = false }: { recipe: Recipe; readOnly?: boolean }) {
-  const { update } = useKitchen();
   const { bookmarks } = useRecipeLibrary(!readOnly);
   const reviewData = useRecipeReviews(recipe.id);
-  const { notify } = useToast();
   const [tool, setTool] = useState("");
   const [servings, setServings] = useState(Number(recipe.servings) || 2);
   const [checked, setChecked] = useState<number[]>([]);
@@ -147,28 +144,7 @@ export default function RecipeExperience({ recipe, readOnly = false }: { recipe:
             {!readOnly && (
               <button
                 type="button"
-                onClick={() => {
-                  update((s) => {
-                    const sourcePrefix = `${recipe.title} · serves `;
-                    const oldIds = s.shopping
-                      .filter((item) => item.source?.startsWith(sourcePrefix))
-                      .map((item) => item.id);
-                    s.shopping = s.shopping.filter(
-                      (item) => !oldIds.includes(item.id),
-                    );
-                    s.checkedShopping = s.checkedShopping.filter(
-                      (id) => !oldIds.includes(id),
-                    );
-                    ingredients.forEach((text) =>
-                      s.shopping.push({
-                        id: kitchenId(),
-                        text,
-                        source: `${recipe.title} · serves ${servings}`,
-                      }),
-                    );
-                  });
-                  notify.success("Ingredients added to your shopping list");
-                }}
+                onClick={() => setTool("shopping")}
                 className="inline-flex items-center gap-2 text-sm font-semibold text-[#e02f21]"
               >
                 <ShoppingBasket size={17} />
@@ -217,11 +193,14 @@ export default function RecipeExperience({ recipe, readOnly = false }: { recipe:
       )}
       {tool === "plan" && (
         <PlanRecipeModal
-          recipes={[recipe]}
+          allowSearch={false}
           initialRecipe={recipe}
           initialServings={servings}
           onClose={() => setTool("")}
         />
+      )}
+      {tool === "shopping" && (
+        <AddRecipeToShoppingModal recipe={recipe} servings={servings} onClose={() => setTool("")} />
       )}
       {tool === "review" && (
         <CookedReviewModal recipe={recipe} onClose={() => setTool("")} />

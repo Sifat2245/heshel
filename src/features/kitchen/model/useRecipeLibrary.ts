@@ -34,10 +34,9 @@ export function useRecipeLibrary(enabled = true) {
   const local = useMemo(() => demo ? localLibrary(state) : undefined, [demo, state]);
   const query = useQuery({
     queryKey: ["recipeLibrary", ...key],
-    queryFn: ({ signal }) => api.library(signal),
+    queryFn: () => api.library(),
     enabled: enabled && Boolean(actor) && !demo,
     staleTime: 60_000,
-    refetchOnWindowFocus: (query) => query.state.status === "error",
   });
   const library = demo ? local : query.data;
   const bookmarks = useMemo(() => new Map(library?.bookmarks.map((bookmark) => [
@@ -51,7 +50,12 @@ export function useSavedRecipes(cookbookId: string | null, search: string) {
   const { state } = useKitchen();
   const query = useInfiniteQuery({
     queryKey: ["savedRecipes", ...key, cookbookId, search],
-    queryFn: ({ pageParam, signal }) => api.saved(cookbookId, search, pageParam, signal),
+    queryFn: async ({ pageParam, signal }) => {
+      // Strict Mode can discard the initial subscription before the request starts.
+      await Promise.resolve();
+      signal.throwIfAborted();
+      return api.saved(cookbookId, search, pageParam, signal);
+    },
     initialPageParam: null as string | null,
     getNextPageParam: ({ endCursor }) => endCursor || undefined,
     enabled: Boolean(actor) && !demo,

@@ -20,17 +20,15 @@ export default function KitchenLayout({
     <div className="min-h-dvh bg-[#f0f2f5] dark:bg-[#18191a] text-gray-900 dark:text-gray-100">
       <SocialHeader />
       <div className="w-full pt-[100px] md:pt-14 flex items-start">
-        <aside
-          aria-label="Primary navigation"
-          className="w-14 lg:w-[260px] xl:w-[280px] shrink-0 sticky top-[100px] md:top-14 h-[calc(100dvh-100px)] md:h-[calc(100dvh-56px)] overflow-y-auto border-r border-gray-200 dark:border-gray-800 px-1 py-3 lg:p-3"
-        >
-          <div className="lg:hidden">
-            <LeftSidebar compact />
-          </div>
-          <div className="hidden lg:block">
+        <div className="hidden w-[260px] shrink-0 lg:block xl:w-[280px]">
+          <aside
+            aria-label="Primary navigation"
+            tabIndex={0}
+            className="sidebar-scrollbar fixed top-14 bottom-0 left-0 w-[inherit] overflow-y-auto overscroll-contain border-r border-gray-200 p-3 dark:border-gray-800"
+          >
             <LeftSidebar />
-          </div>
-        </aside>
+          </aside>
+        </div>
         <main className="min-w-0 flex-1 px-3 py-5 sm:p-6 lg:p-8">
           <div className="max-w-[1440px] mx-auto space-y-6">
             <header className="space-y-5">
