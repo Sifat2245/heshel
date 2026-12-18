@@ -294,7 +294,6 @@ const SocialFeed = () => {
         isOpen={isCreateOpen}
         initialMode={createInitialMode}
         onClose={() => setIsCreateOpen(false)}
-        onPostCreated={() => invalidateFeed()}
       />
 
       {/* Share Post Modal Popup */}

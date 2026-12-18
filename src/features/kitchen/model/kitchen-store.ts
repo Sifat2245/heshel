@@ -11,6 +11,9 @@ import {
 
 export type Draft = {
   id: string;
+  version?: number;
+  photoIds?: string[];
+  ingredientInput?: string;
   mode: string;
   audience?: import("../../posts/model/post-policy").PostAudience;
   poll?: {

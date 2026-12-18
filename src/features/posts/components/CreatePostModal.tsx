@@ -1,5 +1,5 @@
 import { recipeCuisines } from "../model/recipe-cuisines";
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useSession } from "../../../lib/auth-client";
 import Avatar from "../../../components/ui/Avatar";
 import Button from "../../../components/ui/Button";
@@ -24,10 +24,21 @@ import {
 import { useToast } from "../../../context/ToastContext";
 import {
   kitchenId,
-  useKitchen,
   type Draft,
 } from "../../kitchen/model/kitchen-store";
-import { Link } from "react-router";
+import { useNavigate } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { CombinedGraphQLErrors } from "@apollo/client/errors";
+import { isDemoMode } from "../../../lib/demo/demo-store";
+import { draftLegacyImages, postDraftApi } from "../../kitchen/api/post-drafts.api";
+import { discardDeviceDraft, saveDeviceDraft, type DeviceDraft } from "../../kitchen/model/device-drafts";
+import { draftListKey, useDraftPersistence } from "../hooks/useDraftPersistence";
+import { FEED_QUERY_KEY } from "../hooks/useFeedQueries";
+import {
+  GROUP_DETAIL_QUERY_KEY, GROUP_FEED_POSTS_QUERY_KEY, GROUP_POSTS_QUERY_KEY, MY_PENDING_GROUP_POSTS_QUERY_KEY,
+} from "../../groups/hooks/group-query-keys";
+import type { Group } from "../../groups/types/group.types";
+import type { Post } from "../types/post.types";
 import PollEditor from "../../community/components/PollEditor";
 import {
   emptyPoll,
@@ -37,26 +48,83 @@ import { postAudience, type PostAudience } from "../model/post-policy";
 import { useAuth } from "../../../context/AuthContext";
 import { useUpload } from "../../../context/UploadContext";
 
-const CreatePostModal = ({
-  isOpen,
+type MediaItem = { id: string; file?: File; previewUrl?: string };
+
+type ComposerProps = {
+  isOpen: boolean;
+  onClose: () => void;
+  onPostCreated?: (post: Pick<Post, "id" | "status" | "groupId">) => void;
+  initialMode?: string;
+  defaultGroupId?: string | null;
+  defaultGroup?: Group | null;
+  initialDraft?: Draft | null;
+  initialFiles?: Record<string, File>;
+  initialDeviceDraft?: boolean;
+  initialPublishVersion?: number;
+};
+
+function DraftPhotoPreview({ item, draftId, index, owner, token }: {
+  item: MediaItem; draftId: string; index: number; owner: string; token?: string | null;
+}) {
+  const [src, setSrc] = useState(item.previewUrl || "");
+  const [failed, setFailed] = useState(false);
+  const { id, file, previewUrl } = item;
+  useEffect(() => {
+    if (previewUrl) return;
+    const controller = new AbortController();
+    let objectUrl: string | undefined;
+    const photo = file ? Promise.resolve(file) : postDraftApi(token, owner).photo(draftId, id, controller.signal);
+    void photo.then((blob) => {
+      if (controller.signal.aborted) return;
+      objectUrl = URL.createObjectURL(blob);
+      setSrc(objectUrl);
+    }).catch(() => {
+      if (!controller.signal.aborted) setFailed(true);
+    });
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [draftId, file, id, owner, previewUrl, token]);
+  return src
+    ? <img src={src} alt={`Preview ${index + 1}`} className="h-full w-full object-cover" />
+    : <p className="grid h-full place-items-center p-6 text-sm">{failed ? "Photo unavailable. Reattach it to try again." : "Loading photo…"}</p>;
+}
+
+const CreatePostModal = (props: ComposerProps) =>
+  props.isOpen ? <PostComposer key={props.initialDraft?.id || "new"} {...props} /> : null;
+
+function PostComposer({
   onClose,
   onPostCreated,
   initialMode = "CASUAL",
   defaultGroupId = null,
   defaultGroup = null,
-  initialDraft = null as Draft | null,
-}) => {
+  initialDraft = null,
+  initialFiles,
+  initialDeviceDraft = false,
+  initialPublishVersion,
+}: ComposerProps) {
   const { data: session } = useSession();
   const { notify } = useToast();
   const { user: authUser } = useAuth();
   const { runUpload } = useUpload();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const user = session?.user || authUser;
-  const { update } = useKitchen();
-  const draftId = useRef("");
-  const submitted = useRef(false);
-  const [savedAt, setSavedAt] = useState("");
-  const [poll, setPoll] = useState(emptyPoll);
-  const [audience, setAudience] = useState<PostAudience>("PUBLIC");
+  const owner = user?.id || "";
+  const token = session?.session?.token;
+  const demo = isDemoMode();
+  const [draftId] = useState(() => initialDraft?.id || kitchenId());
+  const [editorId] = useState(kitchenId);
+  const { saveLocal, sync, status: saveStatus, setStatus: setSaveStatus } = useDraftPersistence(
+    owner, token, demo, initialDraft?.version,
+  );
+  const [saveError, setSaveError] = useState("");
+  const [working, setWorking] = useState(false);
+  const closing = useRef(false);
+  const [poll, setPoll] = useState(() => initialDraft?.poll || emptyPoll());
+  const [audience, setAudience] = useState<PostAudience>(() => postAudience(initialDraft || {}));
   const [isAudienceDropdownOpen, setIsAudienceDropdownOpen] = useState(false);
   const audienceDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -74,150 +142,122 @@ const CreatePostModal = ({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [isAudienceDropdownOpen]);
 
-  const [mode, setMode] = useState(initialMode); // 'CASUAL' or 'RECIPE'
-  const [caption, setCaption] = useState("");
-  const [mentionedPeople, setMentionedPeople] = useState<MentionCandidate[]>([]);
-  const [taggedPeople, setTaggedPeople] = useState<MentionCandidate[]>([]);
-  const [mediaItems, setMediaItems] = useState<
-    { id: string; file?: File; previewUrl: string }[]
-  >([]);
-
-  // Recipe Specific States
-  const [title, setTitle] = useState("");
-  const [preparationTime, setPreparationTime] = useState("30");
-  const [servings, setServings] = useState("4");
-  const [cuisine, setCuisine] = useState("Bangladeshi");
-  const [ingredients, setIngredients] = useState<string[]>([]);
-  const [instructions, setInstructions] = useState([
-    { title: "", details: "" },
-  ]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    submitted.current = false;
-    draftId.current = initialDraft?.id || kitchenId();
-    setMode(initialDraft?.mode || initialMode);
-    setPoll(initialDraft?.poll || emptyPoll());
-    setAudience(postAudience(initialDraft || {}));
-    setTitle(initialDraft?.title || "");
-    setCaption(initialDraft?.caption || "");
-    setMentionedPeople(initialDraft?.mentionedPeople || []);
-    setTaggedPeople(initialDraft?.taggedPeople || []);
-    if (
-      initialDraft?.images &&
-      Array.isArray(initialDraft.images) &&
-      initialDraft.images.length > 0
-    ) {
-      setMediaItems(
-        initialDraft.images.map((url: string, i: number) => ({
-          id: `draft_${i}`,
-          previewUrl: url,
-        }))
-      );
-    } else if (initialDraft?.image) {
-      setMediaItems([{ id: "draft_0", previewUrl: initialDraft.image }]);
-    } else {
-      setMediaItems([]);
-    }
-    setPreparationTime(initialDraft?.preparationTime || "30");
-    setServings(initialDraft?.servings || "4");
-    setCuisine(initialDraft?.cuisine || "Bangladeshi");
-    setIngredients(initialDraft?.ingredients || []);
-    setInstructions(
-      initialDraft?.instructions?.length
-        ? initialDraft.instructions
-        : [{ title: "", details: "" }],
-    );
-    setSavedAt(initialDraft?.updatedAt || "");
-  }, [isOpen, initialMode, initialDraft]);
-  const groupId = initialDraft?.groupId || defaultGroupId || null;
-  const persistDraft = useCallback(() => {
-    if (
-      submitted.current ||
-      !draftId.current ||
-      ![
-        title,
-        caption,
-        mediaItems[0]?.previewUrl || "",
-        ...(mode === "POLL" ? [poll.question, ...poll.options] : []),
-        ...ingredients,
-        ...instructions.map((s) => s.title + s.details),
-      ].some((v) => v.trim())
-    )
-      return true;
-    const updatedAt = new Date().toISOString();
-    const draft: Draft = {
-      id: draftId.current,
-      mode,
-      audience: groupId ? undefined : audience,
-      poll: mode === "POLL" ? poll : undefined,
-      title,
-      caption,
-      mentionedPeople,
-      taggedPeople,
-      image: mediaItems[0]?.previewUrl || "",
-      images: mediaItems.map((m) => m.previewUrl),
-      preparationTime,
-      servings,
-      cuisine,
-      ingredients,
-      instructions,
-      groupId,
-      group: initialDraft?.group || defaultGroup,
-      updatedAt,
+  const [mode, setMode] = useState(initialDraft?.mode || initialMode);
+  const [caption, setCaption] = useState(initialDraft?.caption || "");
+  const [mentionedPeople, setMentionedPeople] = useState<MentionCandidate[]>(initialDraft?.mentionedPeople || []);
+  const [taggedPeople, setTaggedPeople] = useState<MentionCandidate[]>(initialDraft?.taggedPeople || []);
+  const [mediaItems, setMediaItems] = useState<MediaItem[]>(() => initialDraft ? [
+    ...draftLegacyImages(initialDraft).map((previewUrl, index) => ({ id: `legacy-${index}`, previewUrl })),
+    ...(initialDraft.photoIds ?? []).map((id) => ({ id, file: initialFiles?.[id] })),
+  ] : []);
+  const [title, setTitle] = useState(initialDraft?.title || "");
+  const [preparationTime, setPreparationTime] = useState(initialDraft?.preparationTime || "30");
+  const [servings, setServings] = useState(initialDraft?.servings || "4");
+  const [cuisine, setCuisine] = useState(initialDraft?.cuisine || "Bangladeshi");
+  const [ingredients, setIngredients] = useState<string[]>(initialDraft?.ingredients || []);
+  const [ingredientInput, setIngredientInput] = useState(initialDraft?.ingredientInput || "");
+  const [instructions, setInstructions] = useState(
+    initialDraft?.instructions?.length ? initialDraft.instructions : [{ title: "", details: "" }],
+  );
+  const groupId = initialDraft ? initialDraft.groupId || null : defaultGroupId;
+  const group = initialDraft ? initialDraft.group : defaultGroup;
+  const draftFields = useMemo(() => {
+    const images = mediaItems.flatMap((item) => item.previewUrl ? [item.previewUrl] : []);
+    return {
+      id: draftId, mode, title, caption, audience, poll: mode === "POLL" ? poll : undefined,
+      mentionedPeople, taggedPeople, image: images[0] || "", images,
+      photoIds: mediaItems.filter((item) => !item.previewUrl).map((item) => item.id),
+      preparationTime, servings, cuisine, ingredients, ingredientInput, instructions, groupId,
+      group: group ? { id: group.id, name: group.name, slug: group.slug, privacy: group.privacy } : null,
     };
-    try {
-      update((s) => {
-        s.drafts = [draft, ...s.drafts.filter((d) => d.id !== draft.id)];
-      });
-      setSavedAt(updatedAt);
-      return true;
-    } catch {
-      setSavedAt("failed");
-      return false;
-    }
-  }, [
-    audience,
-    mode,
-    poll,
-    title,
-    caption,
-    mentionedPeople,
-    taggedPeople,
-    mediaItems,
-    preparationTime,
-    servings,
-    cuisine,
-    ingredients,
-    instructions,
-    groupId,
-    initialDraft?.group,
-    defaultGroup,
-    update,
-  ]);
+  }, [draftId, mode, title, caption, audience, poll, mentionedPeople, taggedPeople, mediaItems,
+    preparationTime, servings, cuisine, ingredients, ingredientInput, instructions, group, groupId]);
+  const signature = JSON.stringify(draftFields);
+  const baseline = useRef(signature);
+  const snapshot = useRef<{ signature: string; record: DeviceDraft } | undefined>(undefined);
+
+  const buildRecord = useCallback(() => {
+    if (signature === snapshot.current?.signature) return snapshot.current.record;
+    const timestamp = Math.max(Date.now(), (Date.parse(snapshot.current?.record.draft.updatedAt || initialDraft?.updatedAt || "") || 0) + 1);
+    const record = {
+      owner,
+      editorId,
+      draft: { ...draftFields, updatedAt: new Date(timestamp).toISOString() },
+      files: Object.fromEntries(mediaItems.flatMap(({ id, file }) => file ? [[id, file]] : [])),
+    };
+    snapshot.current = { signature, record };
+    return record;
+  }, [draftFields, editorId, initialDraft?.updatedAt, mediaItems, owner, signature]);
+
+  const showSaveError = useCallback((error: unknown) => {
+    const conflict = CombinedGraphQLErrors.is(error) &&
+      error.errors.some(({ extensions }) => extensions?.code === "DRAFT_CONFLICT");
+    setSaveStatus(conflict ? "conflict" : "failed");
+    setSaveError(error instanceof Error ? error.message : "Couldn’t sync your draft.");
+  }, [setSaveStatus]);
+
+  const changed = signature !== baseline.current;
+  const needsSave = changed || Boolean(snapshot.current) || (initialDeviceDraft && !initialPublishVersion);
+  const hasContent = Boolean(initialDraft || title.trim() || caption.trim() || mediaItems.length ||
+    ingredientInput.trim() || ingredients.length || instructions.some(({ title, details }) => title.trim() || details.trim()) ||
+    (mode === "POLL" && (poll.question.trim() || poll.options.some((option) => option.trim()))));
+
   useEffect(() => {
-    if (!isOpen) return;
-    const timeout = window.setTimeout(persistDraft, 500);
-    window.addEventListener("pagehide", persistDraft);
+    if (!owner || !needsSave || !hasContent || closing.current) return;
+    const record = buildRecord();
+    let active = true;
+    let timer: number | undefined;
+    void saveLocal(record).then(() => {
+      if (!active) return;
+      setSaveStatus("device");
+      if (!demo) timer = window.setTimeout(() => {
+        void sync(record).then(() => {
+          if (active) setSaveStatus("saved");
+        }).catch((error) => {
+          if (active) showSaveError(error);
+        });
+      }, 1200);
+    }).catch(() => {
+      if (active) setSaveStatus("device-error");
+    });
     return () => {
-      window.clearTimeout(timeout);
-      window.removeEventListener("pagehide", persistDraft);
+      active = false;
+      window.clearTimeout(timer);
     };
-  }, [isOpen, persistDraft]);
-  const handleClose = () => {
-    if (persistDraft()) onClose();
+  }, [owner, needsSave, hasContent, buildRecord, saveLocal, sync, showSaveError, setSaveStatus, demo]);
+
+  const finishEditing = async (viewDrafts = false) => {
+    if (closing.current) return;
+    closing.current = true;
+    setWorking(true);
+    try {
+      if (needsSave && hasContent) {
+        const record = buildRecord();
+        await saveLocal(record);
+        void sync(record, true).catch(() => notify.info("Your draft is saved on this device. Open Recipe drafts to retry syncing."));
+      }
+      onClose();
+      if (viewDrafts) navigate("/drafts");
+    } catch {
+      setSaveStatus("device-error");
+      setWorking(false);
+      closing.current = false;
+    }
   };
 
-  if (!isOpen || !user) return null;
+  if (!user) return null;
 
-  // Local-only photo selection: 0 network calls when picking images!
   const handleSelectPhotos = (fileList: FileList | null) => {
-    if (!fileList || fileList.length === 0) return;
-    const files = Array.from(fileList);
-    const validItems: { id: string; file: File; previewUrl: string }[] = [];
-
-    for (const file of files) {
-      if (!file.type.startsWith("image/")) {
+    if (!fileList?.length) return;
+    const available = 10 - mediaItems.length;
+    if (fileList.length > available) notify.error("You can add up to 10 photos to one draft.");
+    const files = Array.from(fileList).slice(0, available);
+    const validItems: MediaItem[] = [];
+    for (const selected of files) {
+      const file = selected.type === "image/jpg"
+        ? new File([selected], selected.name, { type: "image/jpeg", lastModified: selected.lastModified })
+        : selected;
+      if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type) || !file.size) {
         notify.error(`${file.name} is not a valid image.`);
         continue;
       }
@@ -226,9 +266,8 @@ const CreatePostModal = ({
         continue;
       }
       validItems.push({
-        id: `local_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+        id: kitchenId(),
         file,
-        previewUrl: URL.createObjectURL(file),
       });
     }
 
@@ -237,15 +276,8 @@ const CreatePostModal = ({
     }
   };
 
-  const handleRemoveMedia = (id: string) => {
-    setMediaItems((prev) => {
-      const removed = prev.find((m) => m.id === id);
-      if (removed?.previewUrl && removed.previewUrl.startsWith("blob:")) {
-        URL.revokeObjectURL(removed.previewUrl);
-      }
-      return prev.filter((m) => m.id !== id);
-    });
-  };
+  const handleRemoveMedia = (id: string) =>
+    setMediaItems((previous) => previous.filter((item) => item.id !== id));
 
   const handleAddInstruction = () => {
     setInstructions((prev) => [...prev, { title: "", details: "" }]);
@@ -261,156 +293,96 @@ const CreatePostModal = ({
     );
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-
-    try {
-      const isRecipe = mode === "RECIPE";
-      if (mode === "POLL") {
-        const error = validatePoll(poll.question, poll.options);
-        if (error) throw new Error(error);
-        if (poll.expiresAt && +new Date(poll.expiresAt) <= Date.now())
-          throw new Error("Choose a future closing time.");
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (closing.current) return;
+    const isRecipe = mode === "RECIPE";
+    const allIngredients = [...ingredients, ingredientInput].map((item) => item.trim()).filter(Boolean);
+    if (mode === "POLL") {
+      const error = validatePoll(poll.question, poll.options);
+      if (error) return notify.error(error, "Post failed");
+      if (poll.expiresAt && !(+new Date(poll.expiresAt) > Date.now())) {
+        return notify.error("Choose a future closing time.", "Post failed");
       }
-      if (isRecipe && !title.trim()) {
-        throw new Error("Please provide a recipe title.");
-      }
-      if (mode === "CASUAL" && !caption.trim() && mediaItems.length === 0)
-        throw new Error("Add a story or photo before posting.");
-      if (
-        isRecipe &&
-        (!ingredients.some((item) => item.trim()) ||
-          !instructions.some((step) => step.details.trim()))
-      )
-        throw new Error(
-          "Add at least one ingredient and a cooking instruction.",
-        );
-      if (isRecipe && (Number(preparationTime) <= 0 || Number(servings) <= 0))
-        throw new Error("Cooking time and servings must be greater than zero.");
-
-      // Capture all form fields before closing
-      const postMode = mode;
-      const postCaption = caption.trim();
-      const postTitle = isRecipe ? title.trim() : null;
-      const postAudience = audience;
-      const postPoll = poll;
-      const postPreparationTime = preparationTime;
-      const postServings = servings;
-      const postCuisine = cuisine;
-      const postIngredients = ingredients;
-      const postInstructions = instructions;
-      const postGroupId = groupId;
-      const currentDraftId = draftId.current;
-      const postUser = user;
-      const postToken = session?.session?.token;
-      const postMedia = [...mediaItems];
-
-      // Close modal immediately so user doesn't wait!
-      onClose();
-
-      // Reset form state
-      setCaption("");
-      setTitle("");
-      setMediaItems([]);
-      setIngredients([]);
-      setInstructions([{ title: "", details: "" }]);
-
-      // Launch background upload with feed progress tracking
-      const uploadType: "POST" | "RECIPE" | "POLL" =
-        postMode === "RECIPE"
-          ? "RECIPE"
-          : postMode === "POLL"
-          ? "POLL"
-          : "POST";
-
-      runUpload(
-        {
-          type: uploadType,
-          title:
-            postMode === "RECIPE"
-              ? "published a new recipe."
-              : postMode === "POLL"
-              ? "created a poll."
-              : "published a post.",
-          caption: postCaption || postTitle || undefined,
-          previewUrl: postMedia[0]?.previewUrl || undefined,
-          userImage: postUser?.image,
-          userName: postUser?.name || "You",
-        },
-        async (onProgress) => {
-          const uploadedUrls: string[] = [];
-
-          // Upload any local media files
-          if (postMedia.length > 0) {
-            for (let i = 0; i < postMedia.length; i++) {
-              const item = postMedia[i];
-              if (item.file) {
-                const uploaded = await postsApi.uploadImage(item.file, postToken);
-                if (uploaded?.data?.url) {
-                  uploadedUrls.push(uploaded.data.url);
-                }
-              } else if (item.previewUrl) {
-                uploadedUrls.push(item.previewUrl);
-              }
-              onProgress(Math.round(((i + 1) / postMedia.length) * 70));
-            }
-          }
-
-          const primaryImage = uploadedUrls[0] || null;
-
-          const createdPost = await postsApi.createPost(
-            {
-              postType: postMode,
-              ...(!postGroupId ? { audience: postAudience } : {}),
-              ...(postMode === "POLL" ? { poll: postPoll } : {}),
-              caption: postCaption,
-              mentionedUserIds: mentionedPeople.map((person) => person.id),
-              taggedUserIds: taggedPeople.map((person) => person.id),
-              title: postTitle,
-              image: primaryImage,
-              images: uploadedUrls,
-              preparationTime: isRecipe ? parseInt(postPreparationTime) : null,
-              servings: isRecipe ? parseInt(postServings) : null,
-              cuisine: isRecipe ? postCuisine : null,
-              ingredients: isRecipe ? postIngredients.filter((i) => i.trim()) : null,
-              instructions: isRecipe
-                ? postInstructions.filter((s) => s.title || s.details)
-                : null,
-              groupId: postGroupId,
-            },
-            postToken,
-            { user: postUser, group: initialDraft?.group || defaultGroup },
-          );
-
-          submitted.current = true;
-          try {
-            update((s) => {
-              s.drafts = s.drafts.filter((draft) => draft.id !== currentDraftId);
-            });
-          } catch {
-            /* local storage fallback */
-          }
-
-          if (createdPost?.status === "PENDING_APPROVAL") {
-            notify.info(
-              "Your post was submitted and is waiting for admin approval.",
-            );
-          }
-
-          if (onPostCreated) onPostCreated(createdPost);
-        }
-      ).catch((err) => {
-        notify.error(err.message || "Post Failed", "Post Failed");
-      });
-    } catch (err) {
-      notify.error(err.message, "Post Failed");
     }
+    if (isRecipe && (!title.trim() || !allIngredients.length || !instructions.some((step) => step.details.trim()))) {
+      return notify.error("Add a title, an ingredient, and a cooking instruction.", "Post failed");
+    }
+    if (isRecipe && (
+      !Number.isInteger(Number(preparationTime)) || +preparationTime < 1 || +preparationTime > 10080 ||
+      !Number.isInteger(Number(servings)) || +servings < 1 || +servings > 1000
+    )) {
+      return notify.error("Enter a cooking time from 1 to 10,080 minutes and 1 to 1,000 servings.", "Post failed");
+    }
+    if (mode === "CASUAL" && !caption.trim() && !mediaItems.length) {
+      return notify.error("Add a story or photo before posting.", "Post failed");
+    }
+    closing.current = true;
+    setWorking(true);
+    const record = buildRecord();
+    try {
+      if (!initialPublishVersion || changed) await saveLocal(record);
+    } catch {
+      setSaveStatus("device-error");
+      setWorking(false);
+      closing.current = false;
+      return;
+    }
+    onClose();
+    void runUpload({
+      type: mode === "POLL" ? "POLL" : isRecipe ? "RECIPE" : "POST",
+      title: isRecipe ? "is sharing a recipe." : mode === "POLL" ? "is sharing a poll." : "is sharing a post.",
+      caption: caption || title,
+      userImage: user.image,
+      userName: user.name,
+      draftId,
+      ownerId: owner,
+    }, async (onProgress) => {
+      const api = postDraftApi(token, owner);
+      let created: Pick<Post, "id" | "status" | "groupId"> | undefined;
+      if (demo) {
+        const images = [...draftLegacyImages(record.draft)];
+        for (const file of Object.values(record.files)) {
+          const result = await postsApi.uploadImage(file, token);
+          if (!result?.data?.url) throw new Error("Couldn’t upload your photo.");
+          images.push(result.data.url);
+        }
+        created = await postsApi.createPost({
+          postType: mode, title: isRecipe ? title.trim() : null, caption: caption.trim(), groupId, audience,
+          poll: mode === "POLL" ? poll : undefined, images, image: images[0],
+          mentionedUserIds: mentionedPeople.map(({ id }) => id), taggedUserIds: taggedPeople.map(({ id }) => id),
+          ingredients: isRecipe ? allIngredients : null, instructions: isRecipe ? instructions : null,
+          preparationTime: isRecipe ? +preparationTime : null, servings: isRecipe ? +servings : null, cuisine,
+        }, token, { user, group });
+      } else {
+        const version = initialPublishVersion && !changed ? initialPublishVersion : await sync(record);
+        if (!version) throw new Error("Couldn’t sync the draft.");
+        onProgress(85);
+        await saveDeviceDraft({ ...record, draft: { ...record.draft, version }, publishVersion: version });
+        created = await api.publish(draftId, version);
+      }
+      if (!created) throw new Error("Couldn’t confirm publication.");
+      await discardDeviceDraft(record).catch(() => {});
+      void queryClient.invalidateQueries({ queryKey: [draftListKey, owner] });
+      void queryClient.invalidateQueries({ queryKey: [FEED_QUERY_KEY], predicate: ({ queryKey }) =>
+        (queryKey[1] as { actorId?: string } | undefined)?.actorId === owner,
+      });
+      if (groupId) {
+        void queryClient.invalidateQueries({ queryKey: [GROUP_POSTS_QUERY_KEY, groupId] });
+        void queryClient.invalidateQueries({ queryKey: [GROUP_FEED_POSTS_QUERY_KEY, owner] });
+        void queryClient.invalidateQueries({ queryKey: [GROUP_DETAIL_QUERY_KEY, owner, group?.slug].filter(Boolean) });
+        void queryClient.invalidateQueries({ queryKey: [MY_PENDING_GROUP_POSTS_QUERY_KEY, groupId] });
+      }
+      if (created.status === "PENDING_APPROVAL") notify.info("Your post was submitted for approval.");
+      onPostCreated?.(created);
+      return created;
+    }).catch((error) => notify.error(`${error.message || "Couldn’t publish."} Reopen the draft to try again.`, "Post failed"));
   };
 
   return (
     <Modal
-      isOpen={isOpen}
-      onClose={handleClose}
+      isOpen
+      onClose={() => void finishEditing()}
       title={mode === "POLL" ? "Create a poll" : "Create post"}
       maxWidth="max-w-[540px]"
     >
@@ -424,17 +396,8 @@ const CreatePostModal = ({
             </p>
             {groupId ? (
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-[#3a3b3c] text-xs font-semibold mt-1">
-                {(initialDraft?.group || defaultGroup)?.privacy ===
-                "PRIVATE" ? (
-                  <Lock size={13} />
-                ) : (
-                  <Globe size={13} />
-                )}
-                <span>
-                  {(initialDraft?.group || defaultGroup)?.privacy === "PRIVATE"
-                    ? "Private group"
-                    : "Public group"}
-                </span>
+                {group?.privacy === "PRIVATE" ? <Lock size={13} /> : group && <Globe size={13} />}
+                <span>{group?.name || "Group post"}</span>
               </div>
             ) : (
               <div className="relative mt-1" ref={audienceDropdownRef}>
@@ -674,15 +637,14 @@ const CreatePostModal = ({
                 aria-label="Add a recipe ingredient"
                 type="text"
                 placeholder="+ Type ingredient and press Enter"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    const input = e.target as HTMLInputElement;
-                    if (input.value.trim()) {
-                      setIngredients([...ingredients, input.value.trim()]);
-                      input.value = "";
-                    }
-                  }
+                value={ingredientInput}
+                onChange={(event) => setIngredientInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter") return;
+                  event.preventDefault();
+                  if (!ingredientInput.trim()) return;
+                  setIngredients([...ingredients, ingredientInput.trim()]);
+                  setIngredientInput("");
                 }}
                 className="w-full px-3 py-2.5 bg-white dark:bg-[#242526] border border-gray-200 dark:border-gray-700 rounded-lg text-sm dark:text-white"
               />
@@ -774,11 +736,7 @@ const CreatePostModal = ({
                       : "aspect-square"
                   }`}
                 >
-                  <img
-                    src={item.previewUrl}
-                    alt={`Preview ${idx + 1}`}
-                    className="w-full h-full object-cover"
-                  />
+                  <DraftPhotoPreview item={item} draftId={draftId} index={idx} owner={owner} token={token} />
                   <button
                     type="button"
                     aria-label={`Remove photo ${idx + 1}`}
@@ -813,12 +771,7 @@ const CreatePostModal = ({
 
               <button
                 type="button"
-                onClick={() => {
-                  mediaItems.forEach((m) => {
-                    if (m.previewUrl.startsWith("blob:")) URL.revokeObjectURL(m.previewUrl);
-                  });
-                  setMediaItems([]);
-                }}
+                onClick={() => setMediaItems([])}
                 className="font-semibold text-gray-400 hover:text-red-500 transition cursor-pointer"
               >
                 Clear all
@@ -889,27 +842,30 @@ const CreatePostModal = ({
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
           <span role="status">
-            {savedAt === "failed"
-              ? "Draft could not be saved. Device storage may be full."
-              : savedAt
-                ? "Draft saved on this device"
-                : "Your draft saves as you write"}
+            {saveStatus === "device-error" ? "Couldn’t save to this device. Keep the editor open and try again."
+              : saveStatus === "conflict" ? saveError
+              : saveStatus === "failed" ? `Saved on this device. ${saveError}`
+              : saveStatus === "saved" ? "Draft saved to your account"
+              : saveStatus === "device" ? demo ? "Draft saved on this device" : "Saved on this device. Syncing…"
+              : "Your draft saves as you write"}
           </span>
-          <Link
-            to="/drafts"
-            onClick={handleClose}
-            className="text-[#e02f21] font-semibold"
-          >
+          {saveStatus === "failed" && (
+            <button type="button" className="font-semibold text-[#e02f21]" onClick={() => {
+              void sync(buildRecord(), true).then(() => setSaveStatus("saved")).catch(showSaveError);
+            }}>Retry sync</button>
+          )}
+          <button type="button" disabled={working} onClick={() => void finishEditing(true)} className="font-semibold text-[#e02f21]">
             View drafts
-          </Link>
+          </button>
         </div>
         <div className="flex">
           {/* Submit Post Button */}
           <Button
             type="submit"
+            disabled={working}
             className="w-full py-3.5 text-base font-bold rounded-xl shadow-xs"
           >
-            <span>Post</span>
+            <span>{initialPublishVersion && !changed ? "Retry publish" : "Post"}</span>
           </Button>
         </div>
       </form>

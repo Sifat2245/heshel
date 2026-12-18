@@ -13,12 +13,15 @@ export interface UploadTask {
   type: UploadType;
   title: string;
   caption?: string;
+  draftId?: string;
+  ownerId?: string;
   previewUrl?: string;
   userImage?: string;
   userName?: string;
   progress: number; // 0 to 100
   status: "uploading" | "finishing" | "success" | "error";
   error?: string;
+  postStatus?: string;
   createdAt: number;
 }
 
@@ -26,6 +29,8 @@ export interface UploadConfig {
   type: UploadType;
   title: string;
   caption?: string;
+  draftId?: string;
+  ownerId?: string;
   previewUrl?: string;
   userImage?: string;
   userName?: string;
@@ -66,6 +71,8 @@ export const UploadProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         type: config.type,
         title: config.title,
         caption: config.caption,
+        draftId: config.draftId,
+        ownerId: config.ownerId,
         previewUrl: config.previewUrl,
         userImage: config.userImage,
         userName: config.userName,
@@ -114,7 +121,7 @@ export const UploadProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         // Mark completed with 100%
         setActiveUploads((prev) =>
           prev.map((item) =>
-            item.id === id ? { ...item, progress: 100, status: "success" } : item
+            item.id === id ? { ...item, progress: 100, status: "success", postStatus: result?.status } : item
           )
         );
 

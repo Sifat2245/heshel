@@ -188,11 +188,10 @@ const GroupDetailPage = () => {
     invalidateGroupFeed,
     invalidateAllGroups,
     updateGroupMembershipInCache,
-    prependPostToGroup,
     deletePostFromGroup,
     updatePostInGroup,
   } = useInvalidateGroupQueries();
-  const { invalidateFeed, prependPostToFeed, updatePostInFeed, deletePostFromFeed } =
+  const { invalidateFeed, updatePostInFeed, deletePostFromFeed } =
     useInvalidateFeedQueries();
 
   const loading = loadingGroup || (loadingPosts && !group);
@@ -746,16 +745,6 @@ const GroupDetailPage = () => {
         defaultGroupId={group.id}
         defaultGroup={group}
         onClose={() => setIsCreateOpen(false)}
-        onPostCreated={(newPost) => {
-          if (newPost && newPost.status !== 'PENDING_APPROVAL') {
-            prependPostToGroup(group.id, newPost);
-            prependPostToFeed(newPost);
-          }
-          invalidateGroupPosts(group.id);
-          invalidateGroupFeed();
-          invalidateGroupDetail(slug);
-          invalidateFeed();
-        }}
       />
 
       {joinModal}

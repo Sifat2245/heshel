@@ -1,18 +1,23 @@
-import React from "react";
+import { Link } from "react-router";
+import { useAuth } from "../../../context/AuthContext";
 import { useUpload } from "../../../context/UploadContext";
 import Avatar from "../../../components/ui/Avatar";
 import { Loader2, CheckCircle2, AlertCircle, X, Image as ImageIcon } from "lucide-react";
 
-export const UploadProgressFeedCard: React.FC = () => {
+export function UploadProgressFeedCard({ draftsOnly = false }: { draftsOnly?: boolean }) {
   const { activeUploads, dismissUpload } = useUpload();
 
-  if (!activeUploads || activeUploads.length === 0) {
+  const { user } = useAuth();
+  const uploads = activeUploads.filter((item) =>
+    (!item.ownerId || item.ownerId === user?.id) && (!draftsOnly || item.draftId),
+  );
+  if (!uploads.length) {
     return null;
   }
 
   return (
     <div className="space-y-3 w-full">
-      {activeUploads.map((item) => {
+      {uploads.map((item) => {
         const isSuccess = item.status === "success";
         const isError = item.status === "error";
         const isFinishing = item.status === "finishing";
@@ -74,11 +79,14 @@ export const UploadProgressFeedCard: React.FC = () => {
                     {isSuccess ? (
                       <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
                         <CheckCircle2 size={13} />
-                        <span>Finished & published!</span>
+                        <span>{item.postStatus === "PENDING_APPROVAL" ? "Submitted for approval" : item.postStatus === "REJECTED" ? "Declined" : "Published"}</span>
                       </span>
                     ) : isError ? (
                       <span className="text-rose-600 dark:text-rose-400 font-bold">
                         {item.error || "Upload failed."}
+                        {item.draftId && !draftsOnly && (
+                          <Link to="/drafts" className="ml-2 underline">Open drafts</Link>
+                        )}
                       </span>
                     ) : isFinishing ? (
                       <span className="text-gray-500 dark:text-gray-400 font-medium animate-pulse">
@@ -140,7 +148,7 @@ export const UploadProgressFeedCard: React.FC = () => {
       })}
     </div>
   );
-};
+}
 
 export default UploadProgressFeedCard;
 
