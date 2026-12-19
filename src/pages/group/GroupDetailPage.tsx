@@ -1,3 +1,5 @@
+import MediaPreviewImage from "../../components/common/MediaPreviewImage";
+import { isPostVideo, postMedia } from "../../features/posts/model/post-media";
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useLocation, useNavigate, useMatch, useSearchParams } from 'react-router';
 import { useSession } from '../../lib/auth-client';
@@ -429,7 +431,7 @@ const GroupDetailPage = () => {
   const visiblePosts = featured ? groupPosts.filter((post) => post.groupFeaturedAt) : groupPosts;
   const featuredPreview = featuredData?.pages[0]?.posts.filter((post) => post.groupFeaturedAt) ?? [];
 
-  const recentMedia = [...new Set<string>(groupPosts.map((post) => post.image).filter(Boolean))];
+  const recentMedia = [...new Set(groupPosts.flatMap(postMedia).filter((src) => !isPostVideo(src)))];
 
   return (
     <div className="h-dvh flex flex-col bg-[#f0f2f5] dark:bg-[#18191a] text-gray-900 dark:text-gray-100 transition-colors overflow-hidden">
@@ -678,10 +680,10 @@ const GroupDetailPage = () => {
                         ) : recentMedia.length > 0 ? <div className="grid grid-cols-2 gap-2 rounded-xl overflow-hidden">
                           {recentMedia.slice(0, 4).map((img, idx) => (
                             <button type="button" key={idx} onClick={() => setMediaIndex(idx)} aria-label={`Open group photo ${idx + 1}`} className="h-28 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800">
-                              <img
+                              <MediaPreviewImage
                                 src={img}
                                 alt={`Photo ${idx + 1} shared in ${group.name}`}
-                                loading="lazy"
+                                previewWidth={320}
                                 className="w-full h-full object-cover hover:scale-105 transition duration-300"
                               />
                             </button>

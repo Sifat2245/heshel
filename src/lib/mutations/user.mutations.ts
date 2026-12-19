@@ -10,14 +10,14 @@ export const TOGGLE_FOLLOW_MUTATION = gql`
 `;
 
 export const BLOCK_USER_MUTATION = gql`
-  mutation BlockUser($userId: ID!) {
-    blockUser(userId: $userId)
+  mutation BlockUser($userId: ID!, $accountId: ID!) {
+    blockUser(userId: $userId, accountId: $accountId)
   }
 `;
 
 export const UNBLOCK_USER_MUTATION = gql`
-  mutation UnblockUser($userId: ID!) {
-    unblockUser(userId: $userId)
+  mutation UnblockUser($userId: ID!, $accountId: ID!) {
+    unblockUser(userId: $userId, accountId: $accountId)
   }
 `;
 

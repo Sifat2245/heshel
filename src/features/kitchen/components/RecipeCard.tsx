@@ -1,3 +1,4 @@
+import MediaPreviewImage from "../../../components/common/MediaPreviewImage";
 import { Link } from "react-router";
 import { Bookmark, Clock, ChefHat } from "lucide-react";
 import type { ReactNode } from "react";
@@ -26,7 +27,7 @@ export default function RecipeCard({
           aria-label={`View ${recipe.title}`}
         >
           {recipe.image ? (
-            <img
+            <MediaPreviewImage
               src={recipe.image}
               alt={recipe.title}
               loading="lazy"

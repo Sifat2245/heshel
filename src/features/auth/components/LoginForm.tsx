@@ -1,23 +1,25 @@
-import React, { useState } from "react";
+import React, { lazy, Suspense, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useAuth } from "../../../context/AuthContext";
 import Button from "../../../components/ui/Button";
-import DemoAccountsBar from "./DemoAccountsBar";
 import { useToast } from "../../../context/ToastContext";
 import { signIn } from "../../../lib/auth-client";
 import { Fingerprint } from "lucide-react";
 
+const DemoAccountsBar = import.meta.env.DEV ? lazy(() => import("./DemoAccountsBar")) : null;
+
 interface LoginFormProps {
   destination: string;
   compact?: boolean;
+  initialEmail?: string;
   onAuthenticated?: () => void;
 }
 
-const LoginForm = ({ destination, compact = false, onAuthenticated }: LoginFormProps) => {
+const LoginForm = ({ destination, compact = false, initialEmail = "", onAuthenticated }: LoginFormProps) => {
   const navigate = useNavigate();
   const { notify } = useToast();
   const { loginUser, refetchUser } = useAuth();
-  const [identifier, setIdentifier] = useState("");
+  const [identifier, setIdentifier] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
@@ -47,7 +49,8 @@ const LoginForm = ({ destination, compact = false, onAuthenticated }: LoginFormP
           "Verification Required",
         );
         return navigate(
-          `/verify-email?email=${encodeURIComponent(cleanEmail)}`,
+          `/verify-email?email=${encodeURIComponent(res.data?.email || cleanEmail)}`,
+          { state: { destination } },
         );
       }
 
@@ -183,7 +186,9 @@ const LoginForm = ({ destination, compact = false, onAuthenticated }: LoginFormP
       </form>
 
       {/* 1-Click Fill Demo Credentials for instant testing */}
-      {!compact && <DemoAccountsBar onSelectAccount={handleFillDemo} />}
+      {!compact && DemoAccountsBar && (
+        <Suspense fallback={null}><DemoAccountsBar onSelectAccount={handleFillDemo} /></Suspense>
+      )}
 
       {!compact && <div className="text-center text-xs text-gray-400 pt-2 font-bold tracking-wider">
         হেঁশেল • Heshel

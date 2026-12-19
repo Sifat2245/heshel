@@ -7,14 +7,13 @@ import Button from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
 import { useSession, authApi, signOut } from '../../lib/auth-client';
 import { useAuth } from '../../context/AuthContext';
-import { ArrowLeft, Laptop, Smartphone, LogOut, RefreshCw, Globe, Shield } from 'lucide-react';
+import { ArrowLeft, Laptop, Smartphone, LogOut, RefreshCw, Shield } from 'lucide-react';
 
 interface SessionItem {
   id: string;
   device: string;
   type: 'MOBILE' | 'DESKTOP';
   ipAddress?: string;
-  location?: string;
   lastActive: string;
   activeNow?: boolean;
 }
@@ -28,16 +27,18 @@ const ActiveSessionsPage: React.FC = () => {
 
   const [sessions, setSessions] = useState<SessionItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [revokingAll, setRevokingAll] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
 
   const fetchSessions = useCallback(async () => {
     setLoading(true);
+    setLoadError(false);
     try {
       const data = await authApi.getSessions(token);
       setSessions(Array.isArray(data) ? data : []);
-    } catch (err: any) {
-      console.warn('Could not load sessions:', err);
+    } catch {
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -130,9 +131,14 @@ const ActiveSessionsPage: React.FC = () => {
           <div className="space-y-3">
             {loading && !sessions.length ? (
               <SkeletonRows label="Loading active devices" action />
+            ) : loadError ? (
+              <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl p-4">
+                <span>Couldn’t load active devices.</span>
+                <Button size="sm" variant="secondary" onClick={() => void fetchSessions()}>Try again</Button>
+              </div>
             ) : sessions.length === 0 ? (
               <div className="p-4 rounded-xl bg-gray-50 dark:bg-[#2c2d2e] text-center text-xs text-gray-500">
-                Current browser session is active.
+                No active devices to show.
               </div>
             ) : (
               sessions.map((s, idx) => {
@@ -172,12 +178,6 @@ const ActiveSessionsPage: React.FC = () => {
                               </span>
                             </>
                           )}
-                          {s.location && (
-                            <>
-                              <span>•</span>
-                              <span>{s.location}</span>
-                            </>
-                          )}
                         </div>
                       </div>
                     </div>
@@ -201,7 +201,7 @@ const ActiveSessionsPage: React.FC = () => {
             )}
           </div>
 
-          {sessions.length > 1 && (
+          {!loadError && sessions.some((device) => !device.activeNow) && (
             <div className="pt-3 border-t border-gray-100 dark:border-gray-800">
               <Button
                 type="button"

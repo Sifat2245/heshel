@@ -1,3 +1,5 @@
+import { cloudinaryVideoPoster } from "../../../lib/cloudinary-media";
+import { useVideoPreferences } from "../hooks/useVideoPreferences";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ChevronLeft, ChevronRight, Maximize, Minimize, X, ZoomIn, ZoomOut } from "lucide-react";
@@ -124,7 +126,7 @@ export default function PostMediaViewer({
 
         <div className={`relative min-h-0 ${expanded ? "flex-1" : "h-[min(60dvh,32rem)] shrink-0 lg:h-auto lg:flex-1"}`}>
           {video ? (
-            <video key={src} src={src} aria-label={title || `Video ${index + 1}`} controls playsInline preload="metadata" className="absolute inset-0 size-full object-contain" />
+            <PostViewerVideo key={src} src={src} label={title || `Video ${index + 1}`} />
           ) : (
             <div
               ref={imageViewport}
@@ -173,4 +175,20 @@ export default function PostMediaViewer({
       </aside>
     </div>
   );
+}
+
+
+function PostViewerVideo({ src, label }: { src: string; label: string }) {
+  const { autoplay, saveData } = useVideoPreferences();
+  return <video
+    src={src}
+    poster={cloudinaryVideoPoster(src)}
+    aria-label={label}
+    controls
+    playsInline
+    muted={autoplay}
+    autoPlay={autoplay}
+    preload={saveData ? "none" : "metadata"}
+    className="absolute inset-0 size-full object-contain"
+  />;
 }

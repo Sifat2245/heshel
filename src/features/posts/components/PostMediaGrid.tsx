@@ -1,5 +1,7 @@
 import { Link, useLocation } from "react-router";
-import { Play } from "lucide-react";
+import MediaPreviewImage from "../../../components/common/MediaPreviewImage";
+import { useMediaPreferences } from "../../../context/MediaPreferencesContext";
+import PostVideoPreview from "./PostVideoPreview";
 import { isPostVideo, postMedia } from "../model/post-media";
 import { usePostPreview } from "../hooks/usePostPreview";
 import { postViewLink } from "../model/post-location";
@@ -13,14 +15,15 @@ interface Props {
     preparationTime?: number;
     servings?: number;
   };
-  showNutrition?: boolean;
   compact?: boolean;
 }
 
-export default function PostMediaGrid({ post, showNutrition, compact }: Props) {
+export default function PostMediaGrid({ post, compact }: Props) {
   const location = useLocation();
   const rememberPost = usePostPreview();
+  const { settings } = useMediaPreferences();
   const media = postMedia(post);
+  const firstVideo = media.findIndex(isPostVideo);
   if (!media.length) return null;
   const single = media.length === 1;
   const three = media.length === 3;
@@ -44,17 +47,14 @@ export default function PostMediaGrid({ post, showNutrition, compact }: Props) {
               {...postViewLink(location, post.id, { mediaIndex: index })}
               onClick={() => rememberPost(post)}
               aria-label={`View ${alt}${extra > 0 ? ` and ${extra} more` : ""}`}
-              className={`relative block w-full overflow-hidden ${height}`}
+              className={`relative block w-full overflow-hidden ${height} ${single && video ? "aspect-video" : ""}`}
             >
               {video ? (
-                <>
-                  <video src={src} muted playsInline preload="metadata" aria-hidden="true" className="size-full max-h-[inherit] object-cover" />
-                  <span aria-hidden="true" className="absolute inset-0 grid place-items-center">
-                    <Play size={42} className="rounded-full bg-black/65 p-2 text-white" />
-                  </span>
-                </>
+                <PostVideoPreview src={src} autoplay={index === firstVideo && !location.mask}
+                  className="size-full max-h-[inherit] object-cover" />
               ) : (
-                <img src={src} alt={alt} loading="lazy" className="size-full max-h-[inherit] object-cover transition hover:opacity-90" />
+                <MediaPreviewImage src={src} alt={alt} previewWidth={single ? 640 : 400}
+                  className="size-full max-h-[inherit] object-cover transition hover:opacity-90" />
               )}
               {extra > 0 && (
                 <span aria-hidden="true" className="absolute inset-0 grid place-items-center bg-black/55 text-2xl font-bold text-white">+{extra}</span>
@@ -63,7 +63,7 @@ export default function PostMediaGrid({ post, showNutrition, compact }: Props) {
           );
         })}
       </div>
-      {showNutrition && Boolean(post.preparationTime || post.servings) && (
+      {settings.showNutritionOverlay && Boolean(post.preparationTime || post.servings) && (
         <div className="pointer-events-none absolute left-3 top-3 flex gap-2 rounded-full bg-black/70 px-2.5 py-1 text-xs font-semibold text-white">
           {post.preparationTime && <span>⏱️ {post.preparationTime}m</span>}
           {post.servings && <span>🍽️ Serves {post.servings}</span>}

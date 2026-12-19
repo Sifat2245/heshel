@@ -44,7 +44,7 @@ const NotificationDropdown = ({
             aria-label="Notification preferences"
             onClick={() => {
               onClose();
-              navigate("/settings");
+              navigate("/settings?tab=HOME#notification-preferences");
             }}
             className="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 hover:text-gray-900 dark:hover:text-white transition"
           >

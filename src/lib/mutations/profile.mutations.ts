@@ -24,14 +24,16 @@ export const UPDATE_PROFILE_MUTATION = gql`
       website
       socialLinks
       contactVisibility
+      emailVisibility
+      phoneVisibility
       birthdayVisibility
     }
   }
 `;
 
 export const UPDATE_PREFERENCES_MUTATION = gql`
-  mutation UpdatePreferences($input: UpdatePreferencesInput!) {
-    updatePreferences(input: $input) {
+  mutation UpdatePreferences($input: UpdatePreferencesInput!, $accountId: ID) {
+    updatePreferences(input: $input, accountId: $accountId) {
       id
       theme
       locale

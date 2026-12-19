@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { useNavigate } from 'react-router';
 import { SettingsLayout } from '../../app/layouts/SettingsLayout';
 import SettingsSidebar from '../../features/settings/components/SettingsSidebar';
@@ -30,7 +31,7 @@ export const TwoFactorPage: React.FC = () => {
   const { refetchUser } = useAuth();
   const token = session?.session?.token;
 
-  const { data: statusData, isLoading: queryLoading } = useTwoFactorStatusQuery(token);
+  const { data: statusData, isLoading: queryLoading, isError: statusFailed, refetch: refetchStatus } = useTwoFactorStatusQuery(token);
   const { invalidateTwoFactor } = useInvalidateProfileQueries();
 
   const twoFactorEnabled = Boolean(statusData?.twoFactorEnabled);
@@ -40,7 +41,7 @@ export const TwoFactorPage: React.FC = () => {
 
   // Modals
   const [modalType, setModalType] = useState<
-    'ENABLE_OTP' | 'DISABLE_OTP' | 'TOTP_SETUP' | 'DISABLE_TOTP' | 'DISABLE_ALL' | null
+    'ENABLE_OTP' | 'DISABLE_OTP' | 'TOTP_SETUP' | 'DISABLE_TOTP' | 'DISABLE_ALL' | 'BACKUP_CODES' | null
   >(null);
   const [password, setPassword] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
@@ -51,15 +52,18 @@ export const TwoFactorPage: React.FC = () => {
   const [totpSecret, setTotpSecret] = useState('');
   const [totpCode, setTotpCode] = useState('');
   const [copiedKey, setCopiedKey] = useState(false);
+  const [backupCodes, setBackupCodes] = useState<string[]>([]);
+  const [setupBackupCodes, setSetupBackupCodes] = useState<string[]>([]);
 
   const handleCloseModal = () => {
-    if (actionLoading) return;
     setModalType(null);
     setPassword('');
     setTotpCode('');
     setTotpURI('');
     setTotpSecret('');
     setTotpStep('PASSWORD');
+    setBackupCodes([]);
+    setSetupBackupCodes([]);
   };
 
   // 1. Enable Email OTP
@@ -127,7 +131,9 @@ export const TwoFactorPage: React.FC = () => {
       }
 
       const uri = (res.data && 'totpURI' in res.data) ? res.data.totpURI : '';
+      if (!uri) throw new Error('Couldn’t prepare the authenticator QR code.');
       setTotpURI(uri);
+      setSetupBackupCodes(res.data && 'backupCodes' in res.data ? res.data.backupCodes : []);
 
       try {
         const url = new URL(uri);
@@ -162,13 +168,16 @@ export const TwoFactorPage: React.FC = () => {
         throw new Error(res.error.message || 'Invalid authenticator code. Check your device clock.');
       }
 
-      await authApi.confirmTotp(token).catch(() => {});
       invalidateTwoFactor();
-      if (refetchSession) refetchSession();
-      if (refetchUser) refetchUser();
-
-      notify.success('Authenticator app 2FA successfully configured and active!', '2FA Verified');
-      handleCloseModal();
+      await refetchSession();
+      setPassword('');
+      setTotpURI('');
+      setTotpSecret('');
+      setTotpCode('');
+      setBackupCodes(setupBackupCodes);
+      setSetupBackupCodes([]);
+      setModalType('BACKUP_CODES');
+      notify.success('Authenticator app enabled.');
     } catch (err: any) {
       notify.error(err.message || 'Failed to verify code.');
     } finally {
@@ -229,6 +238,23 @@ export const TwoFactorPage: React.FC = () => {
     setTimeout(() => setCopiedKey(false), 2000);
   };
 
+  const regenerateBackupCodes = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setActionLoading(true);
+    try {
+      const result = await twoFactor.generateBackupCodes({ password });
+      if (result.error || !result.data?.backupCodes) {
+        throw new Error(result.error?.message || 'Couldn’t generate backup codes.');
+      }
+      setPassword('');
+      setBackupCodes(result.data.backupCodes);
+    } catch (error) {
+      notify.error(error instanceof Error ? error.message : 'Couldn’t generate backup codes.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   return (
     <SettingsLayout
       isMobileSubpage={true}
@@ -271,6 +297,11 @@ export const TwoFactorPage: React.FC = () => {
                 <div className="h-48 bg-gray-100 dark:bg-gray-800 rounded-2xl" />
               </div>
             </div>
+          </div>
+        ) : statusFailed && !statusData ? (
+          <div role="alert" className="rounded-2xl border border-gray-200 p-5 dark:border-gray-700">
+            <p className="mb-3">Couldn’t load your two-factor settings.</p>
+            <Button variant="secondary" onClick={() => void refetchStatus()}>Try again</Button>
           </div>
         ) : (
           <>
@@ -330,6 +361,24 @@ export const TwoFactorPage: React.FC = () => {
                 </div>
               )}
             </div>
+
+            {statusData?.authenticatorNeedsReenrollment && (
+              <div role="status" className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+                <p className="font-semibold">Set up your authenticator again</p>
+                <p className="mt-1">Your original setup used an external QR service. If possible, enable email codes first. Then remove the old authenticator and set it up again with a new QR code.</p>
+              </div>
+            )}
+            {totpEnabled && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 p-5 dark:border-gray-700">
+                <div>
+                  <h3 className="font-semibold">Backup codes</h3>
+                  <p className="text-sm text-gray-600 dark:text-gray-300">Use a backup code if you lose access to your authenticator.</p>
+                </div>
+                <Button variant="secondary" onClick={() => { setPassword(''); setModalType('BACKUP_CODES'); }}>
+                  Generate new codes
+                </Button>
+              </div>
+            )}
 
             {/* 2FA Methods Cards */}
             <div className="space-y-4">
@@ -631,13 +680,8 @@ export const TwoFactorPage: React.FC = () => {
               <div className="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-2xl bg-gray-50 dark:bg-[#2c2d2e] border border-gray-100 dark:border-gray-700">
                 {totpURI && (
                   <div className="w-40 h-40 bg-white p-2 rounded-xl flex items-center justify-center shrink-0 border border-gray-200">
-                    <img
-                      src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
-                        totpURI
-                      )}`}
-                      alt="TOTP QR Code"
-                      className="w-full h-full object-contain"
-                    />
+                    <QRCodeSVG value={totpURI} title="Authenticator setup QR code" size={144}
+                      className="h-full w-full" marginSize={2} />
                   </div>
                 )}
                 <div className="space-y-2 flex-1 text-center sm:text-left">
@@ -807,6 +851,44 @@ export const TwoFactorPage: React.FC = () => {
             </Button>
           </div>
         </form>
+      </Modal>
+      <Modal
+        isOpen={modalType === 'BACKUP_CODES'}
+        onClose={actionLoading ? () => {} : handleCloseModal}
+        title="Backup codes"
+      >
+        <div className="space-y-4 p-5">
+          {backupCodes.length ? (
+            <>
+              <p className="text-sm">Save these codes somewhere private. Each code works once.</p>
+              <ul className="grid grid-cols-2 gap-2 rounded-xl bg-gray-100 p-4 font-mono text-sm dark:bg-gray-800">
+                {backupCodes.map((code) => <li key={code}>{code}</li>)}
+              </ul>
+              <Button variant="secondary" onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(backupCodes.join('\n'));
+                  notify.success('Backup codes copied.');
+                } catch {
+                  notify.error('Couldn’t copy the codes. You can select and copy them manually.');
+                }
+              }}>Copy codes</Button>
+              <Button variant="primary" onClick={handleCloseModal}>Done</Button>
+            </>
+          ) : (
+            <form className="space-y-4" onSubmit={regenerateBackupCodes}>
+              <p className="text-sm">Generating new codes invalidates your previous backup codes.</p>
+              <label className="block text-sm">
+                Current password
+                <input type="password" autoComplete="current-password" required
+                  value={password} onChange={(event) => setPassword(event.target.value)}
+                  className="mt-1 block w-full rounded-xl border border-gray-300 bg-transparent p-3 dark:border-gray-700" />
+              </label>
+              <Button type="submit" variant="primary" loading={actionLoading} disabled={actionLoading}>
+                Generate codes
+              </Button>
+            </form>
+          )}
+        </div>
       </Modal>
     </SettingsLayout>
   );

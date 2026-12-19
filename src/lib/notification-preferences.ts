@@ -1,66 +1,84 @@
-const KEY = "heshel:notification-preferences";
+const legacyKey = "heshel:notification-preferences";
+const soundKey = "heshel:notification-sound";
+const soundEvent = "heshel:notification-sound-changed";
 
-export interface NotificationPreferences {
-  LIKE: boolean;
-  COMMENT: boolean;
-  MENTION: boolean;
-  FRIEND_REQUEST: boolean;
-  GROUP_INVITE: boolean;
-  SOUND: boolean;
-  [key: string]: boolean;
-}
-
-const DEFAULT_PREFS: NotificationPreferences = {
-  LIKE: true,
-  COMMENT: true,
-  MENTION: true,
-  FRIEND_REQUEST: true,
-  GROUP_INVITE: true,
-  SOUND: true,
+export const defaultNotificationCategories = {
+  friends: true,
+  groupInvites: true,
+  groupJoins: true,
+  reactions: true,
+  comments: true,
+  mentions: true,
 };
 
-export function getNotificationPreferences(): NotificationPreferences {
+export type NotificationCategories = typeof defaultNotificationCategories;
+export type NotificationCategory = keyof NotificationCategories;
+export type AccountNotificationPreferences = NotificationCategories & { version: number };
+
+function readLocal(key: string): Record<string, unknown> {
   try {
-    return {
-      ...DEFAULT_PREFS,
-      ...JSON.parse(localStorage.getItem(KEY) || "{}"),
-    };
+    return JSON.parse(localStorage.getItem(key) || "{}") || {};
   } catch {
-    return { ...DEFAULT_PREFS };
+    return {};
   }
 }
 
-export function saveNotificationPreferences(
-  preferences: Record<string, boolean>,
-) {
-  localStorage.setItem(KEY, JSON.stringify(preferences));
-  window.dispatchEvent(new Event("heshel:notification-preferences"));
+export function readLegacyNotificationCategories(): NotificationCategories {
+  const legacy = readLocal(legacyKey);
+  return {
+    friends: legacy.FRIEND_REQUEST !== false,
+    groupInvites: legacy.GROUP_INVITE !== false,
+    groupJoins: legacy.GROUP_INVITE !== false,
+    reactions: legacy.LIKE !== false,
+    comments: legacy.COMMENT !== false,
+    mentions: legacy.MENTION !== false,
+  };
 }
 
-export function isNotificationTypeEnabled(
-  type: string,
-  preferences = getNotificationPreferences(),
-): boolean {
-  switch (type) {
-    case "POST_LIKE":
-    case "COMMENT_LIKE":
-    case "LIKE":
-      return preferences.LIKE !== false;
-    case "POST_COMMENT":
-    case "COMMENT_REPLY":
-    case "COMMENT":
-      return preferences.COMMENT !== false;
-    case "MENTION":
-      return preferences.MENTION !== false;
-    case "FRIEND_REQUEST":
-    case "FRIEND_ACCEPT":
-    case "FOLLOW":
-      return preferences.FRIEND_REQUEST !== false;
-    case "GROUP_INVITE":
-    case "GROUP_JOIN_REQUEST":
-    case "GROUP_JOIN_APPROVED":
-      return preferences.GROUP_INVITE !== false;
-    default:
-      return preferences[type] !== false;
+export function readNotificationSound() {
+  try {
+    const stored = localStorage.getItem(soundKey);
+    if (stored !== null) return stored !== "off";
+    return readLocal(legacyKey).SOUND !== false;
+  } catch {
+    return true;
   }
+}
+
+export function saveNotificationSound(enabled: boolean) {
+  localStorage.setItem(soundKey, enabled ? "on" : "off");
+  window.dispatchEvent(new Event(soundEvent));
+}
+
+export function subscribeToNotificationSound(listener: () => void) {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === soundKey || event.key === null) listener();
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(soundEvent, listener);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(soundEvent, listener);
+  };
+}
+
+const categoryByType: Partial<Record<string, NotificationCategory>> = {
+  POST_LIKE: "reactions",
+  COMMENT_LIKE: "reactions",
+  LIKE: "reactions",
+  POST_COMMENT: "comments",
+  COMMENT_REPLY: "comments",
+  COMMENT: "comments",
+  MENTION: "mentions",
+  FRIEND_REQUEST: "friends",
+  FRIEND_ACCEPT: "friends",
+  FOLLOW: "friends",
+  GROUP_INVITE: "groupInvites",
+  GROUP_JOIN_REQUEST: "groupJoins",
+  GROUP_JOIN_APPROVED: "groupJoins",
+};
+
+export function isNotificationTypeEnabled(type: string, preferences: NotificationCategories): boolean {
+  const category = categoryByType[type];
+  return !category || preferences[category] !== false;
 }

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useSearchParams, useNavigate, Link } from "react-router";
-import { authApi, useSession } from "../../../lib/auth-client";
+import { useSearchParams, useNavigate, useLocation, Link } from "react-router";
+import { authApi } from "../../../lib/auth-client";
 import Button from "../../../components/ui/Button";
 import logo from "../../../assets/logo.png";
 import { ArrowLeft, Mail, RefreshCw, CheckCircle2 } from "lucide-react";
@@ -9,8 +9,8 @@ import { useToast } from "../../../context/ToastContext";
 export const VerifyEmailForm: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const { notify } = useToast();
-  const { refetch: refreshSession } = useSession();
 
   const emailParam = searchParams.get("email") || "";
   const [email, setEmail] = useState(emailParam);
@@ -117,11 +117,10 @@ export const VerifyEmailForm: React.FC = () => {
         res.message || "Email verified successfully!",
         "Account Verified",
       );
-      await refreshSession();
 
       // Seamless redirect after short delay
       setTimeout(() => {
-        navigate("/", { replace: true });
+        navigate("/login", { replace: true, state: { email: email.trim().toLowerCase(), destination: state?.destination } });
       }, 600);
     } catch (err: any) {
       notify.error(
@@ -197,7 +196,7 @@ export const VerifyEmailForm: React.FC = () => {
             Account Verified!
           </h3>
           <p className="text-xs text-green-700 dark:text-green-400">
-            Redirecting you to Heshel home feed...
+            Taking you to login…
           </p>
         </div>
       ) : (

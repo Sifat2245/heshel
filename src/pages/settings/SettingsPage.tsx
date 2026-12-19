@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useSession } from '../../lib/auth-client';
 import { useAuth } from '../../context/AuthContext';
 import { SettingsLayout } from '../../app/layouts/SettingsLayout';
@@ -7,7 +7,7 @@ import SettingsMobileMenu from '../../features/settings/components/SettingsMobil
 import SettingsHomeTab from '../../features/settings/components/SettingsHomeTab';
 import SettingsSecurityTab from '../../features/settings/components/SettingsSecurityTab';
 import SettingsManageAccountTab from '../../features/settings/components/SettingsManageAccountTab';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import SettingsPersonalTab from '../../features/settings/components/SettingsPersonalTab';
 import SettingsPreferences from '../../features/settings/components/SettingsPreferences';
 import SettingsBlockingTab from '../../features/settings/components/SettingsBlockingTab';
@@ -16,16 +16,24 @@ import SettingsTrashTab from '../../features/settings/components/SettingsTrashTa
 import { ArrowLeft } from 'lucide-react';
 
 const SettingsPage = () => {
-  const { user: authUser, refetchUser } = useAuth();
-  const { data: session, refetch: refetchSession } = useSession();
+  const { user: authUser } = useAuth();
+  const { data: session } = useSession();
   const user = authUser || session?.user;
 
   const [searchParams, setSearchParams] = useSearchParams();
+  const { hash } = useLocation();
+  const userId = user?.id;
   const rawTab = searchParams.get('tab');
   const allowedTabs = ['HOME', 'PERSONAL', 'SECURITY', 'MANAGE', 'MEDIA', 'BLOCKING', 'TRASH'];
   const hasSelectedTab = Boolean(rawTab && allowedTabs.includes(rawTab));
   const activeTab = hasSelectedTab ? rawTab! : 'HOME';
   const isMobileSubpage = hasSelectedTab;
+
+  useEffect(() => {
+    if (userId && activeTab === 'HOME' && hash === '#notification-preferences') {
+      document.getElementById('notification-preferences')?.scrollIntoView();
+    }
+  }, [activeTab, hash, userId]);
 
   const setActiveTab = (tab: string) => {
     if (!tab) {
@@ -98,13 +106,7 @@ const SettingsPage = () => {
         </div>
       )}
       {activeTab === 'PERSONAL' && (
-        <SettingsPersonalTab
-          user={user}
-          onUserUpdated={() => {
-            if (refetchUser) refetchUser();
-            if (refetchSession) refetchSession();
-          }}
-        />
+        <SettingsPersonalTab user={user} />
       )}
 
       {activeTab === 'SECURITY' && (
@@ -114,7 +116,7 @@ const SettingsPage = () => {
       )}
 
       {activeTab === 'BLOCKING' && (
-        <SettingsBlockingTab />
+        <SettingsBlockingTab key={userId} />
       )}
 
       {activeTab === 'MEDIA' && (
@@ -122,7 +124,7 @@ const SettingsPage = () => {
       )}
 
       {activeTab === 'TRASH' && (
-        <SettingsTrashTab />
+        <SettingsTrashTab key={userId} />
       )}
 
       {activeTab === 'MANAGE' && (

@@ -32,6 +32,8 @@ const VIEWER_FIELDS = gql`
       hdrVideo
       autoplay
       dataSaver
+      stepGalleryFullscreen
+      showNutritionOverlay
     }
   }
 `;
@@ -336,21 +338,23 @@ export const POLL_VOTERS_QUERY = gql`
 `;
 
 export const TRASH_QUERY = gql`
-  ${POST_FRAGMENT}
-  query GetTrash($first: Int, $after: String) {
-    trash(first: $first, after: $after) {
+  query GetTrash($accountId: ID!, $first: Int, $after: String) {
+    trash(accountId: $accountId, first: $first, after: $after) {
       edges {
-        cursor
         node {
-          ...PostFields
+          id
+          groupId
+          postType
+          status
+          title
+          caption
+          image
+          images
+          deletedAt
+          daysRemaining
         }
       }
-      pageInfo {
-        hasNextPage
-        hasPreviousPage
-        startCursor
-        endCursor
-      }
+      pageInfo { hasNextPage endCursor }
       totalCount
     }
   }
@@ -362,6 +366,7 @@ export const USER_PROFILE_QUERY = gql`
       id
       name
       email
+      emailVerified
       username
       image
       bio
@@ -381,6 +386,8 @@ export const USER_PROFILE_QUERY = gql`
       website
       socialLinks
       contactVisibility
+      emailVisibility
+      phoneVisibility
       birthdayVisibility
       recipesCount
       postsCount
@@ -469,8 +476,8 @@ export const FRIEND_REQUESTS_QUERY = gql`
 `;
 
 export const BLOCKED_USERS_QUERY = gql`
-  query GetBlockedUsers {
-    blockedUsers {
+  query GetBlockedUsers($accountId: ID!) {
+    blockedUsers(accountId: $accountId) {
       id
       name
       username

@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import { useApolloClient } from "@apollo/client/react";
 import { CombinedGraphQLErrors } from "@apollo/client/errors";
 import { SessionContext, authApi, getSessionHint, signOut, storeSessionHint } from "../../lib/auth-client";
+import MediaPreferencesProvider from "./MediaPreferencesProvider";
+import type { MediaSettings } from "../../lib/media-preferences";
 import { AuthContext } from "../../context/AuthContext";
 import { APP_VIEWER_QUERY } from "../../lib/graphql/queries";
 import { getDemoSession, getDemoSnapshot, subscribeDemo } from "../../lib/demo/demo-store";
@@ -22,6 +24,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const demo = useSyncExternalStore(subscribeDemo, getDemoSnapshot, () => null);
   const client = useApolloClient();
   const viewerRequest = useRef<AbortController | null>(null);
+  const preferenceRevision = useRef(0);
   const [viewer, setViewer] = useState<AppViewerData | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
   const [checkFailed, setCheckFailed] = useState(false);
@@ -42,6 +45,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     viewerRequest.current?.abort();
     const request = new AbortController();
     viewerRequest.current = request;
+    const mediaRevision = preferenceRevision.current;
     setCheckingSession(true);
     setCheckFailed(false);
 
@@ -57,7 +61,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         setCheckFailed(true);
         return;
       }
-      setViewer(data);
+      setViewer((current) => {
+        if (mediaRevision === preferenceRevision.current || !data.me || current?.me?.id !== data.me.id) return data;
+        return { ...data, me: { ...data.me, preferences: current.me.preferences } };
+      });
       const nextHint = data.me ? "signed-in" : "signed-out";
       storeSessionHint(nextHint);
       setHint(nextHint);
@@ -92,6 +99,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       window.removeEventListener("online", refreshIfVisible);
     };
   }, [demo, refreshViewer]);
+
+  const saveViewerMediaSettings = (accountId: string, change: Partial<MediaSettings>) => {
+    preferenceRevision.current += 1;
+    setViewer((current) => current?.me?.id === accountId
+      ? { ...current, me: { ...current.me, preferences: { ...current.me.preferences, ...change } } }
+      : current);
+  };
 
   const clearError = () => setAuthError(null);
 
@@ -161,7 +175,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   return (
     <SessionContext.Provider value={sessionState}>
-      <AuthContext.Provider value={authData}>{children}</AuthContext.Provider>
+      <AuthContext.Provider value={authData}>
+        <MediaPreferencesProvider user={session?.user} demo={Boolean(demo)} onSaved={saveViewerMediaSettings}>
+          {children}
+        </MediaPreferencesProvider>
+      </AuthContext.Provider>
     </SessionContext.Provider>
   );
 };

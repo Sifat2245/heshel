@@ -19,7 +19,9 @@ function getDestination(from?: { pathname?: string; search?: string; hash?: stri
 const LoginPage = () => {
   const { data: session } = useSession();
   const { state } = useLocation();
-  const destination = getDestination(state?.from);
+  const destination = typeof state?.destination === 'string' &&
+    /^\/post\/[A-Za-z0-9_-]+(?:[?#]|$)/.test(state.destination)
+    ? state.destination : getDestination(state?.from);
   if (session?.user) return <Navigate to={destination} replace />;
 
   return (
@@ -32,7 +34,7 @@ const LoginPage = () => {
 
         {/* Right Column: Login Form */}
         <div className="login-page-form w-full flex justify-center">
-          <LoginForm destination={destination} />
+          <LoginForm destination={destination} initialEmail={typeof state?.email === 'string' ? state.email : undefined} />
         </div>
       </div>
     </AuthLayout>

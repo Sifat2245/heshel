@@ -1,14 +1,11 @@
 import { SkeletonRows } from "../../../components/ui/Skeleton";
 import React, { useState } from "react";
-import { useSession } from "../../../lib/auth-client";
 import { useToast } from "../../../context/ToastContext";
 import Avatar from "../../../components/ui/Avatar";
 import Button from "../../../components/ui/Button";
-import {
-  useBlockedUsersQuery,
-  useInvalidateFriendsQueries,
-} from "../../friends/hooks/useFriendsQueries";
-import { friendsApi } from "../../friends/api/friends.api";
+import Modal from "../../../components/ui/Modal";
+import { useBlockedUsersQuery } from "../../friends/hooks/useFriendsQueries";
+import { useUserBlocking } from "../../friends/hooks/useUserBlocking";
 import { BlockedUser } from "../../friends/types/friends.types";
 import {
   ShieldAlert,
@@ -16,17 +13,13 @@ import {
   Search,
   UserCheck,
   Calendar,
-  X,
 } from "lucide-react";
 
 export const SettingsBlockingTab: React.FC = () => {
-  const { data: session } = useSession();
-  const token = session?.session?.token;
   const { notify } = useToast();
 
-  const { data: blockedUsers = [], isLoading, error } = useBlockedUsersQuery(token);
-  const { invalidateBlockedUsers, invalidateAllFriendsData } =
-    useInvalidateFriendsQueries();
+  const { data: blockedUsers = [], isLoading, isFetching, error, refetch } = useBlockedUsersQuery();
+  const { unblockUser } = useUserBlocking();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedUserToUnblock, setSelectedUserToUnblock] =
@@ -43,13 +36,11 @@ export const SettingsBlockingTab: React.FC = () => {
   });
 
   const handleConfirmUnblock = async () => {
-    if (!selectedUserToUnblock) return;
+    if (!selectedUserToUnblock || isUnblocking) return;
     setIsUnblocking(true);
     try {
-      await friendsApi.unblockUser(selectedUserToUnblock.id, token);
+      await unblockUser(selectedUserToUnblock.id);
       notify.success(`Unblocked ${selectedUserToUnblock.name}`);
-      invalidateBlockedUsers();
-      invalidateAllFriendsData(selectedUserToUnblock.id);
       setSelectedUserToUnblock(null);
     } catch (err: any) {
       notify.error(err.message || "Failed to unblock user");
@@ -93,10 +84,8 @@ export const SettingsBlockingTab: React.FC = () => {
         <div className="p-4 bg-gray-50 dark:bg-[#18191a] rounded-xl border border-gray-200/80 dark:border-gray-800 text-xs sm:text-sm text-gray-600 dark:text-gray-300 leading-relaxed flex items-start gap-3">
           <ShieldAlert size={18} className="text-[#e02f21] shrink-0 mt-0.5" />
           <p>
-            Once you block someone, that person can no longer see things you
-            post on your profile, view your recipes, or send you messages or
-            friend requests. If you unblock someone, you will need to send a
-            friend request if you want to become friends again.
+            Blocking hides your profiles, posts and comments from each other while you’re signed in.
+            It also removes your friendship, follows and pending friend requests.
           </p>
         </div>
       </div>
@@ -106,7 +95,7 @@ export const SettingsBlockingTab: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <h3 className="font-extrabold text-base sm:text-lg text-gray-900 dark:text-white flex items-center gap-2">
             <span>Blocked Users</span>
-            {!isLoading && (
+            {!isLoading && !error && (
               <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 font-bold">
                 {blockedUsers.length}
               </span>
@@ -124,7 +113,8 @@ export const SettingsBlockingTab: React.FC = () => {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search blocked users..."
+                aria-label="Search blocked users"
+                placeholder="Search blocked users…"
                 className="w-full pl-9 pr-3 py-2 bg-gray-50 dark:bg-[#18191a] border border-gray-200 dark:border-gray-700 rounded-xl text-base text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#e02f21]"
               />
             </div>
@@ -135,8 +125,11 @@ export const SettingsBlockingTab: React.FC = () => {
         {isLoading ? (
           <SkeletonRows label="Loading blocked users" action />
         ) : error ? (
-          <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 text-center text-sm text-red-600 font-semibold">
-            Failed to load blocked users. Please refresh the page.
+          <div className="flex flex-wrap items-center justify-center gap-3 rounded-xl bg-red-50 p-4 text-sm dark:bg-red-950/30">
+            <p role="status">Couldn’t load blocked users.</p>
+            <Button variant="secondary" size="sm" disabled={isFetching} onClick={() => void refetch()}>
+              Try again
+            </Button>
           </div>
         ) : blockedUsers.length === 0 ? (
           /* Empty State */
@@ -199,6 +192,7 @@ export const SettingsBlockingTab: React.FC = () => {
                   <Button
                     variant="secondary"
                     size="sm"
+                    aria-label={`Unblock ${user.name}`}
                     onClick={() => setSelectedUserToUnblock(user)}
                     className="shrink-0 rounded-xl px-4 py-2 font-bold text-xs sm:text-sm shadow-xs cursor-pointer hover:bg-gray-200 dark:hover:bg-gray-700"
                   >
@@ -211,86 +205,28 @@ export const SettingsBlockingTab: React.FC = () => {
         )}
       </div>
 
-      {/* 3. Unblock Confirmation Modal */}
-      {selectedUserToUnblock && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
-          onClick={() => {
-            if (!isUnblocking) setSelectedUserToUnblock(null);
-          }}
-        >
-          <div
-            className="w-full max-w-md bg-white dark:bg-[#242526] rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 p-5 sm:p-6 space-y-4 animate-in zoom-in-95 duration-150"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <Avatar
-                  src={selectedUserToUnblock.image}
-                  alt={selectedUserToUnblock.name}
-                  size="md"
-                />
-                <div>
-                  <h3 className="font-extrabold text-base sm:text-lg text-gray-900 dark:text-white">
-                    Unblock {selectedUserToUnblock.name}?
-                  </h3>
-                  {selectedUserToUnblock.username && (
-                    <p className="text-xs text-gray-500">
-                      @{selectedUserToUnblock.username}
-                    </p>
-                  )}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  if (!isUnblocking) setSelectedUserToUnblock(null);
-                }}
-                disabled={isUnblocking}
-                className="p-1.5 rounded-full text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition cursor-pointer"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            {/* Modal Description */}
-            <div className="p-3.5 bg-gray-50 dark:bg-[#18191a] rounded-xl text-xs sm:text-sm text-gray-600 dark:text-gray-300 space-y-2 leading-relaxed">
-              <p>
-                <strong>{selectedUserToUnblock.name}</strong> will be able to see
-                your profile, your public posts, and recipes.
-              </p>
-              <p className="text-gray-500 text-xs">
-                Heshel will not automatically add them back as a friend. If you
-                want to be friends again, you will need to send a friend request.
-              </p>
-            </div>
-
-            {/* Action Buttons */}
-            <div className="flex items-center justify-end gap-2.5 pt-2">
-              <Button
-                variant="secondary"
-                size="md"
-                disabled={isUnblocking}
-                onClick={() => setSelectedUserToUnblock(null)}
-                className="rounded-xl px-4 py-2 font-bold text-sm cursor-pointer"
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                size="md"
-                disabled={isUnblocking}
-                loading={isUnblocking}
-                onClick={handleConfirmUnblock}
-                className="rounded-xl px-5 py-2 font-bold text-sm cursor-pointer shadow-xs"
-              >
-                Confirm Unblock
-              </Button>
-            </div>
+      <Modal
+        isOpen={Boolean(selectedUserToUnblock)}
+        onClose={() => { if (!isUnblocking) setSelectedUserToUnblock(null); }}
+        title={selectedUserToUnblock ? `Unblock ${selectedUserToUnblock.name}?` : undefined}
+        maxWidth="max-w-md"
+        showClose={!isUnblocking}
+      >
+        <div className="space-y-4 p-5 sm:p-6">
+          <p className="text-sm text-gray-600 dark:text-gray-300">
+            Your usual visibility settings will apply again. To become friends or follow each other,
+            you’ll need to reconnect.
+          </p>
+          <div className="flex flex-wrap justify-end gap-2.5">
+            <Button variant="secondary" disabled={isUnblocking} onClick={() => setSelectedUserToUnblock(null)}>
+              Cancel
+            </Button>
+            <Button variant="primary" disabled={isUnblocking} loading={isUnblocking} onClick={handleConfirmUnblock}>
+              Confirm unblock
+            </Button>
           </div>
         </div>
-      )}
+      </Modal>
     </div>
   );
 };

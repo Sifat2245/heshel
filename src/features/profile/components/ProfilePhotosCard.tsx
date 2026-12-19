@@ -1,16 +1,14 @@
 import React, { useState } from "react";
 import { Image as ImageIcon } from "lucide-react";
+import MediaPreviewImage from "../../../components/common/MediaPreviewImage";
+import { isPostVideo, postMedia } from "../../posts/model/post-media";
 import ImageViewer from "../../../components/ui/ImageViewer";
 import { SkeletonGroup, SkeletonLine } from "../../../components/ui/Skeleton";
 
 export default function ProfilePhotosCard({ posts = [], loading = false }: { posts?: any[]; loading?: boolean }) {
   const [tab, setTab] = useState("UPLOADS");
   const [selected, setSelected] = useState<number | null>(null);
-  const images = [
-    ...new Set<string>(
-      posts.filter((post) => post.image).map((post) => post.image),
-    ),
-  ];
+  const images = [...new Set(posts.flatMap(postMedia).filter((src) => !isPostVideo(src)))];
   const awaitingPhotos = loading && images.length === 0;
   return (
     <section className="bg-white dark:bg-[#242526] rounded-2xl border border-gray-200 dark:border-gray-800 p-4 sm:p-6 space-y-5">
@@ -52,7 +50,7 @@ export default function ProfilePhotosCard({ posts = [], loading = false }: { pos
           onClick={() => setTab("UPLOADS")}
           className="text-left max-w-xs w-full"
         >
-          <img
+          <MediaPreviewImage
             src={images[0]}
             alt="Recipe collection cover"
             className="aspect-square w-full rounded-xl object-cover"
@@ -84,10 +82,10 @@ export default function ProfilePhotosCard({ posts = [], loading = false }: { pos
               onClick={() => setSelected(index)}
               className="aspect-square overflow-hidden rounded-xl group"
             >
-              <img
+              <MediaPreviewImage
                 src={src}
                 alt={`Kitchen photo ${index + 1}`}
-                loading="lazy"
+                previewWidth={400}
                 className="w-full h-full object-cover transition group-hover:scale-105"
               />
             </button>

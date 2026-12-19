@@ -1,3 +1,4 @@
+import { useUserBlocking } from "../../features/friends/hooks/useUserBlocking";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router';
 import { useSession } from '../../lib/auth-client';
@@ -48,6 +49,7 @@ export const FriendsListPage = () => {
 
   const { data: cachedFriends = [], isLoading: isFriendsLoading } = useFriendsQuery(token);
   const { invalidateAllFriendsData } = useInvalidateFriendsQueries();
+  const { blockUser } = useUserBlocking();
 
   const [friends, setFriends] = useState<any[]>(cachedFriends);
   const [search, setSearch] = useState('');
@@ -92,9 +94,8 @@ export const FriendsListPage = () => {
     if (!blockModalTarget) return;
     setModalActionLoading(true);
     try {
-      await friendsApi.blockUser(blockModalTarget.id, token);
+      await blockUser(blockModalTarget.id);
       setFriends((prev) => prev.filter((f) => f.id !== blockModalTarget.id));
-      invalidateAllFriendsData(blockModalTarget.id);
       if (selectedFriendId === blockModalTarget.id) {
         setSelectedFriendId(null);
         setSearchParams({});

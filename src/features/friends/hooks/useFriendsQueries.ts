@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSession } from "../../../lib/auth-client";
 import { friendsApi } from "../api/friends.api";
 import {
   Friend,
@@ -79,15 +80,17 @@ export function useRelationshipStatusQuery(
 }
 
 /**
- * Hook to fetch blocked users list with 5-minute cache.
+ * Fetch the blocked list for the current signed-in account.
  */
-export function useBlockedUsersQuery(token?: string | null) {
+export function useBlockedUsersQuery() {
+  const { data: session } = useSession();
+  const accountId = session?.user.id;
   return useQuery<BlockedUser[]>({
-    queryKey: [BLOCKED_USERS_QUERY_KEY],
-    queryFn: () => friendsApi.getBlockedUsers(token),
-    staleTime: 5 * 60 * 1000,
-    gcTime: 15 * 60 * 1000,
-    enabled: Boolean(token),
+    queryKey: [BLOCKED_USERS_QUERY_KEY, accountId],
+    queryFn: ({ signal }) => friendsApi.getBlockedUsers(accountId!, session?.session?.token, signal),
+    staleTime: 60_000,
+    refetchOnWindowFocus: true,
+    enabled: Boolean(accountId),
   });
 }
 
@@ -110,9 +113,6 @@ export function useInvalidateFriendsQueries() {
     },
     invalidateSuggestions: () => {
       queryClient.invalidateQueries({ queryKey: [FRIEND_SUGGESTIONS_QUERY_KEY] });
-    },
-    invalidateBlockedUsers: () => {
-      queryClient.invalidateQueries({ queryKey: [BLOCKED_USERS_QUERY_KEY] });
     },
     invalidateRelationship: (targetUserId?: string) => {
       if (targetUserId) {

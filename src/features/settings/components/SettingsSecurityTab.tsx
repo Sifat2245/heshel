@@ -57,6 +57,8 @@ export const SettingsSecurityTab: React.FC<SettingsSecurityTabProps> = ({ user }
   };
 
   const twoFactorLabel = () => {
+    if (!twoFactorStatus) return loading2FA ? 'Checking status…' : 'Status unavailable';
+    if (twoFactorStatus.authenticatorNeedsReenrollment) return 'Set up your authenticator again';
     if (!twoFactorEnabled) return 'Not active';
     if (emailOtpEnabled && totpEnabled) return 'Active (Email & Authenticator App)';
     if (totpEnabled) return 'Active (Authenticator App)';
@@ -160,7 +162,7 @@ export const SettingsSecurityTab: React.FC<SettingsSecurityTabProps> = ({ user }
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span
+                  {twoFactorStatus && <span
                     className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
                       twoFactorEnabled
                         ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
@@ -168,7 +170,7 @@ export const SettingsSecurityTab: React.FC<SettingsSecurityTabProps> = ({ user }
                     }`}
                   >
                     {twoFactorEnabled ? 'ON' : 'OFF'}
-                  </span>
+                  </span>}
                   <ChevronRight size={18} className="text-gray-400 shrink-0" />
                 </div>
               </button>

@@ -26,7 +26,7 @@ export const PasskeysPage: React.FC = () => {
   const { data: session } = useSession();
   const token = session?.session?.token;
 
-  const { data: passkeys = [], isLoading } = usePasskeysQuery(token);
+  const { data: passkeys = [], isLoading, isError, refetch } = usePasskeysQuery(token);
   const { invalidatePasskeys } = useInvalidateProfileQueries();
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -147,13 +147,18 @@ export const PasskeysPage: React.FC = () => {
         {/* Passkeys List */}
         <div className="space-y-3">
           <h2 className="text-xs font-bold uppercase tracking-wider text-gray-500">
-            Registered Passkeys ({passkeys.length})
+            Registered passkeys{!isError && !isLoading && ` (${passkeys.length})`}
           </h2>
 
           {isLoading ? (
             <div className="space-y-3 animate-pulse">
               <div className="h-20 bg-gray-100 dark:bg-gray-800 rounded-2xl" />
               <div className="h-20 bg-gray-100 dark:bg-gray-800 rounded-2xl" />
+            </div>
+          ) : isError ? (
+            <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+              <span>Couldn’t load your passkeys.</span>
+              <Button size="sm" variant="secondary" onClick={() => void refetch()}>Try again</Button>
             </div>
           ) : passkeys.length === 0 ? (
             <div className="p-8 text-center bg-white dark:bg-[#242526] rounded-2xl border border-gray-200/90 dark:border-gray-800 space-y-3">

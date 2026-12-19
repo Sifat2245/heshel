@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -11,20 +12,18 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "../lib/auth-client";
 import { useSocket } from "./SocketContext";
 import { useToast } from "./ToastContext";
-import notificationsApi, { filterNotifications } from "../features/notifications/api/notifications.api";
+import notificationsApi from "../features/notifications/api/notifications.api";
 import { isDemoMode } from "../lib/demo/demo-store";
 import { type Notification } from "../features/notifications/types/notification.types";
-import {
-  getNotificationPreferences,
-  isNotificationTypeEnabled,
-} from "../lib/notification-preferences";
+import { isNotificationTypeEnabled, type AccountNotificationPreferences } from "../lib/notification-preferences";
+import { notificationPreferencesKey, useNotificationSettings } from "../features/notifications/hooks/useNotificationSettings";
 import {
   playNotificationSound,
   unlockNotificationAudio,
 } from "../lib/notification-sound";
 import { GROUPS_LIST_QUERY_KEY, GROUP_DETAIL_QUERY_KEY, GROUP_FEED_POSTS_QUERY_KEY, GROUP_JOIN_REQUESTS_QUERY_KEY, GROUP_PENDING_INVITATIONS_QUERY_KEY, GROUP_POSTS_QUERY_KEY, MY_PENDING_GROUP_POSTS_QUERY_KEY } from "../features/groups/hooks/group-query-keys";
 import type { Group } from "../features/groups/types/group.types";
-import { FRIEND_REQUESTS_QUERY_KEY } from "../features/friends/hooks/useFriendsQueries";
+import { FRIEND_REQUESTS_QUERY_KEY, FRIENDS_QUERY_KEY, FRIEND_SUGGESTIONS_QUERY_KEY, RELATIONSHIP_STATUS_QUERY_KEY } from "../features/friends/hooks/useFriendsQueries";
 
 interface NotificationContextValue {
   notifications: Notification[];
@@ -52,6 +51,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
   const { socket, isConnected } = useSocket();
   const { notify } = useToast();
   const queryClient = useQueryClient();
+  const { preferences, query: preferenceQuery } = useNotificationSettings();
 
   const userId = session?.user?.id;
   const token = session?.session?.token || null;
@@ -134,7 +134,6 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
     const refreshIfVisible = () => {
       if (document.visibilityState === "visible") void refreshNotifications(true);
     };
-    window.addEventListener("heshel:notification-preferences", refreshIfVisible);
     window.addEventListener("heshel:notifications-updated", refreshIfVisible);
 
     const onUnlock = () => unlockNotificationAudio();
@@ -143,7 +142,6 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
 
     return () => {
       refreshVersion.current += 1;
-      window.removeEventListener("heshel:notification-preferences", refreshIfVisible);
       window.removeEventListener("heshel:notifications-updated", refreshIfVisible);
       window.removeEventListener("pointerdown", onUnlock);
       window.removeEventListener("keydown", onUnlock);
@@ -153,7 +151,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     if (userId && initialNotifications) {
       refreshVersion.current += 1;
-      setNotifications(filterNotifications(initialNotifications));
+      setNotifications(initialNotifications);
       setLoading(false);
     }
   }, [initialNotifications, userId]);
@@ -161,7 +159,10 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     if (!userId || isDemoMode()) return;
     if (isConnected) {
-      if (hasConnected.current) void refreshNotifications(true);
+      if (hasConnected.current) {
+        void refreshNotifications(true);
+        void queryClient.invalidateQueries({ queryKey: notificationPreferencesKey(userId) });
+      }
       hasConnected.current = true;
       return;
     }
@@ -169,7 +170,17 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
       if (document.visibilityState === "visible") void refreshNotifications(true);
     }, 30_000);
     return () => window.clearInterval(timer);
-  }, [isConnected, refreshNotifications, userId]);
+  }, [isConnected, queryClient, refreshNotifications, userId]);
+
+  const showLiveAlert = useEffectEvent((incoming: Notification) => {
+    if (!preferenceQuery.data || !isNotificationTypeEnabled(incoming.type, preferences)) return;
+    setPopupQueue((previous) => [
+      ...previous.filter((item) => item.id !== incoming.id).slice(-(MAX_POPUPS - 1)),
+      incoming,
+    ]);
+    startPopupTimer(incoming.id);
+    playNotificationSound();
+  });
 
   useEffect(() => {
     if (!socket || !userId) return;
@@ -203,42 +214,29 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
         }
       }
       if (incoming.groupId && (incoming.type === "GROUP_JOIN_REQUEST" || incoming.type === "GROUP_MEMBER_JOINED")) {
+        refreshGroupDetail(incoming.groupId);
         void queryClient.invalidateQueries({ queryKey: [GROUP_JOIN_REQUESTS_QUERY_KEY, incoming.groupId] });
         void queryClient.invalidateQueries({ queryKey: [GROUP_PENDING_INVITATIONS_QUERY_KEY, incoming.groupId] });
       }
-      const prefs = getNotificationPreferences();
-      if (!isNotificationTypeEnabled(incoming.type, prefs)) return;
-
-      setNotifications((prev) => {
-        const filtered = prev.filter((item) => item.id !== incoming.id);
-        return [incoming, ...filtered];
-      });
-
-      setPopupQueue((prev) => {
-        const filtered = prev.filter((item) => item.id !== incoming.id);
-        return [...filtered.slice(-(MAX_POPUPS - 1)), incoming];
-      });
-      startPopupTimer(incoming.id);
-      playNotificationSound();
-
-      if (
-        incoming.type === "FRIEND_REQUEST" ||
-        incoming.type === "FRIEND_ACCEPT"
-      ) {
-        queryClient.invalidateQueries({ queryKey: [FRIEND_REQUESTS_QUERY_KEY] });
+      if (incoming.type === "FRIEND_REQUEST" || incoming.type === "FRIEND_ACCEPT") {
+        void queryClient.invalidateQueries({ queryKey: [FRIEND_REQUESTS_QUERY_KEY] });
+        void queryClient.invalidateQueries({ queryKey: [FRIEND_SUGGESTIONS_QUERY_KEY] });
+        const actorId = incoming.actor?.id || incoming.senderId;
+        if (actorId) void queryClient.invalidateQueries({ queryKey: [RELATIONSHIP_STATUS_QUERY_KEY, actorId] });
       }
-      if (incoming.type === "GROUP_INVITE") {
-        queryClient.invalidateQueries({ queryKey: [GROUPS_LIST_QUERY_KEY] });
+      if (incoming.type === "FRIEND_ACCEPT") {
+        void queryClient.invalidateQueries({ queryKey: [FRIENDS_QUERY_KEY] });
       }
-      if (incoming.type === "GROUP_JOIN_REQUEST" || incoming.type === "GROUP_MEMBER_JOINED") {
-        const slug = incoming.metadata?.groupSlug;
-        queryClient.invalidateQueries({
-          predicate: ({ queryKey }) => queryKey[0] === GROUP_DETAIL_QUERY_KEY && queryKey[2] === slug,
-        });
-        if (incoming.type === "GROUP_MEMBER_JOINED" && incoming.groupId) {
-          queryClient.invalidateQueries({ queryKey: ["groupMembers", incoming.groupId] });
-        }
+      if (incoming.type === "GROUP_INVITE" || incoming.type === "GROUP_JOIN_APPROVED") {
+        void queryClient.invalidateQueries({ queryKey: [GROUPS_LIST_QUERY_KEY] });
+        if (incoming.groupId) refreshGroupDetail(incoming.groupId);
       }
+      if (incoming.type === "GROUP_MEMBER_JOINED" && incoming.groupId) {
+        void queryClient.invalidateQueries({ queryKey: ["groupMembers", incoming.groupId] });
+      }
+
+      setNotifications((previous) => [incoming, ...previous.filter((item) => item.id !== incoming.id)]);
+      showLiveAlert(incoming);
     };
 
     const handleUpdated = (patch: Partial<Notification> & { id: string }) => {
@@ -281,6 +279,14 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
       );
     };
 
+    const handlePreferences = (event: { userId: string; preferences: AccountNotificationPreferences }) => {
+      if (event.userId !== userId) return;
+      queryClient.setQueryData<AccountNotificationPreferences>(notificationPreferencesKey(userId), (current) =>
+        !current || current.version <= event.preferences.version ? event.preferences : current,
+      );
+    };
+
+    socket.on("notification:preferences-updated", handlePreferences);
     socket.on("notification:new", handleNew);
     socket.on("notification:updated", handleUpdated);
     socket.on("notification:dismissed", handleDismissed);
@@ -288,13 +294,14 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
     socket.on("notification:read-all", handleReadAll);
 
     return () => {
+      socket.off("notification:preferences-updated", handlePreferences);
       socket.off("notification:new", handleNew);
       socket.off("notification:updated", handleUpdated);
       socket.off("notification:dismissed", handleDismissed);
       socket.off("notification:read", handleRead);
       socket.off("notification:read-all", handleReadAll);
     };
-  }, [socket, userId, startPopupTimer, dismissPopup, queryClient]);
+  }, [socket, userId, dismissPopup, queryClient]);
 
   useEffect(() => {
     const timers = timersRef.current;
@@ -388,18 +395,27 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
     [notifications, token, dismissPopup, notify, queryClient],
   );
 
+  const preferencesLoading = Boolean(userId && preferenceQuery.isPending);
+  const visibleNotifications = useMemo(
+    () => preferencesLoading ? [] : notifications.filter((item) => isNotificationTypeEnabled(item.type, preferences)),
+    [notifications, preferences, preferencesLoading],
+  );
+  const visiblePopups = useMemo(
+    () => popupQueue.filter((item) => isNotificationTypeEnabled(item.type, preferences)),
+    [popupQueue, preferences],
+  );
   const unreadCount = useMemo(
-    () => notifications.filter((n) => n.isUnread).length,
-    [notifications],
+    () => visibleNotifications.filter((item) => item.isUnread).length,
+    [visibleNotifications],
   );
 
   return (
     <NotificationContext.Provider
       value={{
-        notifications,
-        popupQueue,
+        notifications: visibleNotifications,
+        popupQueue: visiblePopups,
         unreadCount,
-        loading,
+        loading: loading || preferencesLoading,
         refreshNotifications,
         markRead,
         markAllRead,

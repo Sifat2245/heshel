@@ -1,4 +1,4 @@
-import { getNotificationPreferences } from "./notification-preferences";
+import { readNotificationSound } from "./notification-preferences";
 
 let audioCtx: AudioContext | null = null;
 let lastPlayedAt = 0;
@@ -30,8 +30,7 @@ export function unlockNotificationAudio(): void {
  */
 export function playNotificationSound(): void {
   try {
-    const prefs = getNotificationPreferences();
-    if (prefs.SOUND === false) return;
+    if (!readNotificationSound()) return;
 
     const nowMs = Date.now();
     if (nowMs - lastPlayedAt < 650) return;

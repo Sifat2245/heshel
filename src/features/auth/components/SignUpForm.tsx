@@ -1,3 +1,4 @@
+import { isValidNewPassword, passwordLengthMessage } from '../schemas/password-policy';
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { authApi } from "../../../lib/auth-client";
@@ -55,10 +56,10 @@ const SignUpForm = () => {
     if (!gender) {
       return notify.error("Please select your gender.", "Gender Required");
     }
-    if (password.length < 6) {
+    if (!isValidNewPassword(password)) {
       return notify.error(
-        "Password must be at least 6 characters.",
-        "Password Too Short",
+        passwordLengthMessage,
+        "Check your password",
       );
     }
 
@@ -67,14 +68,14 @@ const SignUpForm = () => {
       const fullName = `${firstName.trim()} ${surname.trim()}`;
       const normalizedEmail = email.trim().toLowerCase();
 
-      await authApi.signup({
+      const result = await authApi.signup({
         name: fullName,
         email: normalizedEmail,
         password,
       });
 
       notify.success(
-        "Account created! A 6-digit verification code has been sent to your email.",
+        result.message || "Check your email for a verification code.",
         "Verify Email",
       );
       // Redirect to verification page

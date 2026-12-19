@@ -382,6 +382,16 @@ const ProfileAboutCard: React.FC<ProfileAboutCardProps> = ({
               Personal details
             </h3>
             <div className="divide-y divide-gray-100 dark:divide-gray-800">
+              {profile?.birthDate && (
+                <div className="py-3.5">
+                  <p className="text-sm font-semibold text-gray-500">Birthday</p>
+                  <time dateTime={profile.birthDate.slice(0, 10)} className="text-base font-semibold text-gray-900 dark:text-white">
+                    {new Date(profile.birthDate).toLocaleDateString(undefined, {
+                      month: "long", day: "numeric", timeZone: "UTC",
+                    })}
+                  </time>
+                </div>
+              )}
               {/* Gender */}
               <div className="py-3.5 flex items-center justify-between">
                 <div>
@@ -721,43 +731,41 @@ const ProfileAboutCard: React.FC<ProfileAboutCardProps> = ({
               Contact Information
             </h3>
             <div className="divide-y divide-gray-100 dark:divide-gray-800">
-              {/* Email */}
-              <div className="py-3.5 flex items-center justify-between">
-                <div className="flex items-center gap-3.5">
-                  <Mail size={18} className="text-gray-400" />
-                  <div>
-                    <p className="text-xs sm:text-sm text-gray-500">Email Address</p>
-                    <p className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
-                      {profile?.email || "No email available"}
-                    </p>
+              {profile?.email && (
+                <div className="flex items-center justify-between gap-3 py-3.5">
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <Mail size={18} className="shrink-0 text-gray-400" />
+                    <div className="min-w-0">
+                      <p className="text-sm text-gray-500">Email address</p>
+                      <p className="break-words text-base font-semibold text-gray-900 dark:text-white">{profile.email}</p>
+                    </div>
                   </div>
+                  {profile.emailVerified && (
+                    <span className="rounded-md bg-green-100 px-2 py-1 text-xs font-semibold text-green-700 dark:bg-green-950/60 dark:text-green-400">
+                      Verified
+                    </span>
+                  )}
                 </div>
-                <span className="text-xs font-bold px-2 py-1 bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-400 rounded-md">
-                  Verified
-                </span>
-              </div>
-
-              {/* Phone */}
-              <div className="py-3.5 flex items-center justify-between">
-                <div className="flex items-center gap-3.5">
-                  <Phone size={18} className="text-gray-400" />
-                  <div>
-                    <p className="text-xs sm:text-sm text-gray-500">Phone Number</p>
-                    <p className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
-                      {profile?.phone || "Not specified"}
-                    </p>
+              )}
+              {(profile?.phone || isOwnProfile) && (
+                <div className="flex items-center justify-between gap-3 py-3.5">
+                  <div className="flex items-center gap-3.5">
+                    <Phone size={18} className="shrink-0 text-gray-400" />
+                    <div>
+                      <p className="text-sm text-gray-500">Phone number</p>
+                      <p className="text-base font-semibold text-gray-900 dark:text-white">{profile?.phone || "Not specified"}</p>
+                    </div>
                   </div>
+                  {isOwnProfile && (
+                    <button type="button" onClick={() => openModal("PHONE")} className="text-sm font-semibold text-[#e02f21] hover:underline">
+                      Edit
+                    </button>
+                  )}
                 </div>
-                {isOwnProfile && (
-                  <button
-                    type="button"
-                    onClick={() => openModal("PHONE")}
-                    className="text-sm font-bold text-[#e02f21] hover:underline cursor-pointer"
-                  >
-                    Edit
-                  </button>
-                )}
-              </div>
+              )}
+              {!profile?.email && !profile?.phone && !isOwnProfile && (
+                <p className="py-3.5 text-sm text-gray-500">No contact information to show.</p>
+              )}
             </div>
           </div>
         )}

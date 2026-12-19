@@ -1,6 +1,8 @@
+import MediaPreviewImage from "../../../components/common/MediaPreviewImage";
+import PostVideoPreview from "../../posts/components/PostVideoPreview";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { ArrowUpRight, Play, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { PostSkeleton, SkeletonGroup } from "../../../components/ui/Skeleton";
 import PostActionBar from "../../posts/components/PostActionBar";
 import PostCaption from "../../posts/components/PostCaption";
@@ -58,11 +60,8 @@ function FeaturedPostPreview({
         {attachment && (
           <Link {...postViewLink(location, preview.id, { mediaIndex: 0 })} onClick={() => rememberPost(preview)} aria-label={video ? "View post video" : "View post photo"} className="relative mt-auto block h-40 w-full overflow-hidden bg-gray-100 dark:bg-black/20">
             {video ? (
-              <>
-                <video src={attachment} preload="metadata" muted playsInline aria-hidden="true" className="size-full object-cover" />
-                <Play size={30} className="absolute inset-0 m-auto rounded-full bg-black/65 p-1.5 text-white" aria-hidden="true" />
-              </>
-            ) : <img src={attachment} alt="" loading="lazy" className="size-full object-cover" />}
+              <PostVideoPreview src={attachment} iconSize={30} className="size-full object-cover" />
+            ) : <MediaPreviewImage src={attachment} previewWidth={400} alt="" className="size-full object-cover" />}
           </Link>
         )}
       </div>

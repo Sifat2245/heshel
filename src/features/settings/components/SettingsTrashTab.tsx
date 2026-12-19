@@ -1,9 +1,16 @@
 import { PostSkeleton, SkeletonGroup } from "../../../components/ui/Skeleton";
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, type FC } from 'react';
+import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useSession } from '../../../lib/auth-client';
 import { useToast } from '../../../context/ToastContext';
-import postsApi from '../../posts/api/posts.api';
-import { Post } from '../../posts/types/post.types';
+import postsApi, { type TrashedPost } from '../../posts/api/posts.api';
+import { useInvalidateFeedQueries } from '../../posts/hooks/useFeedQueries';
+import { forgetPost } from '../../posts/hooks/usePostPreview';
+import { useInvalidateGroupQueries } from '../../groups/hooks/useGroupQueries';
+import { useInvalidateProfileQueries } from '../../profile/hooks/useProfileQueries';
+import { useInvalidateSearchQueries } from '../../search/hooks/useSearchQueries';
+import { isPostVideo, postMedia } from '../../posts/model/post-media';
+import MediaPreviewImage from '../../../components/common/MediaPreviewImage';
 import Modal from '../../../components/ui/Modal';
 import {
   Trash2,
@@ -15,80 +22,115 @@ import {
   AlertTriangle,
   Loader2,
   Calendar,
+  Film,
 } from 'lucide-react';
 
-export const SettingsTrashTab: React.FC = () => {
+type TrashPage = Awaited<ReturnType<typeof postsApi.getTrashPage>>;
+
+export const SettingsTrashTab: FC = () => {
   const { data: session } = useSession();
-  const token = session?.session?.token;
+  const accountId = session?.user.id;
   const { notify } = useToast();
+  const queryClient = useQueryClient();
+  const { invalidateFeed } = useInvalidateFeedQueries();
+  const { invalidateGroupFeed, invalidateGroupPosts, invalidateMyPendingPosts } = useInvalidateGroupQueries();
+  const { invalidateProfile } = useInvalidateProfileQueries();
+  const { invalidateAllSearches } = useInvalidateSearchQueries();
+  const queryKey = ['postTrash', accountId] as const;
+  const trash = useInfiniteQuery({
+    queryKey,
+    enabled: Boolean(accountId),
+    queryFn: ({ pageParam, signal }) => postsApi.getTrashPage(accountId!, pageParam, signal),
+    initialPageParam: null as string | null,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    getNextPageParam: (page, _pages, _previous, cursors) =>
+      page.cursor && !cursors.includes(page.cursor) ? page.cursor : undefined,
+  });
+  const pages = trash.data?.pages ?? [];
+  const posts = pages.flatMap((page) => page.posts);
+  const totalCount = pages[pages.length - 1]?.totalCount ?? 0;
+  const isLoading = trash.isPending;
+  const error = !trash.data && trash.isError;
 
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  // Action states
   const [restoringId, setRestoringId] = useState<string | null>(null);
-  const [postToDeletePermanently, setPostToDeletePermanently] = useState<Post | null>(null);
+  const [postToDeletePermanently, setPostToDeletePermanently] = useState<TrashedPost | null>(null);
   const [isDeletingPermanently, setIsDeletingPermanently] = useState(false);
   const [showEmptyConfirm, setShowEmptyConfirm] = useState(false);
   const [isEmptying, setIsEmptying] = useState(false);
+  const isWriting = Boolean(restoringId || isDeletingPermanently || isEmptying);
 
-  const fetchTrash = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const data = await postsApi.getTrash(token);
-      setPosts(data);
-    } catch (err: any) {
-      setError(err.message || 'Failed to load trashed posts');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [token]);
+  const refresh = () => void queryClient.invalidateQueries({ queryKey });
 
-  useEffect(() => {
-    fetchTrash();
-  }, [fetchTrash]);
+  const removeFromList = async (postId?: string) => {
+    await queryClient.cancelQueries({ queryKey, exact: true });
+    queryClient.setQueryData<InfiniteData<TrashPage, string | null>>(queryKey, (current) => {
+      if (!current) return current;
+      if (!postId) return { pages: [{ posts: [], totalCount: 0, cursor: null }], pageParams: [null] };
+      const wasListed = current.pages.some((page) => page.posts.some((post) => post.id === postId));
+      return { ...current, pages: current.pages.map((page) => ({
+        ...page,
+        posts: page.posts.filter((post) => post.id !== postId),
+        totalCount: Math.max(0, page.totalCount - Number(wasListed)),
+      })) };
+    });
+  };
 
-  // Restore post back to active feed
-  const handleRestore = async (post: Post) => {
+  const handleRestore = async (post: TrashedPost) => {
+    if (!accountId || isWriting || post.status === 'REJECTED') return;
     setRestoringId(post.id);
     try {
-      await postsApi.restorePost(post.id, token);
-      setPosts((prev) => prev.filter((p) => p.id !== post.id));
-    } catch (err: any) {
-      notify.error(err.message || 'Failed to restore post');
+      await postsApi.restorePost(post.id, accountId);
+      await removeFromList(post.id);
+      forgetPost(queryClient, post.id);
+      invalidateFeed();
+      invalidateProfile();
+      invalidateAllSearches();
+      if (post.groupId) {
+        invalidateGroupFeed();
+        invalidateGroupPosts(post.groupId);
+        void invalidateMyPendingPosts(post.groupId);
+      }
+      notify.success('Post restored.');
+    } catch (err) {
+      notify.error(err instanceof Error ? err.message : 'Couldn’t restore this post.');
     } finally {
       setRestoringId(null);
+      refresh();
     }
   };
 
-  // Permanently delete a single post
   const handleConfirmPermanentDelete = async () => {
-    if (!postToDeletePermanently) return;
+    if (!accountId || !postToDeletePermanently || isWriting) return;
     setIsDeletingPermanently(true);
     try {
-      await postsApi.permanentDeletePost(postToDeletePermanently.id, token);
-      setPosts((prev) => prev.filter((p) => p.id !== postToDeletePermanently.id));
+      await postsApi.permanentDeletePost(postToDeletePermanently.id, accountId);
+      await removeFromList(postToDeletePermanently.id);
+      forgetPost(queryClient, postToDeletePermanently.id);
       setPostToDeletePermanently(null);
-    } catch (err: any) {
-      notify.error(err.message || 'Failed to delete post permanently');
+      notify.success('Post permanently deleted.');
+    } catch (err) {
+      notify.error(err instanceof Error ? err.message : 'Couldn’t delete this post.');
     } finally {
       setIsDeletingPermanently(false);
+      refresh();
     }
   };
 
-  // Empty all items from trash
   const handleConfirmEmptyTrash = async () => {
+    if (!accountId || isWriting) return;
     setIsEmptying(true);
     try {
-      await postsApi.emptyTrash(token);
-      setPosts([]);
+      await postsApi.emptyTrash(accountId);
+      await removeFromList();
+      posts.forEach(({ id }) => forgetPost(queryClient, id));
       setShowEmptyConfirm(false);
-    } catch (err: any) {
-      notify.error(err.message || 'Failed to empty trash');
+      notify.success('Trash emptied.');
+    } catch (err) {
+      notify.error(err instanceof Error ? err.message : 'Couldn’t empty trash.');
     } finally {
       setIsEmptying(false);
+      refresh();
     }
   };
 
@@ -124,9 +166,10 @@ export const SettingsTrashTab: React.FC = () => {
             </div>
           </div>
 
-          {posts.length > 0 && (
+          {totalCount > 0 && (
             <button
               type="button"
+              disabled={isWriting}
               onClick={() => setShowEmptyConfirm(true)}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/50 hover:bg-red-50 dark:hover:bg-red-950/30 transition cursor-pointer self-start sm:self-auto"
             >
@@ -140,10 +183,7 @@ export const SettingsTrashTab: React.FC = () => {
         <div className="flex items-start gap-3 p-4 rounded-xl bg-amber-50/80 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/40 text-amber-900 dark:text-amber-200">
           <Clock size={18} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
           <div className="text-xs space-y-0.5 leading-relaxed">
-            <span className="font-bold">30-day automatic deletion policy: </span>
-            <span>
-              Items in your trash are only visible to you. If you don&apos;t do anything, posts will be automatically and permanently removed 30 days after being moved to trash.
-            </span>
+            <p>Posts can be restored for up to 30 days and are then eligible for permanent deletion. Posts removed by moderators can’t be restored.</p>
           </div>
         </div>
       </div>
@@ -160,10 +200,10 @@ export const SettingsTrashTab: React.FC = () => {
       {!isLoading && error && (
         <div className="bg-white dark:bg-[#242526] rounded-2xl p-8 border border-gray-100 dark:border-gray-800 shadow-xs text-center space-y-3">
           <AlertTriangle size={32} className="mx-auto text-amber-500" />
-          <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">{error}</p>
+          <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">Couldn’t load your trash.</p>
           <button
             type="button"
-            onClick={fetchTrash}
+            onClick={() => void trash.refetch()}
             className="px-4 py-2 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-xs font-bold rounded-xl transition cursor-pointer"
           >
             Try Again
@@ -172,7 +212,7 @@ export const SettingsTrashTab: React.FC = () => {
       )}
 
       {/* 4. Empty State */}
-      {!isLoading && !error && posts.length === 0 && (
+      {!isLoading && !error && posts.length === 0 && !trash.hasNextPage && (
         <div className="bg-white dark:bg-[#242526] rounded-2xl p-12 border border-gray-100 dark:border-gray-800 shadow-xs text-center space-y-3">
           <div className="w-14 h-14 rounded-full bg-gray-100 dark:bg-[#2b2c2d] flex items-center justify-center mx-auto text-gray-400">
             <Trash2 size={26} />
@@ -187,11 +227,11 @@ export const SettingsTrashTab: React.FC = () => {
       )}
 
       {/* 5. Trashed Items List */}
-      {!error && posts.length > 0 && (
+      {!error && (posts.length > 0 || trash.hasNextPage) && (
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1">
             <p className="text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
-              {posts.length} {posts.length === 1 ? 'item' : 'items'} in trash
+              {totalCount} {totalCount === 1 ? 'item' : 'items'} in trash
             </p>
           </div>
 
@@ -199,9 +239,9 @@ export const SettingsTrashTab: React.FC = () => {
             {posts.map((post) => {
               const isRecipe = post.postType === 'RECIPE';
               const isRepost = post.postType === 'REPOST';
-              const imageSrc =
-                post.image ||
-                (post.images && post.images.length > 0 ? post.images[0] : null);
+              const imageSrc = postMedia(post)[0];
+              const isVideo = Boolean(imageSrc && isPostVideo(imageSrc));
+              const removedByModeration = post.status === 'REJECTED';
               const daysLeft =
                 typeof post.daysRemaining === 'number'
                   ? post.daysRemaining
@@ -218,10 +258,13 @@ export const SettingsTrashTab: React.FC = () => {
                   <div className="flex items-start sm:items-center gap-3.5 min-w-0 w-full flex-1 overflow-hidden">
                     {/* Thumbnail */}
                     <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800 shrink-0 border border-gray-100 dark:border-gray-700 flex items-center justify-center">
-                      {imageSrc ? (
-                        <img
+                      {isVideo ? (
+                        <Film size={22} className="text-gray-400" aria-label="Video" />
+                      ) : imageSrc ? (
+                        <MediaPreviewImage
                           src={imageSrc}
-                          alt={post.title || post.caption || 'Trashed post'}
+                          previewWidth={160}
+                          alt=""
                           className="w-full h-full object-cover"
                         />
                       ) : (
@@ -281,14 +324,14 @@ export const SettingsTrashTab: React.FC = () => {
 
                       {/* Title or content */}
                       <p className="text-sm font-bold text-gray-900 dark:text-white line-clamp-2 break-words">
-                        {post.title || post.caption || post.content || 'Untitled post'}
+                        {post.title || post.caption || 'Untitled post'}
                       </p>
 
                       {/* Trashed date */}
                       <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 min-w-0">
                         <Calendar size={12} className="shrink-0" />
                         <span className="truncate">
-                          Moved to trash on {formatDate(post.deletedAt || post.updatedAt || post.createdAt)}
+                          Moved to trash on {formatDate(post.deletedAt)}
                         </span>
                       </div>
                     </div>
@@ -296,10 +339,12 @@ export const SettingsTrashTab: React.FC = () => {
 
                   {/* Right: Actions */}
                   <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto pt-2.5 sm:pt-0 border-t sm:border-t-0 border-gray-100 dark:border-gray-800 shrink-0">
-                    <button
+                    {removedByModeration ? (
+                      <span className="px-3 py-2 text-xs font-semibold text-gray-500 dark:text-gray-400">Removed by moderation</span>
+                    ) : <button
                       type="button"
-                      disabled={isCurrentlyRestoring}
-                      onClick={() => handleRestore(post)}
+                      disabled={isWriting}
+                      onClick={() => void handleRestore(post)}
                       className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-gray-100 dark:bg-[#2b2c2d] hover:bg-gray-200 dark:hover:bg-[#343638] text-gray-800 dark:text-gray-200 transition cursor-pointer disabled:opacity-50"
                     >
                       {isCurrentlyRestoring ? (
@@ -308,10 +353,11 @@ export const SettingsTrashTab: React.FC = () => {
                         <RotateCcw size={13} />
                       )}
                       <span>Restore</span>
-                    </button>
+                    </button>}
 
                     <button
                       type="button"
+                      disabled={isWriting}
                       onClick={() => setPostToDeletePermanently(post)}
                       className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition cursor-pointer"
                     >
@@ -323,13 +369,23 @@ export const SettingsTrashTab: React.FC = () => {
               );
             })}
           </div>
+          {trash.hasNextPage && (
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              {trash.isFetchNextPageError && <p role="status" className="text-sm">Couldn’t load more items.</p>}
+              <button type="button" disabled={trash.isFetching || isWriting} onClick={() => void trash.fetchNextPage()}
+                className="rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold dark:bg-gray-800 disabled:opacity-50">
+                {trash.isFetchingNextPage ? 'Loading…' : trash.isFetchNextPageError ? 'Try again' : 'Load more'}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
       {/* Confirmation Modal: Delete Single Post Permanently */}
       <Modal
         isOpen={Boolean(postToDeletePermanently)}
-        onClose={() => setPostToDeletePermanently(null)}
+        onClose={() => { if (!isDeletingPermanently) setPostToDeletePermanently(null); }}
+        showClose={!isDeletingPermanently}
         title="Delete post permanently?"
         maxWidth="max-w-md"
       >
@@ -382,7 +438,8 @@ export const SettingsTrashTab: React.FC = () => {
       {/* Confirmation Modal: Empty All Trash */}
       <Modal
         isOpen={showEmptyConfirm}
-        onClose={() => setShowEmptyConfirm(false)}
+        onClose={() => { if (!isEmptying) setShowEmptyConfirm(false); }}
+        showClose={!isEmptying}
         title="Empty all items in trash?"
         maxWidth="max-w-md"
       >
@@ -393,7 +450,7 @@ export const SettingsTrashTab: React.FC = () => {
             </div>
             <div className="space-y-1">
               <p className="text-sm font-bold text-gray-900 dark:text-white">
-                Permanently delete all {posts.length} {posts.length === 1 ? 'item' : 'items'}?
+                Permanently delete all {totalCount} {totalCount === 1 ? 'item' : 'items'}?
               </p>
               <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
                 All posts and recipes currently in your trash will be removed forever. This action cannot be undone.

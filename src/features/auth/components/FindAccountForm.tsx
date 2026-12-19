@@ -1,3 +1,4 @@
+import { isValidNewPassword, passwordLengthMessage, minimumPasswordLength, maximumPasswordLength } from '../schemas/password-policy';
 import React, { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router";
 import { authApi } from "../../../lib/auth-client";
@@ -133,8 +134,8 @@ const FindAccountForm: React.FC = () => {
     if (otpCode.length < 6) {
       return notify.error("Please enter the complete 6-digit code.", "Incomplete Code");
     }
-    if (!newPassword || newPassword.length < 6) {
-      return notify.error("New password must be at least 6 characters.", "Password Too Short");
+    if (!newPassword || !isValidNewPassword(newPassword)) {
+      return notify.error(passwordLengthMessage, "Check your password");
     }
     if (newPassword !== confirmPassword) {
       return notify.error("Passwords do not match.", "Password Mismatch");
@@ -282,7 +283,8 @@ const FindAccountForm: React.FC = () => {
               <input
                 type={showPassword ? "text" : "password"}
                 required
-                minLength={6}
+                minLength={minimumPasswordLength}
+                  maxLength={maximumPasswordLength}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="At least 6 characters"
@@ -306,7 +308,8 @@ const FindAccountForm: React.FC = () => {
             <input
               type={showPassword ? "text" : "password"}
               required
-              minLength={6}
+              minLength={minimumPasswordLength}
+                  maxLength={maximumPasswordLength}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Re-enter your new password"

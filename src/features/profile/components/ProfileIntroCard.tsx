@@ -71,10 +71,12 @@ const ProfileIntroCard: React.FC<ProfileIntroCardProps> = ({
             </div>
           )}
 
-          <div className="flex items-center gap-3">
-            <Mail size={18} className="text-gray-400 shrink-0" />
-            <span className="truncate">{profile.email}</span>
-          </div>
+          {profile.email && (
+            <div className="flex items-center gap-3">
+              <Mail size={18} className="text-gray-400 shrink-0" />
+              <span className="truncate">{profile.email}</span>
+            </div>
+          )}
 
           {profile.phone && (
             <div className="flex items-center gap-3">

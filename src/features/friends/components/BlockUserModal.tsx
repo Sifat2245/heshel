@@ -21,8 +21,9 @@ export const BlockUserModal: React.FC<BlockUserModalProps> = ({
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
-      title=""
+      onClose={() => { if (!loading) onClose(); }}
+      showClose={!loading}
+      label={`Block ${userName}?`}
       maxWidth="max-w-md"
       className="p-0 overflow-hidden"
     >
@@ -37,7 +38,7 @@ export const BlockUserModal: React.FC<BlockUserModalProps> = ({
               Block {userName}?
             </h3>
             <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-              {userName} will no longer be able to:
+              While signed in, you won’t be able to:
             </p>
           </div>
         </div>
@@ -46,18 +47,18 @@ export const BlockUserModal: React.FC<BlockUserModalProps> = ({
         <div className="bg-gray-50 dark:bg-gray-800/60 rounded-xl p-3.5 space-y-2 text-xs sm:text-sm text-gray-700 dark:text-gray-300">
           <div className="flex items-start gap-2">
             <span className="text-red-500 font-bold">•</span>
-            <span>See your posts, recipes, or view your profile</span>
+            <span>See each other’s profiles, posts, recipes, or comments</span>
           </div>
           <div className="flex items-start gap-2">
             <span className="text-red-500 font-bold">•</span>
-            <span>Send you messages or start conversations</span>
+            <span>Follow each other or send friend requests</span>
           </div>
           <div className="flex items-start gap-2">
             <span className="text-red-500 font-bold">•</span>
-            <span>Find you in search or add you as a friend</span>
+            <span>Find each other in search</span>
           </div>
           <div className="flex items-start gap-2 pt-1 border-t border-gray-200 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400">
-            <span>If you are friends, blocking will also unfriend them.</span>
+            <span>Blocking removes your friendship, follows, and pending requests.</span>
           </div>
         </div>
 

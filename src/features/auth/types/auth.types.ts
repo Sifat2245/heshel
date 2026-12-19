@@ -1,3 +1,4 @@
+import type { MediaSettings } from "../../../lib/media-preferences";
 import { UserRole, UserStatus } from "../../../types/common.types";
 
 export interface User {
@@ -23,6 +24,7 @@ export interface User {
   socialLinks?: string;
   birthDate?: string | null;
   coverImage?: string;
+  preferences?: Partial<MediaSettings> | null;
   createdAt?: string;
   updatedAt?: string;
 }

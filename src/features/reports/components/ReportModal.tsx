@@ -19,7 +19,7 @@ import {
   ReportSubOption,
 } from "../model/report-reasons";
 import { reportsApi } from "../api/reports.api";
-import { friendsApi } from "../../friends/api/friends.api";
+import { useUserBlocking } from "../../friends/hooks/useUserBlocking";
 import { useAuth } from "../../../context/AuthContext";
 import groupsApi from "../../groups/api/groups.api";
 
@@ -49,6 +49,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   onLeaveGroup,
 }) => {
   const { session } = useAuth();
+  const { blockUser } = useUserBlocking();
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [selectedCategory, setSelectedCategory] = useState<ReportCategory | null>(null);
   const [selectedSubOption, setSelectedSubOption] = useState<ReportSubOption | null>(null);
@@ -160,18 +161,17 @@ export const ReportModal: React.FC<ReportModalProps> = ({
       setHasBlocked(true);
       return;
     }
-    if (targetAuthorId && session?.session?.token) {
+    if (targetAuthorId) {
       setIsBlocking(true);
       try {
-        await friendsApi.blockUser(targetAuthorId, session.session.token);
+        setError(null);
+        await blockUser(targetAuthorId);
         setHasBlocked(true);
       } catch (err) {
-        console.warn("Failed to block user:", err);
+        setError(err instanceof Error ? err.message : "Couldn’t block this account.");
       } finally {
         setIsBlocking(false);
       }
-    } else {
-      setHasBlocked(true);
     }
   };
 
@@ -351,6 +351,12 @@ export const ReportModal: React.FC<ReportModalProps> = ({
               <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mb-6 leading-relaxed max-w-sm mx-auto">
                 {toGroupStaff ? "You’ll get a notification once group staff review your report." : "We use your feedback to help our systems learn when something's not right."}
               </p>
+
+              {error && (
+                <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-600 dark:bg-red-950/40 dark:text-red-400">
+                  {error}
+                </p>
+              )}
 
               {/* Other steps you can take */}
               <div className="text-left mb-6">

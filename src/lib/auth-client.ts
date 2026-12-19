@@ -27,10 +27,9 @@ export const signIn = authClient.signIn;
 export const signUp = authClient.signUp;
 export const twoFactor = authClient.twoFactor;
 export const passkey = authClient.passkey;
-export const signOut = async (options?: any) => {
+export const signOut = async () => {
   if (isDemoMode()) { exitDemo(); return { data: null }; }
-  await authApi.logout();
-  return (authClient.signOut as any)(options);
+  return authApi.logout();
 };
 
 // A presentation hint only. AppViewer still verifies the session.
@@ -170,7 +169,9 @@ export const authApi = {
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
     });
-    return res.json();
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.message || 'Couldn’t sign out. Try again.');
+    return json;
   },
 
   getMe: async () => {
@@ -211,7 +212,10 @@ export const authApi = {
       credentials: 'include',
     });
     const json = await res.json();
-    return json.data || { twoFactorEnabled: false, emailOtpEnabled: false, totpEnabled: false };
+    if (!res.ok || typeof json.data?.twoFactorEnabled !== 'boolean') {
+      throw new Error(json.message || 'Could not check two-factor authentication.');
+    }
+    return json.data;
   },
 
   enableEmailOtp: async (password: string, token?: string | null) => {
@@ -297,8 +301,8 @@ export const authApi = {
       },
       credentials: 'include',
     });
-    if (!res.ok) return [];
     const json = await res.json();
+    if (!res.ok) throw new Error(json.message || 'Couldn’t load passkeys.');
     return Array.isArray(json) ? json : json?.data || [];
   },
 
@@ -359,7 +363,17 @@ export const authApi = {
     return json.data || json;
   },
 
-  deactivateAccount: async (payload: { password: string; durationDays?: number | null }, token?: string | null) => {
+  getOwnedGroupsForClosure: async (token?: string | null): Promise<{ name: string; slug: string; status: string }[]> => {
+    const res = await fetch(`${API_BASE_URL}/api/v1/auth/account-management/owned-groups`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
+    });
+    const json = await res.json();
+    if (!res.ok || !Array.isArray(json.data)) throw new Error(json.message || 'Couldn’t check group ownership.');
+    return json.data;
+  },
+
+  deactivateAccount: async (payload: { password: string }, token?: string | null) => {
     const res = await fetch(`${API_BASE_URL}/api/v1/auth/deactivate`, {
       method: 'POST',
       headers: {
@@ -385,7 +399,9 @@ export const authApi = {
       body: JSON.stringify(payload),
     });
     const json = await res.json();
-    if (!res.ok) throw new Error(json.message || 'Failed to delete account.');
+    if (!res.ok) {
+      throw Object.assign(new Error(json.message || 'Couldn’t close your account.'), { status: res.status });
+    }
     return json;
   },
 };

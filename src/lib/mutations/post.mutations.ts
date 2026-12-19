@@ -147,17 +147,14 @@ export const DELETE_POST_MUTATION = gql`
 `;
 
 export const RESTORE_POST_MUTATION = gql`
-  ${POST_FRAGMENT}
-  mutation RestorePost($postId: ID!) {
-    restorePost(postId: $postId) {
-      ...PostFields
-    }
+  mutation RestorePost($postId: ID!, $accountId: ID!) {
+    restorePost(postId: $postId, accountId: $accountId) { id }
   }
 `;
 
 export const PERMANENT_DELETE_POST_MUTATION = gql`
-  mutation PermanentDeletePost($postId: ID!) {
-    permanentDeletePost(postId: $postId) {
+  mutation PermanentDeletePost($postId: ID!, $accountId: ID!) {
+    permanentDeletePost(postId: $postId, accountId: $accountId) {
       success
       id
     }
@@ -165,8 +162,8 @@ export const PERMANENT_DELETE_POST_MUTATION = gql`
 `;
 
 export const EMPTY_TRASH_MUTATION = gql`
-  mutation EmptyTrash {
-    emptyTrash
+  mutation EmptyTrash($accountId: ID!) {
+    emptyTrash(accountId: $accountId)
   }
 `;
 

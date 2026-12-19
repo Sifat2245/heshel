@@ -1,3 +1,4 @@
+import { isValidNewPassword, passwordLengthMessage, minimumPasswordLength, maximumPasswordLength } from '../../features/auth/schemas/password-policy';
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router';
 import { SettingsLayout } from '../../app/layouts/SettingsLayout';
@@ -10,7 +11,7 @@ import { ArrowLeft, Lock, ShieldCheck, KeyRound } from 'lucide-react';
 const ChangePasswordPage: React.FC = () => {
   const navigate = useNavigate();
   const { notify } = useToast();
-  const { data: session } = useSession();
+  const { data: session, refetch: refreshSession } = useSession();
   const token = session?.session?.token;
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -25,8 +26,8 @@ const ChangePasswordPage: React.FC = () => {
       notify.error('Please enter your current password.');
       return;
     }
-    if (newPassword.length < 6) {
-      notify.error('New password must be at least 6 characters long.');
+    if (!isValidNewPassword(newPassword)) {
+      notify.error(passwordLengthMessage);
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -44,7 +45,8 @@ const ChangePasswordPage: React.FC = () => {
         token
       );
 
-      notify.success('Password changed successfully!');
+      await refreshSession();
+      notify.success('Password changed. Other devices have been signed out.');
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
@@ -93,7 +95,7 @@ const ChangePasswordPage: React.FC = () => {
           <div className="flex items-center gap-3 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900/40 text-amber-800 dark:text-amber-200 text-xs font-medium">
             <ShieldCheck size={20} className="shrink-0 text-amber-600 dark:text-amber-400" />
             <p>
-              Your password should be at least 6 characters and include a combination of numbers, letters, and special characters.
+              {passwordLengthMessage}
             </p>
           </div>
 
@@ -124,7 +126,8 @@ const ChangePasswordPage: React.FC = () => {
                 <input
                   type="password"
                   required
-                  minLength={6}
+                  minLength={minimumPasswordLength}
+                  maxLength={maximumPasswordLength}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="At least 6 characters"
@@ -142,7 +145,8 @@ const ChangePasswordPage: React.FC = () => {
                 <input
                   type="password"
                   required
-                  minLength={6}
+                  minLength={minimumPasswordLength}
+                  maxLength={maximumPasswordLength}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Repeat new password"

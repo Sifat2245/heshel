@@ -16,6 +16,8 @@ export interface UserProfile extends User {
   socialLinks?: string;
   birthDate?: string | null;
   contactVisibility?: string;
+  emailVisibility?: string;
+  phoneVisibility?: string;
   birthdayVisibility?: string;
 }
 
@@ -37,6 +39,8 @@ export interface UpdateProfilePayload {
   socialLinks?: string;
   birthDate?: string | null;
   contactVisibility?: string;
+  emailVisibility?: string;
+  phoneVisibility?: string;
   birthdayVisibility?: string;
   image?: string;
   coverImage?: string;

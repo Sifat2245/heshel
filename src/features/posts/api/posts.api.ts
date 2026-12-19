@@ -30,7 +30,6 @@ import {
   HIDE_POST_MUTATION,
   UNHIDE_POST_MUTATION,
 } from "../../../lib/mutations/feed.mutations";
-import { optimizeImageForUpload } from "../../../lib/media-preferences";
 import type { Post, Comment, CommentMediaReference, CommentPage, CreatePostPayload, PostFilterParams, PostReaction, PostReactionSummary } from "../types/post.types";
 import { changePostReaction, readPostReactions } from "../model/post-reactions";
 import {
@@ -49,6 +48,9 @@ import {
 
 import { isDemoMode, readDemo } from "../../../lib/demo/demo-store";
 import friendsApi from "../../friends/api/friends.api";
+
+export type TrashedPost = Pick<Post, "id" | "groupId" | "postType" | "status" | "title" | "caption" |
+  "image" | "images" | "deletedAt" | "daysRemaining">;
 
 interface PostConnection {
   edges: { node: Post }[];
@@ -574,7 +576,8 @@ export const postsApi = {
       variables: { postId },
     });
 
-    return { success: true, data: data?.deletePost };
+    if (!data?.deletePost?.success) throw new Error("Couldn’t confirm the post was moved to trash.");
+    return { success: true, data: data.deletePost };
   },
 
   updatePost: async (
@@ -627,45 +630,57 @@ export const postsApi = {
     token: string | null = null,
     folder?: string,
   ): Promise<any> => {
-    const fileToUpload = folder === "comment-images" && file.type === "image/gif"
-      ? file
-      : await optimizeImageForUpload(file);
     const formData = new FormData();
-    formData.append("image", fileToUpload);
+    formData.append("image", file);
+    formData.append("postPhoto", "true");
     if (folder) formData.append("folder", folder);
     return apiClient.upload("/api/upload/image", formData, { token });
   },
 
-  getTrash: async (_token: string | null = null): Promise<Post[]> => {
-    const { data } = await apolloClient.query<{ trash: PostConnection }>({
+  getTrashPage: async (accountId: string, after: string | null, signal?: AbortSignal) => {
+    type TrashConnection = Omit<PostConnection, "edges"> & {
+      edges: { node: TrashedPost }[];
+      totalCount: number;
+    };
+    const { data } = await apolloClient.query<{ trash: TrashConnection }>({
       query: TRASH_QUERY,
-      variables: { first: 50 },
-      fetchPolicy: "network-only",
+      variables: { accountId, first: 20, after },
+      fetchPolicy: "no-cache",
+      errorPolicy: "none",
+      context: { queryDeduplication: false, fetchOptions: { signal } },
     });
-    return (data?.trash?.edges || []).map((e: any) => e.node);
+    if (!data?.trash) throw new Error("Couldn’t load your trash.");
+    return {
+      posts: data.trash.edges.map(({ node }) => node),
+      cursor: data.trash.pageInfo.hasNextPage ? data.trash.pageInfo.endCursor : null,
+      totalCount: data.trash.totalCount,
+    };
   },
 
-  restorePost: async (postId: string, _token: string | null = null) => {
-    const { data } = await apolloClient.mutate<{ restorePost: Post }>({
+  restorePost: async (postId: string, accountId: string) => {
+    const { data } = await apolloClient.mutate<{ restorePost: { id: string } }>({
       mutation: RESTORE_POST_MUTATION,
-      variables: { postId },
+      variables: { postId, accountId },
+      fetchPolicy: "no-cache",
     });
-    return { success: true, data: data?.restorePost };
+    if (data?.restorePost?.id !== postId) throw new Error("Couldn’t confirm the restore.");
   },
 
-  permanentDeletePost: async (postId: string, _token: string | null = null) => {
+  permanentDeletePost: async (postId: string, accountId: string) => {
     const { data } = await apolloClient.mutate<{ permanentDeletePost: { success: boolean; id: string } }>({
       mutation: PERMANENT_DELETE_POST_MUTATION,
-      variables: { postId },
+      variables: { postId, accountId },
+      fetchPolicy: "no-cache",
     });
-    return { success: true, data: data?.permanentDeletePost };
+    if (!data?.permanentDeletePost?.success) throw new Error("Couldn’t confirm deletion.");
   },
 
-  emptyTrash: async (_token: string | null = null) => {
+  emptyTrash: async (accountId: string) => {
     const { data } = await apolloClient.mutate<{ emptyTrash: boolean }>({
       mutation: EMPTY_TRASH_MUTATION,
+      variables: { accountId },
     });
-    return { success: true, data: data?.emptyTrash };
+    if (!data?.emptyTrash) throw new Error("Couldn’t confirm the trash was emptied.");
   },
 
   hidePost: async (postId: string) => {

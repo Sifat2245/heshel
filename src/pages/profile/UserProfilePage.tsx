@@ -1,3 +1,6 @@
+import { useUserBlocking } from "../../features/friends/hooks/useUserBlocking";
+import MediaPreviewImage from "../../components/common/MediaPreviewImage";
+import PostVideoPreview from "../../features/posts/components/PostVideoPreview";
 import { usePostPreview } from '../../features/posts/hooks/usePostPreview';
 import { postViewLink } from '../../features/posts/model/post-location';
 import { isPostVideo, postMedia } from '../../features/posts/model/post-media';
@@ -6,7 +9,7 @@ import { useSocial } from '../../features/community/model/useSocial';
 import { useAuth } from '../../context/AuthContext';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useLocation, useNavigate } from 'react-router';
-import { Play, Utensils, List, LayoutGrid, SlidersHorizontal } from 'lucide-react';
+import { Utensils, List, LayoutGrid, SlidersHorizontal } from 'lucide-react';
 import { useSession } from '../../lib/auth-client';
 import SocialHeader from '../../widgets/navbar/SocialHeader';
 import ProfileHeader from '../../features/profile/components/ProfileHeader';
@@ -64,6 +67,7 @@ const UserProfilePage = () => {
   const { data: cachedProfile, isLoading: isProfileQueryLoading } = useUserProfileQuery(targetId, token);
   const { invalidateProfile } = useInvalidateProfileQueries();
   const { invalidateAllFriendsData } = useInvalidateFriendsQueries();
+  const { blockUser } = useUserBlocking();
 
   const isOtherUser = Boolean(targetId && targetId !== 'me' && (!currentUser?.id || targetId !== currentUser.id));
   const { data: cachedRelationship } = useRelationshipStatusQuery(isOtherUser ? targetId : null, token);
@@ -193,9 +197,8 @@ const UserProfilePage = () => {
   const handleConfirmBlock = async () => {
     setModalActionLoading(true);
     try {
-      await friendsApi.blockUser(targetId, token);
+      await blockUser(targetId);
       setRelationship((prev) => ({ ...prev, status: 'BLOCKING' }));
-      invalidateAllFriendsData(targetId);
       notify.info(`${profile?.name || 'User'} has been blocked`);
       setIsBlockModalOpen(false);
     } catch (err: any) {
@@ -681,12 +684,10 @@ const UserProfilePage = () => {
                             className="group relative aspect-square rounded-2xl overflow-hidden bg-gray-100 dark:bg-gray-800 cursor-pointer border border-gray-100 dark:border-gray-800 shadow-xs hover:shadow-md transition"
                           >
                             {video ? (
-                              <>
-                                <video src={attachment} preload="metadata" muted playsInline aria-hidden="true" className="size-full object-cover" />
-                                <Play size={32} className="absolute inset-0 m-auto rounded-full bg-black/65 p-1.5 text-white" aria-hidden="true" />
-                              </>
+                              <PostVideoPreview src={attachment} iconSize={32} className="size-full object-cover" />
                             ) : attachment ? (
-                              <img
+                              <MediaPreviewImage
+                                previewWidth={400}
                                 src={attachment}
                                 alt={post.title || 'Post preview'}
                                 className="w-full h-full object-cover group-hover:scale-105 transition duration-300"

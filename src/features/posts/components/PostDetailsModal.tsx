@@ -1,3 +1,4 @@
+import MediaPreviewImage from "../../../components/common/MediaPreviewImage";
 import React, { useState, useEffect, useRef, useMemo, useCallback, useId } from "react";
 import { Link } from "react-router";
 import { useSession } from "../../../lib/auth-client";
@@ -155,7 +156,7 @@ const commentImageTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"]
 const commentImageMaxBytes = 5 * 1024 * 1024;
 
 function CommentImage({ src }: { src: string }) {
-  return <img src={src} alt="Image attached to comment" loading="lazy" className="mt-2 block max-h-64 max-w-full rounded-lg object-contain" />;
+  return <MediaPreviewImage src={src} alt="Image attached to comment" previewWidth={400} className="mt-2 block max-h-64 max-w-full rounded-lg object-contain" />;
 }
 
 const PostDetailsModal: React.FC<PostDetailsModalProps> = ({

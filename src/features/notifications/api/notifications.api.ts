@@ -1,3 +1,4 @@
+import { gql } from "@apollo/client";
 import apiClient from "../../../lib/api-client";
 import { apolloClient } from "../../../lib/graphql/client";
 import { NOTIFICATIONS_QUERY } from "../../../lib/graphql/queries";
@@ -8,26 +9,62 @@ import {
   writeDemo,
   demoRequest,
 } from "../../../lib/demo/demo-store";
-import {
-  getNotificationPreferences,
-  isNotificationTypeEnabled,
+import type {
+  AccountNotificationPreferences,
+  NotificationCategories,
 } from "../../../lib/notification-preferences";
 
-export const filterNotifications = (items: Notification[]): Notification[] => {
-  const preferences = getNotificationPreferences();
-  return items.filter((item) => isNotificationTypeEnabled(item.type, preferences));
-};
+const preferencesFields = gql`
+  fragment NotificationPreferenceFields on NotificationPreferences {
+    friends groupInvites groupJoins reactions comments mentions version
+  }
+`;
+
+const preferencesQuery = gql`
+  ${preferencesFields}
+  query MyNotificationPreferences($accountId: ID!) {
+    notificationPreferences(accountId: $accountId) { ...NotificationPreferenceFields }
+  }
+`;
+
+const preferencesMutation = gql`
+  ${preferencesFields}
+  mutation UpdateNotificationPreferences($accountId: ID!, $input: NotificationPreferencesInput!) {
+    updateNotificationPreferences(accountId: $accountId, input: $input) { ...NotificationPreferenceFields }
+  }
+`;
 
 export const notificationsApi = {
   getNotifications: async (): Promise<Notification[]> => {
-    if (isDemoMode()) return filterNotifications(readDemo().notifications as Notification[]);
+    if (isDemoMode()) return readDemo().notifications as Notification[];
     const { data } = await apolloClient.query<{ notifications: Notification[] }>({
       query: NOTIFICATIONS_QUERY,
       fetchPolicy: "no-cache",
       errorPolicy: "none",
       context: { fetchOptions: { cache: "no-store" } },
     });
-    return filterNotifications(data?.notifications ?? []);
+    return data?.notifications ?? [];
+  },
+
+  getPreferences: async (accountId: string, signal?: AbortSignal) => {
+    const { data } = await apolloClient.query<{ notificationPreferences: AccountNotificationPreferences }>({
+      query: preferencesQuery,
+      variables: { accountId },
+      fetchPolicy: "no-cache",
+      context: { queryDeduplication: false, fetchOptions: { signal, cache: "no-store" } },
+    });
+    if (!data?.notificationPreferences) throw new Error("Couldn’t load notification preferences.");
+    return data.notificationPreferences;
+  },
+
+  updatePreferences: async (accountId: string, input: Partial<NotificationCategories>) => {
+    const { data } = await apolloClient.mutate<{ updateNotificationPreferences: AccountNotificationPreferences }>({
+      mutation: preferencesMutation,
+      variables: { accountId, input },
+      fetchPolicy: "no-cache",
+    });
+    if (!data?.updateNotificationPreferences) throw new Error("Couldn’t save notification preferences.");
+    return data.updateNotificationPreferences;
   },
 
   markRead: async (

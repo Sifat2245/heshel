@@ -1,3 +1,4 @@
+import { useUserBlocking } from "../hooks/useUserBlocking";
 import React, { useState, useMemo } from "react";
 import { Search, MoreHorizontal, Users, MessageSquare, UserX, ShieldAlert } from "lucide-react";
 import Avatar from "../../../components/ui/Avatar";
@@ -26,6 +27,7 @@ const AllFriendsSplitView: React.FC<AllFriendsSplitViewProps> = ({
   const { startConversation } = useChatDock();
   const { notify } = useToast();
   const { invalidateAllFriendsData } = useInvalidateFriendsQueries();
+  const { blockUser } = useUserBlocking();
 
   const [friendsList, setFriendsList] = useState<Friend[]>(initialFriends);
   const [searchTerm, setSearchTerm] = useState("");
@@ -84,9 +86,8 @@ const AllFriendsSplitView: React.FC<AllFriendsSplitViewProps> = ({
     if (!blockModalTarget) return;
     setModalActionLoading(true);
     try {
-      await friendsApi.blockUser(blockModalTarget.id, token);
+      await blockUser(blockModalTarget.id);
       setFriendsList((prev) => prev.filter((f) => f.id !== blockModalTarget.id));
-      invalidateAllFriendsData(blockModalTarget.id);
       if (onFriendRemoved) onFriendRemoved(blockModalTarget.id);
       notify.info(`Blocked ${blockModalTarget.name}`);
       setBlockModalTarget(null);

@@ -17,7 +17,6 @@ import Modal from "../../../components/ui/Modal";
 import { pinnedIn, type PinContext } from "../model/post-policy";
 import groupsApi from "../../groups/api/groups.api";
 import { useInvalidateGroupQueries } from "../../groups/hooks/useGroupQueries";
-import { isShowNutritionOverlay } from "../../../lib/media-preferences";
 import SaveRecipeModal from "../../kitchen/components/SaveRecipeModal";
 import { useRecipeLibrary } from "../../kitchen/model/useRecipeLibrary";
 import { useSocial } from "../../community/model/useSocial";
@@ -360,24 +359,16 @@ const PostCard: React.FC<PostCardProps> = ({
     }
   };
 
-  // Move to Trash / Delete (Optimistic update: closes popup & removes post immediately)
   const handleConfirmTrash = async () => {
-    // 1. Immediately close confirmation dialog & dropdown
     setShowTrashConfirm(false);
     setIsMenuOpen(false);
-
-    // 2. Immediately remove post from UI
     setIsDeleted(true);
-    if (onDeletePost) {
-      onDeletePost(post.id);
-    }
 
-    // 3. Call API in background
     try {
       await postsApi.deletePost(post.id, session?.session?.token, user?.id);
       forgetPost(queryClient, post.id);
+      onDeletePost?.(post.id);
     } catch (err: any) {
-      // Rollback on failure
       setIsDeleted(false);
       notify.error(err.message || "Failed to move post to trash");
     }
@@ -802,7 +793,7 @@ const PostCard: React.FC<PostCardProps> = ({
         </div>
       )}
 
-      {!isRepost && <PostMediaGrid post={post} showNutrition={isShowNutritionOverlay()} />}
+      {!isRepost && <PostMediaGrid post={post} />}
 
       {showSave && (
         <SaveRecipeModal recipe={post} onClose={() => setShowSave(false)} />
@@ -867,7 +858,7 @@ const PostCard: React.FC<PostCardProps> = ({
       >
         <div className="p-5 space-y-5">
           <p className="text-sm text-gray-500">
-            Items in your trash are permanently deleted after 30 days. You can restore this post anytime from Settings &gt; Trash.
+            You can restore this post from Settings &gt; Trash for up to 30 days.
           </p>
           <div className="flex justify-end gap-3">
             <button

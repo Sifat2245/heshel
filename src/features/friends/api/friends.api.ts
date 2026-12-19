@@ -179,39 +179,34 @@ export const friendsApi = {
     return { success: data?.unfriend };
   },
 
-  blockUser: async (
-    targetUserId: string,
-    token: string | null = null
-  ) => {
+  blockUser: async (targetUserId: string, accountId: string, token?: string) => {
     const { data } = await apolloClient.mutate<{ blockUser: boolean }>({
       mutation: BLOCK_USER_MUTATION,
-      variables: { userId: targetUserId },
+      variables: { userId: targetUserId, accountId },
       context: authContext(token),
     });
-    return { success: data?.blockUser };
+    if (!data?.blockUser) throw new Error("Couldn’t confirm the block.");
   },
 
-  unblockUser: async (
-    targetUserId: string,
-    token: string | null = null
-  ) => {
+  unblockUser: async (targetUserId: string, accountId: string, token?: string) => {
     const { data } = await apolloClient.mutate<{ unblockUser: boolean }>({
       mutation: UNBLOCK_USER_MUTATION,
-      variables: { userId: targetUserId },
+      variables: { userId: targetUserId, accountId },
       context: authContext(token),
     });
-    return { success: data?.unblockUser };
+    if (!data?.unblockUser) throw new Error("Couldn’t confirm the unblock.");
   },
 
-  getBlockedUsers: async (
-    token: string | null = null
-  ): Promise<BlockedUser[]> => {
+  getBlockedUsers: async (accountId: string, token?: string, signal?: AbortSignal): Promise<BlockedUser[]> => {
     const { data } = await apolloClient.query<{ blockedUsers: BlockedUser[] }>({
       query: BLOCKED_USERS_QUERY,
-      fetchPolicy: "network-only",
-      context: authContext(token),
+      variables: { accountId },
+      fetchPolicy: "no-cache",
+      errorPolicy: "none",
+      context: { ...authContext(token), queryDeduplication: false, fetchOptions: { signal } },
     });
-    return data?.blockedUsers || [];
+    if (!data?.blockedUsers) throw new Error("Couldn’t load blocked users.");
+    return data.blockedUsers;
   },
 };
 

@@ -19,7 +19,7 @@ import { canSharePost } from "../../features/posts/model/post-policy";
 import { publishPostUpdate } from "../../features/posts/model/post-updates";
 import type { Post } from "../../features/posts/types/post.types";
 import { useInvalidateSearchQueries } from "../../features/search/hooks/useSearchQueries";
-import { isStepGalleryFullscreen } from "../../lib/media-preferences";
+import { useMediaPreferences } from "../../context/MediaPreferencesContext";
 import { useSession } from "../../lib/auth-client";
 import SocialHeader from "../../widgets/navbar/SocialHeader";
 
@@ -29,6 +29,7 @@ const primaryButton = "rounded-xl bg-[#e02f21] px-4 py-2 text-sm font-semibold t
 export default function PostPage({ overlay }: { overlay?: { id: string; search: string } }) {
   const params = useParams();
   const location = useLocation();
+  const { settings } = useMediaPreferences();
   const navigate = useNavigate();
   const id = overlay?.id ?? params.id ?? "";
   const search = overlay?.search ?? location.search;
@@ -176,7 +177,7 @@ export default function PostPage({ overlay }: { overlay?: { id: string; search: 
   ) : null;
 
   if (overlay) {
-    const fullScreen = post?.postType !== "RECIPE" || isStepGalleryFullscreen();
+    const fullScreen = post?.postType !== "RECIPE" || settings.stepGalleryFullscreen;
     return (
       <>
         {viewer ? (
